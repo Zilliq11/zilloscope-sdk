@@ -425,6 +425,10 @@ void test_icons() {
   check(network.size() == 1 && network[0].name == "web_8" && c.icon_requests().empty(),
         "icons: the network's left for the downloader, the kept ones taken");
   check(upload_icon(d, 1, 2006, "my_logo", kWhiteGif, "flash"), "icons: sent anew");
+  size_t logos = 0;
+  for (const auto &file : d.store.list())
+    logos += file.icon && file.name == "my_logo";
+  check(logos == 1 && d.storage.icon_id("flash", "my_logo") == "7d6", "icons: one sent anew replaces the older file");
   const auto again = c.icon_requests(zilloscope::IconWhere::KEPT);
   check(again.size() == 1 && again[0].name == "my_logo_8" && again[0].etag == "7d1" && again[0].generation == 2,
         "icons: one sent anew asked again, conditionally (the id held as the ETag)");

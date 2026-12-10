@@ -207,6 +207,11 @@ ErrorCode StorageFeature::data_(const WebRequest &request, ByteReader &in) {
     store->abort();
     return ErrorCode::REFUSED;
   }
+  // An icon sent again replaces the one of its name on its volume: the older files go (one file per icon)
+  if (this->upload_info_.icon)
+    for (const StoredImageInfo &older : store->list())
+      if (older.icon && older.name == this->upload_info_.name && older.id != this->upload_info_.id)
+        store->remove(older.id);
   this->revision_++;
   this->send_next_(request, this->received_);
   this->api_->broadcast(WebApi::message(kItems, this->items()));
