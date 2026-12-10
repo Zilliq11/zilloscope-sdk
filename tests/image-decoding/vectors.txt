@@ -1,0 +1,76 @@
+# The image decoder (components/zilloscope_gfx/image_decoder.h), checked by tests/contracts_test.cpp natively
+# and in WebAssembly. Written by make_vectors.py (next to this file): the files and the pixels expected, from
+# the pictures they were made from (or Pillow's decoding, for the files Pillow wrote), resized by its own box
+# filter. CRC-32 of each frame: for each pixel, row by row, its RGB565 colour (2 bytes, little-endian) and its
+# opacity (1 byte; a transparent pixel's colour 0).
+#
+#   <file, from tests/> <width> <height> ok <out width> <out height> <frames> <duration_ms>:<crc32>...
+#   <file, from tests/> 0 0 <result>
+
+image-decoding/files/gray1.png 0 0 ok 13 7 1 0:226bf0c5
+image-decoding/files/gray2.png 0 0 ok 13 7 1 0:b0b68d07
+image-decoding/files/gray4.png 0 0 ok 13 7 1 0:8d5630d5
+image-decoding/files/gray8.png 0 0 ok 13 7 1 0:22b46b00
+image-decoding/files/gray16.png 0 0 ok 13 7 1 0:03e828ec
+image-decoding/files/gray16_key.png 0 0 ok 7 7 1 0:ca232c4e
+image-decoding/files/gray4_key.png 0 0 ok 9 6 1 0:1c6b8e68
+image-decoding/files/rgb8.png 0 0 ok 13 9 1 0:84ac5b7f
+image-decoding/files/rgb8_key.png 0 0 ok 11 6 1 0:cc8c0d99
+image-decoding/files/rgb16.png 0 0 ok 5 6 1 0:7b3dcf96
+image-decoding/files/palette1.png 0 0 ok 10 5 1 0:c19114af
+image-decoding/files/palette2.png 0 0 ok 10 5 1 0:f33a6a34
+image-decoding/files/palette4.png 0 0 ok 10 5 1 0:d209d155
+image-decoding/files/palette8.png 0 0 ok 10 5 1 0:1646aa4c
+image-decoding/files/palette8_beyond.png 0 0 ok 4 2 1 0:2c6abd47
+image-decoding/files/gray_alpha8.png 0 0 ok 9 9 1 0:3b13872e
+image-decoding/files/gray_alpha16.png 0 0 ok 4 5 1 0:70067acc
+image-decoding/files/rgba8.png 0 0 ok 16 16 1 0:e1db48cc
+image-decoding/files/rgba16.png 0 0 ok 6 4 1 0:4ad6e23f
+image-decoding/files/stored.png 0 0 ok 64 40 1 0:062b1522
+image-decoding/files/fixed.png 0 0 ok 64 40 1 0:062b1522
+image-decoding/files/split.png 0 0 ok 64 40 1 0:062b1522
+image-decoding/files/window.png 0 0 ok 400 60 1 0:c620635a
+image-decoding/files/photo.png 0 0 ok 64 40 1 0:a325f9ce
+image-decoding/files/photo.png 48 48 ok 48 48 1 0:e685dfc0
+image-decoding/files/photo.png 17 11 ok 17 11 1 0:5d955285
+image-decoding/files/photo.png 128 80 ok 128 80 1 0:bd6319f9
+image-decoding/files/photo.png 1 1 ok 1 1 1 0:4b0e5266
+image-decoding/files/photo.png 3 64 ok 3 64 1 0:7c042201
+image-decoding/files/still.gif 0 0 ok 8 8 1 100:ee4a28d5
+image-decoding/files/still.gif 5 5 ok 5 5 1 100:ebb6fd32
+image-decoding/files/still.gif 16 16 ok 16 16 1 100:a3f51f4f
+image-decoding/files/disposal.gif 0 0 ok 12 10 5 100:5a9a369a 10:68d1e2aa 250:47a663ee 70:26815722 3000:42db0800
+image-decoding/files/disposal.gif 6 5 ok 6 5 5 100:388e0e6e 10:2dc6c3e1 250:243a7701 70:1e66bc8e 3000:877a8798
+image-decoding/files/disposal.gif 25 21 ok 25 21 5 100:4585076b 10:b619489d 250:d4fddde3 70:0e76de0e 3000:7e10ac8c
+image-decoding/files/interlaced.gif 0 0 ok 16 19 1 100:363c16f9
+image-decoding/files/full_table.gif 0 0 ok 96 80 1 100:c23ce070
+image-decoding/files/full_table.gif 48 40 ok 48 40 1 100:4aa5880b
+image-decoding/files/deferred_clear.gif 0 0 ok 96 80 1 100:c23ce070
+image-decoding/files/two_colors.gif 0 0 ok 7 3 1 100:e09d29d8
+../projects/megazillo/assets/icons/claude_usage_48.gif 0 0 ok 48 48 11 60:9b319c99 60:0be6e650 60:26a30e60 60:c91353e1 60:1e0df375 60:aef4d2aa 60:69b439af 60:51d38d6c 60:28ac3376 60:f4607966 2000:e24f9ec4
+../projects/megazillo/assets/icons/github_stars_48.gif 0 0 ok 48 48 18 60:f00b04ee 60:22ce56d1 60:f2f5e85d 60:3cf22ed9 60:af33f81f 60:034e9e1a 60:5cced96a 60:6bfaa6a3 60:7d751107 60:642fffb7 120:ada747ac 120:ccf58d76 120:2e6eb3e3 120:3066840d 120:2e6eb3e3 120:ccf58d76 120:ada747ac 2000:099646fa
+../projects/megazillo/assets/icons/print_progress_48.gif 0 0 ok 48 48 14 60:78ac104e 60:a851ae0f 60:b83b9ced 60:1a715138 60:06f127d1 60:01b7e08f 60:7ba0f1dc 60:09dac3aa 60:8808d763 60:e562566e 60:a2747570 60:db4e2560 60:4ba1bf25 2000:19e3e95a
+../projects/megazillo/assets/icons/youtube_views_48.gif 0 0 ok 48 48 12 60:66993b02 60:4eb371ad 60:5ee62886 60:42541675 60:766dd376 60:7ff79a09 60:a23c20cc 60:f0763d96 60:50699d21 60:8cf8d749 60:0d74199a 2000:d16e1921
+../projects/zillominee/assets/icons/claude_usage_8.gif 0 0 ok 8 8 10 60:acd16ba0 60:01b540f1 60:e1ba5780 60:52f59f87 60:bc151e79 60:586f5d9c 60:c12add89 60:82f04687 60:81145698 2000:8e823050
+../projects/zillominee/assets/icons/github_stars_8.gif 0 0 ok 8 8 11 60:0bd98743 60:2f1415be 60:2a1be8cb 60:ee483d5a 60:a7e66731 60:1763ebec 60:166e0cef 60:cbc283a4 60:a5e8fe79 60:53b19997 2000:6ec14d46
+../projects/zillominee/assets/icons/print_progress_8.gif 0 0 ok 8 8 12 60:13e1751c 60:a1c7df23 60:f477b258 60:d7e5a12f 60:0dfdb100 60:312fb5a9 60:f0540c16 60:816ba51b 60:e83e626b 60:c5c2e044 60:afc670f8 2000:8f28f8d3
+../projects/zillominee/assets/icons/youtube_views_8.gif 0 0 ok 8 8 10 60:5774c057 60:1b67de3f 60:fda31e91 60:40c5e9fc 60:9e248b64 60:f95fc8f0 60:8688a49f 60:07b09fb3 60:e88a4315 2000:4963b54d
+image-decoding/files/pillow.gif 0 0 ok 20 14 4 50:ca9108ed 80:5c56312e 120:766705bf 100:ae4375db
+image-decoding/files/pillow.gif 10 7 ok 10 7 4 50:15959270 80:3028f336 120:5737e2b6 100:82ecfc91
+image-decoding/files/not_an_image.bin 0 0 not_an_image
+image-decoding/files/empty.bin 0 0 not_an_image
+image-decoding/files/truncated.png 0 0 truncated
+image-decoding/files/bad_crc.png 0 0 corrupt
+image-decoding/files/bad_adler.png 0 0 corrupt
+image-decoding/files/bad_filter.png 0 0 corrupt
+image-decoding/files/interlaced.png 0 0 unsupported
+image-decoding/files/critical.png 0 0 unsupported
+image-decoding/files/too_large.png 0 0 too_large
+image-decoding/files/bad_depth.png 0 0 corrupt
+image-decoding/files/short_rows.png 0 0 truncated
+image-decoding/files/long_rows.png 0 0 corrupt
+image-decoding/files/truncated.gif 0 0 truncated
+image-decoding/files/empty_screen.gif 0 0 corrupt
+image-decoding/files/too_large.gif 0 0 too_large
+image-decoding/files/no_frame.gif 0 0 corrupt
+image-decoding/files/bad_code.gif 0 0 corrupt

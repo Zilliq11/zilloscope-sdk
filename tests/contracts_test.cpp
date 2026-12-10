@@ -5,11 +5,13 @@
 //   tests/icon-drawing/vectors.txt   an icon drawn at a time (components/zilloscope_gfx/icon.h)
 //   tests/input-history/vectors.txt  the history of Home Assistant values (components/zilloscope/inputs.h)
 //   tests/transitions/vectors.txt    a transition from one picture to the next (components/zilloscope_gfx/transition.h)
+//   tests/image-decoding/vectors.txt  a PNG or a GIF decoded (components/zilloscope_gfx/image_decoder.h)
 //
 //   zs_contracts_test <tests folder>
 #include <cstdio>
 #include <cmath>
 #include <fstream>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <sstream>
@@ -20,6 +22,7 @@
 #include "../components/zilloscope_fonts/fonts.h"
 #include "../components/zilloscope_gfx/canvas.h"
 #include "../components/zilloscope_gfx/icon.h"
+#include "../components/zilloscope_gfx/image_decoder.h"
 #include "../components/zilloscope_gfx/transition.h"
 #include "../components/zilloscope/inputs.h"
 
@@ -433,6 +436,114 @@ void transition_vectors(const std::string &file) {
   std::printf("transitions: %d vector(s)\n", count);
 }
 
+// Each frame's CRC-32 over its rows: per pixel its colour (2 bytes, little-endian), then its opacity.
+class FrameCrcs : public ImageSink {
+ public:
+  bool begin(uint16_t width, uint16_t height) override {
+    width_ = width, height_ = height, begun++;
+    return true;
+  }
+  bool frame(uint16_t duration_ms) override {
+    close_();
+    frames.push_back({duration_ms, 0});
+    bytes_.clear();
+    rows_ = 0;
+    return true;
+  }
+  bool row(uint16_t y, const uint16_t *colors, const uint8_t *opaque) override {
+    if (y != rows_++)
+      order_ok = false;
+    for (uint16_t x = 0; x < width_; x++) {
+      bytes_.push_back(uint8_t(colors[x] & 0xFF));
+      bytes_.push_back(uint8_t(colors[x] >> 8));
+      bytes_.push_back(opaque[x]);
+    }
+    return true;
+  }
+  void finish() { close_(); }
+  struct Frame {
+    uint16_t duration;
+    uint32_t crc;
+  };
+  std::vector<Frame> frames;
+  uint16_t width_{0}, height_{0};
+  int begun{0};
+  bool order_ok{true};
+
+ private:
+  void close_() {
+    if (frames.empty())
+      return;
+    if (rows_ != height_)
+      order_ok = false;
+    frames.back().crc = crc32(bytes_.data(), bytes_.size());
+  }
+  std::vector<uint8_t> bytes_;
+  uint16_t rows_{0};
+};
+
+void image_vectors(const std::string &tests) {
+  const std::string file = tests + "/image-decoding/vectors.txt";
+  std::ifstream in(file);
+  if (!in) {
+    fail(file, "cannot be read");
+    return;
+  }
+  std::string line;
+  int number = 0, count = 0;
+  while (std::getline(in, line)) {
+    number++;
+    if (line.empty() || line[0] == '#')
+      continue;
+    const std::string where = file + ":" + std::to_string(number);
+    std::istringstream words(line);
+    std::string path, result;
+    int width = 0, height = 0;
+    words >> path >> width >> height >> result;
+    std::ifstream image(tests + "/" + path, std::ios::binary);
+    if (!image) {
+      fail(where, path + " cannot be read");
+      continue;
+    }
+    const std::vector<uint8_t> data((std::istreambuf_iterator<char>(image)), std::istreambuf_iterator<char>());
+    FrameCrcs sink;
+    const ImageResult got = decode_image(data.data(), data.size(), uint16_t(width), uint16_t(height), sink);
+    sink.finish();
+    count++;
+    if (result != image_result_name(got)) {
+      fail(where, std::string(path) + ": " + image_result_name(got) + ", expected " + result);
+      continue;
+    }
+    if (got != ImageResult::OK)
+      continue;
+    int out_width = 0, out_height = 0;
+    size_t frames = 0;
+    words >> out_width >> out_height >> frames;
+    if (sink.begun != 1 || sink.width_ != out_width || sink.height_ != out_height || !sink.order_ok) {
+      fail(where, path + ": size " + std::to_string(sink.width_) + "x" + std::to_string(sink.height_) +
+                      " or rows out of order");
+      continue;
+    }
+    if (sink.frames.size() != frames) {
+      fail(where, path + ": " + std::to_string(sink.frames.size()) + " frame(s), expected " + std::to_string(frames));
+      continue;
+    }
+    uint16_t size_w = 0, size_h = 0;
+    if (!image_size(data.data(), data.size(), size_w, size_h))
+      fail(where, path + ": image_size refuses it");
+    for (size_t k = 0; k < frames; k++) {
+      std::string expected;
+      words >> expected;
+      char got_text[24];
+      std::snprintf(got_text, sizeof(got_text), "%u:%08x", unsigned(sink.frames[k].duration), sink.frames[k].crc);
+      if (expected != got_text)
+        fail(where, path + " frame " + std::to_string(k) + ": " + got_text + ", expected " + expected);
+    }
+  }
+  g_checked += count;
+  std::printf("image decoding: %d vector(s)\n", count);
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -446,6 +557,7 @@ int main(int argc, char **argv) {
   icon_vectors(tests + "/icon-drawing/vectors.txt");
   input_vectors(tests + "/input-history/vectors.txt");
   transition_vectors(tests + "/transitions/vectors.txt");
+  image_vectors(tests);
   std::printf("contracts: %d vector(s), %d failure(s)\n", g_checked, g_failures);
   return g_failures == 0 ? 0 : 1;
 }
