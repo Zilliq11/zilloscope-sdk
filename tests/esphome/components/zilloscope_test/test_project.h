@@ -11,6 +11,7 @@
 #include "../zilloscope/controller.h"
 #include "../zilloscope_fonts/fonts.h"
 #include "../zilloscope_mode_clock/clock_mode.h"
+#include "../zilloscope_mode_tiles/tiles_mode.h"
 #include "../zilloscope_mode_weather/weather_mode.h"
 
 namespace zilloscope_test {
@@ -82,6 +83,50 @@ class TestWeatherView : public WeatherView {
     label(canvas, weather.condition.empty() ? "WEATHER" : weather.condition.c_str(), text);
     canvas.set(0, 0, Rgb(value(weather.temperature), value(weather.low), value(weather.high)));
     canvas.set(1, 0, Rgb(uint8_t(weather.condition.size()), 0, 0));
+  }
+};
+
+// The tiles view of the test project (its traits in __init__.py: 16 x 16 icons, 2 rows, the styles value and gauge,
+// the animations none, roll and flash for 1 s): everything an item gives, drawn plainly, so that the witness sees it.
+class TestTilesView : public TilesView {
+ public:
+  static constexpr uint32_t kChangeMs = 1000;
+
+  void render(Canvas &canvas, const TileItem &item, const ViewContext &ctx) override {
+    canvas.clear(Rgb::hex(0x000818));
+    if (item.icon != nullptr)
+      draw_icon(canvas, 2, 2, *item.icon, item.shown_ms);
+    canvas.text(22, 2, fonts::HUD_5, item.label.c_str(), Rgb::hex(0xffffff));
+    for (size_t j = 0; j < item.rows.size() && j < 2; j++) {
+      const TileRow &row = item.rows[j];
+      const int y = 22 + int(j) * 18;
+      const Rgb color = row.has_color ? row.color : Rgb::hex(0xc0c0c0);
+      canvas.text(2, y, fonts::HUD_5, row.label.c_str(), Rgb::hex(0x808080));
+      const std::string value = row.available ? row.text + (row.unit.empty() ? "" : " " + row.unit) : "--";
+      const bool changing = row.change_age_ms < kChangeMs && row.on_change != "none";
+      if (changing && row.on_change == "roll") {
+        // The old value goes up and the new one comes from below, in a 9-pixel window.
+        const int shift = int(row.change_age_ms * 9 / kChangeMs);
+        canvas.text(60, y - shift, fonts::HUD_5, row.previous_text.c_str(), color);
+        canvas.text(60, y + 9 - shift, fonts::HUD_5, value.c_str(), color);
+      } else if (changing && row.on_change == "flash") {
+        canvas.fill_rect(58, y - 1, 70, 9, row.change_age_ms / 250 % 2 == 0 ? Rgb::hex(0xffffff) : Rgb::hex(0x202020));
+        canvas.text(60, y, fonts::HUD_5, value.c_str(), Rgb::hex(0x000000));
+      } else {
+        canvas.text(60, y, fonts::HUD_5, value.c_str(), color);
+      }
+      if (row.style == "gauge" && row.fraction_permille >= 0) {
+        canvas.rect(130, y, 42, 7, Rgb::hex(0x404040));
+        canvas.fill_rect(131, y + 1, row.fraction_permille * 40 / 1000, 5, color);
+      }
+      if (!row.detail.empty())
+        canvas.text(canvas.width() - 2, y + 9, fonts::HUD_5, row.detail.c_str(), Rgb::hex(0x60a0ff), 1, Align::RIGHT);
+      if (row.milestone_crossed && changing)
+        canvas.rect(0, 0, canvas.width(), canvas.height(), Rgb::hex(0xffd000));
+    }
+    for (int k = 0; k < item.count; k++)
+      canvas.fill_rect(canvas.width() / 2 - item.count * 3 + k * 6, canvas.height() - 3, 3, 2,
+                       k == item.index ? Rgb::hex(0xffffff) : Rgb::hex(0x404040));
   }
 };
 

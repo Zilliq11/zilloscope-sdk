@@ -1,0 +1,28 @@
+# Witness scenario of the test display (tests/esphome/devices/testbed.yaml): its tiles mode (tiles_mode.h, the test
+# project's TestTilesView), its rotation, transitions, change animations, show_if and an unavailable value.
+# tests/witness_test.cpp replays it and must give the image fingerprints of testbed-tiles.witness (commands:
+# projects/megazillo/tests/witness/scenario.txt). Inputs are named as the mode names them: <mode>.i<item>.r<row>.
+
+section boot
+clock on
+settime 2026-11-26 08:00:00
+run 100
+section tiles
+call mode name=tiles
+input tiles.i0.r0 999999
+input tiles.i1.r0 42
+input tiles.i1.r0.unit %
+input tiles.i1.r1 16.4
+input tiles.i1.r0.detail 2026-11-26T09:30:00Z
+run 200
+section change
+input tiles.i0.r0 1000001
+input tiles.i1.r0 95
+run 100
+section show_if
+input tiles.i2.r0 printing
+input tiles.i2.if printing
+run 250
+section unavailable
+input tiles.i0.r0 unavailable
+run 120

@@ -22,17 +22,22 @@ DEFAULT_DURATION_MS = 100  # a GIF frame without a duration, as browsers show it
 _NAME = re.compile(r"^[a-z0-9]+(?:_[a-z0-9]+)*$")
 
 
+def icon_name(value, size="<size>"):
+    """An icon's name, without its size: lower case, words joined by '_'."""
+    name = cv.string_strict(value)
+    if not _NAME.match(name):
+        raise cv.Invalid(f"icon '{name}': a name in lower case, words joined by '_' (the file is "
+                         f"<name>_{size}.gif or .png)")
+    return name
+
+
 def icon(size):
     """Validator of a type's option naming an icon drawn at size x size: its name, without the size (the option's
     text is then "<name>_<size>", the icon's name in the C++ table). The file itself is read when the display's
     configuration is (used_icons, by the core's final validation)."""
 
     def validate(value):
-        name = cv.string_strict(value)
-        if not _NAME.match(name):
-            raise cv.Invalid(f"icon '{name}': a name in lower case, words joined by '_' (the file is "
-                             f"<name>_{size}.gif or .png)")
-        return f"{name}_{size}"
+        return f"{icon_name(value, size)}_{size}"
 
     validate.zs_icon = size
     return validate

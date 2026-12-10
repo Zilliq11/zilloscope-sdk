@@ -57,7 +57,10 @@ constexpr int kMaxDecimals = 6;
 // U+202F, the narrow no-break space, in UTF-8: between the thousands (fr), between a number and its unit.
 constexpr const char *kNarrowSpace = "\xe2\x80\xaf";
 
-// The text of `state`. `now_ms`: the time, in ms since the Unix epoch (the display's step time), for a countdown.
+// Seconds since the Unix epoch of a local date and time, `utc_offset_min` east of Greenwich (a WallClock's fields).
+int64_t epoch_seconds(int year, int month, int day, int hour, int minute, int second, int utc_offset_min);
+// The text of `state`. `now_ms`: the time, in ms since the Unix epoch (the wall clock, epoch_seconds), for a
+// countdown; not the steps' time, which wraps around every ~4.5 years (types.h).
 // A state the format cannot read as a number (or a timestamp, for a countdown) is written as it is.
 std::string format_value(const std::string &state, const ValueFormat &format, uint64_t now_ms = 0);
 

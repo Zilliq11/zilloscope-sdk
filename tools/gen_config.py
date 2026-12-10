@@ -38,7 +38,11 @@ def cpp_string(text):
 
 
 def cpp_params(params):
-    items = ", ".join(f"{{{cpp_string(k)}, {cpp_string(v)}}}" for k, v in sorted(params.items()))
+    """The Params literal of a configuration call, written as ESPHome writes the device's (registry.params_expression:
+    its escapes, octal for a tab or a line break), so that --check compares the same text."""
+    from esphome.cpp_generator import cpp_string_escape
+
+    items = ", ".join(f"{{{cpp_string_escape(k)}, {cpp_string_escape(v)}}}" for k, v in sorted(params.items()))
     return f"zilloscope::Params{{{items}}}"
 
 

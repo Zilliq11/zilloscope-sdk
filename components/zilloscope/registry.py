@@ -557,6 +557,8 @@ class TypeInfo:
     component: str = ""
     # Effects and views: the extensions it uses, {name: REQUIRED or OPTIONAL}.
     extensions: dict = field(default_factory=dict)
+    # Views: what it declares it can draw, for its mode platform to check (the tiles mode's: tiles_config.py).
+    traits: dict = field(default_factory=dict)
 
 
 _TYPES = {}
@@ -572,12 +574,14 @@ class ModePlatform:
     register: str
     params: object = None  # function(config) -> {key: text}, or None
     extensions: dict = field(default_factory=dict)  # the extensions it uses, {name: REQUIRED or OPTIONAL}
+    icons: object = None  # function(config) -> [(icon name with its size, size, where)], or None
 
 
-def register_mode_platform(platform, mode_type, register, params=None, extensions=None):
-    """extensions: the ones its modes use, {name: REQUIRED or OPTIONAL}."""
+def register_mode_platform(platform, mode_type, register, params=None, extensions=None, icons=None):
+    """extensions: the ones its modes use, {name: REQUIRED or OPTIONAL}; icons: the icons a mode's options name
+    (used_icons)."""
     _MODE_PLATFORMS[platform] = ModePlatform(mode_type, register, params,
-                                             _check_uses(extensions, f"mode platform '{platform}'"))
+                                             _check_uses(extensions, f"mode platform '{platform}'"), icons)
 
 
 def mode_platform(platform):
@@ -621,10 +625,12 @@ def register_notification(name, register, *, sizes=ANY_SIZE, schema=None, source
     _add(TypeInfo(KIND_NOTIFICATION, name, register, sizes, schema or cv.Schema({}), (), tuple(sources), component or _caller()))
 
 
-def register_view(mode_type, name, register, *, sizes=ANY_SIZE, schema=None, sources=(), component="", extensions=None):
-    """extensions: the ones it uses, {name: REQUIRED or OPTIONAL}."""
+def register_view(mode_type, name, register, *, sizes=ANY_SIZE, schema=None, sources=(), component="", extensions=None,
+                  traits=None):
+    """extensions: the ones it uses, {name: REQUIRED or OPTIONAL}; traits: what it declares it can draw, for its
+    mode platform (the tiles mode's: components/zilloscope_mode_tiles/tiles_config.py)."""
     _add(TypeInfo(view_kind(mode_type), name, register, sizes, schema or cv.Schema({}), (), tuple(sources),
-                  component or _caller(), _check_uses(extensions, f"view type '{name}'")))
+                  component or _caller(), _check_uses(extensions, f"view type '{name}'"), dict(traits or {})))
 
 
 def register_effect(name, register, *, sizes=ANY_SIZE, schema=None, sources=(), component="", extensions=None):
@@ -757,8 +763,15 @@ def _type_refs(full):
 
 
 def used_icons(full):
-    """(icon name, size, where) of every icon the display's types name, in the YAML's order, each name once."""
+    """(icon name, size, where) of every icon the display's types and modes name, in the YAML's order, each name
+    once."""
     out, seen = [], set()
+
+    def add(name, size, where):
+        if name not in seen:
+            seen.add(name)
+            out.append((name, size, where))
+
     for where, ref in _type_refs(full):
         info = get(ref["kind"], ref["type"])
         if info is None:
@@ -766,9 +779,13 @@ def used_icons(full):
         for key, validator in info.schema.schema.items():
             size = getattr(validator, "zs_icon", None)
             name = ref["options"].get(str(key))
-            if size and name and name not in seen:
-                seen.add(name)
-                out.append((name, size, f"{where}: {key}"))
+            if size and name:
+                add(name, size, f"{where}: {key}")
+    for mode in full.get("zilloscope_mode", []):
+        info = mode_platform(mode["platform"])
+        if info is not None and info.icons is not None:
+            for name, size, where in info.icons(mode):
+                add(name, size, f"mode {mode['name']}: {where}")
     return out
 
 

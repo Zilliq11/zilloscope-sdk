@@ -4,5 +4,12 @@
   "e131_port": 5578,
   "web_port": 8782,
   "mdns": false,
-  "mac": "02:5A:53:00:00:02"
+  "mac": "02:5A:53:00:00:02",
+  "inputs": {
+    "tiles.i0.r0": "1234567",
+    "tiles.i1.r0": "42",
+    "tiles.i1.r0.unit": "%",
+    "tiles.i1.r1": "16.4",
+    "tiles.i1.r0.detail": "2027-01-01T00:00:00Z"
+  }
 }

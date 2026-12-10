@@ -4,6 +4,7 @@
 //   tests/glyphs/vectors.txt   the glyphs a UTF-8 text is drawn with (components/zilloscope_gfx/canvas.h)
 //   tests/icon-drawing/vectors.txt   an icon drawn at a time (components/zilloscope_gfx/icon.h)
 //   tests/input-history/vectors.txt  the history of Home Assistant values (components/zilloscope/inputs.h)
+//   tests/transitions/vectors.txt    a transition from one picture to the next (components/zilloscope_gfx/transition.h)
 //
 //   zs_contracts_test <tests folder>
 #include <cstdio>
@@ -19,6 +20,7 @@
 #include "../components/zilloscope_fonts/fonts.h"
 #include "../components/zilloscope_gfx/canvas.h"
 #include "../components/zilloscope_gfx/icon.h"
+#include "../components/zilloscope_gfx/transition.h"
 #include "../components/zilloscope/inputs.h"
 
 using namespace zilloscope;
@@ -390,6 +392,47 @@ void input_vectors(const std::string &file) {
   std::printf("input history: %d vector(s)\n", count);
 }
 
+void transition_vectors(const std::string &file) {
+  std::ifstream in(file);
+  if (!in) {
+    fail(file, "cannot be read");
+    return;
+  }
+  std::string line;
+  int number = 0, count = 0;
+  while (std::getline(in, line)) {
+    number++;
+    if (line.empty() || line[0] == '#')
+      continue;
+    const std::string where = file + ":" + std::to_string(number);
+    std::istringstream words(line);
+    std::string name, expected;
+    int width = 0, height = 0;
+    unsigned long elapsed = 0, duration = 0, seed = 0;
+    words >> name >> width >> height >> elapsed >> duration >> seed >> expected;
+    Transition transition;
+    if (!transition_from_name(name, transition) || transition_name(transition) != name) {
+      fail(where, "unknown transition " + name);
+      continue;
+    }
+    Canvas from{uint16_t(width), uint16_t(height)}, to{uint16_t(width), uint16_t(height)};
+    Canvas out{uint16_t(width), uint16_t(height)};
+    for (int y = 0; y < height; y++)
+      for (int x = 0; x < width; x++) {
+        from.set(x, y, Rgb(uint8_t((7 * x + 3 * y) & 255), uint8_t((x * y) & 255), 40));
+        to.set(x, y, Rgb(uint8_t((255 - 5 * x) & 255), uint8_t((9 * y) & 255), 200));
+      }
+    compose_transition(out, from, to, transition, uint32_t(elapsed), uint32_t(duration), uint32_t(seed));
+    char got[9];
+    std::snprintf(got, sizeof(got), "%08x", crc32(out.data(), size_t(width) * height * 3));
+    if (expected != got)
+      fail(where, std::string("crc32 ") + got + ", expected " + expected);
+    count++;
+  }
+  g_checked += count;
+  std::printf("transitions: %d vector(s)\n", count);
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -402,6 +445,7 @@ int main(int argc, char **argv) {
   glyph_vectors(tests + "/glyphs/vectors.txt");
   icon_vectors(tests + "/icon-drawing/vectors.txt");
   input_vectors(tests + "/input-history/vectors.txt");
+  transition_vectors(tests + "/transitions/vectors.txt");
   std::printf("contracts: %d vector(s), %d failure(s)\n", g_checked, g_failures);
   return g_failures == 0 ? 0 : 1;
 }

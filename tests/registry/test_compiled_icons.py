@@ -146,6 +146,16 @@ class UsedIcons(Registered):
                                                      ("test_square_16", 16, "effect badge2: icon")])
         self.assertEqual([icon.name for icon in registry.configuration(full).icons], ["test_blink_16", "test_square_16"])
 
+    def test_the_icons_a_mode_names(self):
+        # a mode platform names icons through its own options (the tiles mode's items): after the types', once each
+        registry.register_mode_platform(name("tiles"), "tiles", "zilloscope::tiles_register",
+                                        icons=lambda mode: [(f"{icon}_16", 16, "items") for icon in mode["icons"]])
+        full = self.full({"icon": "test_blink"})
+        full["zilloscope_mode"].append({"platform": name("tiles"), "name": "tiles",
+                                        "icons": ["test_square", "test_blink"]})
+        self.assertEqual(registry.used_icons(full), [("test_blink_16", 16, "effect badge0: icon"),
+                                                     ("test_square_16", 16, "mode tiles: items")])
+
     def test_a_missing_file_says_where_it_is_named(self):
         with self.assertRaisesRegex(cv.Invalid, "effect badge0: icon: icon 'nothing_16': no file"):
             registry.loaded_icons(self.full({"icon": "nothing"}))

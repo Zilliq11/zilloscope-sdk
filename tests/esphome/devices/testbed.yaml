@@ -80,6 +80,41 @@ zilloscope_mode:
     name: effects
   - platform: zilloscope_mode_paint
     name: paint
+  # The tiles mode (components/zilloscope_mode_tiles/tiles_config.py): items in turn, each with its icon
+  # (tests/esphome/assets/icons/, at the view's 16 x 16), rows, formats, change animations and transitions.
+  - platform: zilloscope_mode_tiles
+    name: tiles
+    view: test_tiles
+    dwell: 3s
+    transition_ms: 500ms
+    items:
+      - entity_id: sensor.test_views
+        label: VIEWS
+        icon: test_blink
+        format: { compact: true, decimals: 2 }
+        milestone: 1000000
+      - label: USAGE
+        icon: test_square
+        transition: dissolve
+        rows:
+          - label: SESSION
+            entity_id: sensor.test_session
+            unit: auto
+            style: gauge
+            min: 0
+            max: 100
+            thresholds: [ { above: 70, color: 0xff9000 }, { above: 90, color: 0xff2020 } ]
+            on_change: flash
+            detail: { entity_id: sensor.test_session_reset, format: { countdown: true, duration: units } }
+          - label: WEEK
+            entity_id: sensor.test_week
+            format: { decimals: 0, suffix: "%" }
+      - entity_id: sensor.test_state
+        label: STATE
+        states: { printing: PRINTING }
+        transition: fade
+        dwell: 2s
+        show_if: { entity_id: sensor.test_state, states: [printing, paused] }
 
 # The paint extension: the paint mode above, the Paint tab of the display's page (draw from a browser, keep images),
 # and Home Assistant's entities and services (paint_clear, paint_show: an image the display keeps, by its name).

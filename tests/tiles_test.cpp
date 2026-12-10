@@ -1,0 +1,223 @@
+// Native tests of the tiles mode (components/zilloscope_mode_tiles/tiles_mode.h): the rotation in time and the items
+// it skips (unavailable values, show_if), show_on_change, the transitions between items, what the view gets (formats,
+// units, gauges, thresholds, the previous value and the age of a change, milestones, details, icons, page dots), and
+// the inputs the mode declares. Its options are written as tiles_config.py writes them.
+#include <cstdio>
+#include <cstring>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "../components/zilloscope_mode_tiles/tiles_mode.h"
+
+using namespace zilloscope;
+
+namespace {
+
+int g_failures = 0;
+
+void check(bool ok, const std::string &what) {
+  if (!ok) {
+    std::printf("FAIL %s\n", what.c_str());
+    g_failures++;
+  }
+}
+
+// Remembers every item it is asked to draw, and draws its index + 1 in red, its count in green.
+class RecordingView : public TilesView {
+ public:
+  explicit RecordingView(std::vector<TileItem> *drawn) : drawn_(drawn) {}
+  void render(Canvas &canvas, const TileItem &item, const ViewContext &ctx) override {
+    drawn_->push_back(item);
+    canvas.clear(Rgb(uint8_t(item.index + 1), uint8_t(item.count), uint8_t(item.label.size())));
+  }
+
+ private:
+  std::vector<TileItem> *drawn_;
+};
+
+const uint16_t kPalette[] = {0x0000, 0xF800};
+const IconFrame kFrames[] = {{0, 100}};
+const uint8_t kPixels[] = {0x11};
+const Icon kIcon = {"square_2", 2, 1, 4, 2, kPalette, 1, kFrames, kPixels};
+
+// The testbed's tiles mode (tests/esphome/devices/testbed.yaml), as tiles_config.params writes it.
+Params testbed_params() {
+  return {
+      {"change_ms", "1000"}, {"dwell_ms", "3000"}, {"items", "3"}, {"show_on_change", "false"},
+      {"transition", "slide_left"}, {"transition_ms", "500"}, {"view", "recording"},
+      {"i0.icon", "square_2"}, {"i0.label", "VIEWS"}, {"i0.rows", "1"}, {"i0.r0.entity", "sensor.test_views"},
+      {"i0.r0.format.compact", "true"}, {"i0.r0.format.decimals", "2"}, {"i0.r0.milestone", "1000000"},
+      {"i0.r0.on_change", "roll"}, {"i0.r0.style", "value"},
+      {"i1.icon", "nothing_2"}, {"i1.label", "USAGE"}, {"i1.rows", "2"}, {"i1.transition", "dissolve"},
+      {"i1.r0.label", "SESSION"}, {"i1.r0.entity", "sensor.test_session"}, {"i1.r0.unit", "auto"},
+      {"i1.r0.style", "gauge"}, {"i1.r0.min", "0"}, {"i1.r0.max", "100"},
+      {"i1.r0.thresholds", "70\t#ff9000\n90\t#ff2020"}, {"i1.r0.on_change", "flash"},
+      {"i1.r0.detail.entity", "sensor.test_session_reset"}, {"i1.r0.detail.format.countdown", "true"},
+      {"i1.r0.detail.format.duration", "units"},
+      {"i1.r1.label", "WEEK"}, {"i1.r1.entity", "sensor.test_week"}, {"i1.r1.format.decimals", "0"},
+      {"i1.r1.format.suffix", "%"}, {"i1.r1.on_change", "roll"}, {"i1.r1.style", "value"},
+      {"i2.label", "STATE"}, {"i2.rows", "1"}, {"i2.dwell_ms", "2000"}, {"i2.transition", "fade"},
+      {"i2.if.entity", "sensor.test_state"}, {"i2.if.states", "printing\npaused"},
+      {"i2.r0.entity", "sensor.test_state"}, {"i2.r0.states", "printing\tPRINTING"}, {"i2.r0.on_change", "roll"},
+      {"i2.r0.style", "value"},
+  };
+}
+
+struct Fixture {
+  std::vector<TileItem> drawn;
+  IconTable icons;
+  std::unique_ptr<TilesMode> mode;
+  Inputs inputs;
+  WallClock clock{};
+  Rng rng{1};
+
+  explicit Fixture(Params params = testbed_params()) {
+    icons.add(&kIcon);
+    mode.reset(new TilesMode(std::unique_ptr<TilesView>(new RecordingView(&drawn)), params, icons));
+    mode->set_name("tiles");
+  }
+  void set(const char *key, const char *value, uint64_t ms) { inputs.set(key, value, uint32_t(ms / kStepMs)); }
+  // Draws at now_ms; the item drawn last (the incoming one, during a transition).
+  const TileItem &render(uint64_t now_ms, Canvas *canvas = nullptr) {
+    Canvas own{32, 8};
+    drawn.clear();
+    mode->render(canvas ? *canvas : own, ModeContext{now_ms, kStepMs, clock, inputs, rng});
+    return drawn.back();
+  }
+};
+
+void test_rotation() {
+  Fixture f;
+  // Nothing received: the items whose condition holds (0 and 1), their values unavailable.
+  TilesMode::Shown s = f.mode->shown(600, f.inputs);
+  check(s.item == 0 && s.previous < 0, "rotation: without values, the items whose condition holds");
+  f.set("tiles.i0.r0", "1234567", 0);
+  s = f.mode->shown(600, f.inputs);
+  check(s.item == 0 && s.previous < 0 && s.since_ms == 0, "rotation: a single item, no transition");
+  check(f.mode->shown(4000, f.inputs).item == 0, "rotation: a single item stays");
+  f.set("tiles.i1.r1", "16", 0);  // one row of two is enough
+  // Two items of 3 s: a cycle of 6 s from the epoch.
+  s = f.mode->shown(600, f.inputs);
+  check(s.item == 0 && s.previous < 0, "rotation: item 0 in its slot");
+  s = f.mode->shown(3100, f.inputs);
+  check(s.item == 1 && s.previous == 0 && s.elapsed_ms == 100 && s.transition == Transition::DISSOLVE,
+        "rotation: item 1 comes with its own transition, item 0 before it");
+  s = f.mode->shown(6000 * 1000 + 200, f.inputs);
+  check(s.item == 0 && s.previous == 1 && s.elapsed_ms == 200 && s.transition == Transition::SLIDE_LEFT &&
+            s.since_ms == 6000 * 1000,
+        "rotation: item 0 back after item 1, with the mode's transition");
+  check(f.mode->shown(3600, f.inputs).previous < 0, "rotation: the transition lasts transition_ms");
+  // show_if: the state's item joins the rotation (8 s: 3 + 3 + 2) only while printing or paused.
+  f.set("tiles.i2.r0", "printing", 0);
+  f.set("tiles.i2.if", "printing", 0);
+  s = f.mode->shown(8000 * 5 + 6100, f.inputs);
+  check(s.item == 2 && s.previous == 1 && s.transition == Transition::FADE, "show_if: true, the item is shown");
+  check(f.mode->shown(8000 * 5 + 7999, f.inputs).item == 2, "show_if: for its own dwell");
+  check(f.mode->shown(8000 * 5 + 8000, f.inputs).item == 0, "show_if: then the first again");
+  f.set("tiles.i2.if", "idle", 100);
+  check(f.mode->shown(6000 * 7 + 3100, f.inputs).item == 1, "show_if: false, the item is skipped");
+  f.set("tiles.i1.r1", "unavailable", 100);
+  check(f.mode->shown(6000 * 7 + 3100, f.inputs).item == 0,
+        "rotation: an item whose values are unavailable is skipped");
+}
+
+void test_view_data() {
+  Fixture f;
+  f.set("tiles.i0.r0", "999999", 0);
+  f.set("tiles.i1.r0", "42", 0);
+  f.set("tiles.i1.r0.unit", "%", 0);
+  f.set("tiles.i1.r1", "16.4", 0);
+  f.set("tiles.i1.r0.detail", "2026-12-10T15:02:00+01:00", 0);
+  check(f.render(3600).rows[0].detail.empty(), "view: no countdown without the wall clock");
+  // The wall clock of the step, in Paris: 2026-12-10 13:00:04 local, 12:00:04 UTC; the reset at 14:02:00 UTC.
+  f.clock = WallClock{true, 2026, 12, 10, 4, 13, 0, 4, 60};
+  const TileItem &usage = f.render(3600);
+  check(usage.label == "USAGE" && usage.icon == nullptr && usage.index == 1 && usage.count == 2 &&
+            usage.shown_ms == 600,
+        "view: the item, its unknown icon left out, its place among the items shown, since it came");
+  check(usage.rows.size() == 2 && usage.rows[0].label == "SESSION" && usage.rows[0].text == "42" &&
+            usage.rows[0].unit == "%" && usage.rows[0].style == "gauge" && usage.rows[0].fraction_permille == 420 &&
+            !usage.rows[0].has_color && usage.rows[0].on_change == "flash",
+        "view: a gauge row, its unit from Home Assistant");
+  check(usage.rows[0].detail == "2" "\xe2\x80\xaf" "h" "\xe2\x80\xaf" "01",
+        "view: the detail, a countdown on the wall clock: " + usage.rows[0].detail);
+  check(usage.rows[1].text == "16%" && usage.rows[1].unit.empty() && usage.rows[1].fraction_permille == -1,
+        "view: a value row, its format: " + usage.rows[1].text);
+  check(usage.rows[0].change_age_ms == TileRow::kNoChange && usage.rows[0].previous_text.empty(),
+        "view: a first value, no change");
+  f.set("tiles.i1.r0", "75", 3300);
+  const TileItem &warm = f.render(3600);
+  check(warm.rows[0].has_color && warm.rows[0].color == Rgb::hex(0xff9000) && warm.rows[0].previous_text == "42" &&
+            warm.rows[0].change_age_ms == 3600 - 3300,
+        "view: above a threshold, its colour; the value before the change and its age");
+  f.set("tiles.i1.r0", "150", 3333);
+  const TileItem &hot = f.render(3600);
+  check(hot.rows[0].color == Rgb::hex(0xff2020) && hot.rows[0].fraction_permille == 1000,
+        "view: the highest threshold below the value; a gauge stops at max");
+  // A milestone: 999 999 then 1 000 001 goes past the million.
+  const TileItem &views = f.render(600);
+  check(views.icon == &kIcon && views.rows[0].text == "1.00" "\xe2\x80\xaf" "M" && !views.rows[0].milestone_crossed,
+        "view: the icon by its name; a compact value: " + views.rows[0].text);
+  f.set("tiles.i0.r0", "1000001", 33 * 10);
+  check(f.render(600).rows[0].milestone_crossed, "view: a change up past a multiple of the milestone");
+  f.set("tiles.i0.r0", "1000500", 33 * 11);
+  check(!f.render(600).rows[0].milestone_crossed, "view: a change that stays between two multiples");
+}
+
+void test_show_on_change() {
+  Params params = testbed_params();
+  params["show_on_change"] = "true";
+  Fixture f(params);
+  f.set("tiles.i0.r0", "5", 0);
+  f.set("tiles.i1.r1", "16", 0);
+  check(f.mode->shown(600, f.inputs).item == 0, "show_on_change: the rotation, nothing changed");
+  f.set("tiles.i1.r1", "17", 495);  // step 15: 495 ms
+  TilesMode::Shown s = f.mode->shown(600, f.inputs);
+  check(s.item == 1 && s.previous < 0 && s.since_ms == 495, "show_on_change: the item whose value changed");
+  check(f.mode->shown(495 + 999, f.inputs).item == 1, "show_on_change: for the view's change_ms");
+  check(f.mode->shown(495 + 1000, f.inputs).item == 0, "show_on_change: then the rotation again");
+}
+
+void test_transition_drawn() {
+  Fixture f;
+  f.set("tiles.i0.r0", "5", 0);
+  f.set("tiles.i1.r1", "16", 0);
+  Canvas canvas{32, 8};
+  f.render(6000 + 250, &canvas);
+  check(f.drawn.size() == 2 && f.drawn[0].label == "USAGE" && f.drawn[1].label == "VIEWS" &&
+            f.drawn[0].shown_ms == 3250 && f.drawn[1].shown_ms == 250,
+        "transition: both items drawn, the previous one since it came");
+  // slide_left halfway: the left half is the previous item's (index 1), the right half the next one's (index 0).
+  check(canvas.get(0, 0).r == 2 && canvas.get(31, 0).r == 1, "transition: the two items composed");
+  f.render(6000 + 500, &canvas);
+  check(f.drawn.size() == 1 && canvas.get(0, 0).r == 1, "transition: over after transition_ms");
+}
+
+void test_inputs() {
+  Fixture f;
+  const std::vector<InputSpec> specs = f.mode->inputs();
+  auto has = [&](const char *key, const char *entity, const char *attribute) {
+    for (const InputSpec &spec : specs)
+      if (spec.key == key && spec.entity == entity && spec.attribute == attribute)
+        return true;
+    return false;
+  };
+  check(specs.size() == 7, "inputs: " + std::to_string(specs.size()));
+  check(has("tiles.i0.r0", "sensor.test_views", "") && has("tiles.i1.r0.unit", "sensor.test_session",
+                                                            "unit_of_measurement") &&
+            has("tiles.i1.r0.detail", "sensor.test_session_reset", "") && has("tiles.i2.if", "sensor.test_state", ""),
+        "inputs: the rows' values, the unit read from Home Assistant, the detail, the condition");
+}
+
+}  // namespace
+
+int main() {
+  test_rotation();
+  test_view_data();
+  test_show_on_change();
+  test_transition_drawn();
+  test_inputs();
+  std::printf("tiles: %d failure(s)\n", g_failures);
+  return g_failures == 0 ? 0 : 1;
+}

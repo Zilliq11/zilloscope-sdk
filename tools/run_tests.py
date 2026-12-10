@@ -77,6 +77,9 @@ WITNESSES = [
     # The core's test display: its effects drawing compiled icons (icons.py, icon.h).
     ("testbed", "tests/esphome/devices/testbed.yaml", "tests/esphome/witness/icons.txt",
      "tests/esphome/witness/testbed-icons.witness"),
+    # Its tiles mode (tiles_mode.h): rotation, transitions, change animations.
+    ("testbed", "tests/esphome/devices/testbed.yaml", "tests/esphome/witness/tiles.txt",
+     "tests/esphome/witness/testbed-tiles.witness"),
 ]
 # A mirror joining each effect late (tests/join_test.cpp), per witness configuration with effects: the effects known
 # to diverge, a fault to be fixed (an effect whose state outlives the controller's replay); none for now.

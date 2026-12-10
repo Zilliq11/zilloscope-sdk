@@ -301,6 +301,10 @@ bool parse_timestamp(const std::string &input, int64_t &seconds) {
   return true;
 }
 
+int64_t epoch_seconds(int year, int month, int day, int hour, int minute, int second, int utc_offset_min) {
+  return days_from_civil(year, month, day) * 86400 + hour * 3600 + minute * 60 + second - int64_t(utc_offset_min) * 60;
+}
+
 std::string format_value(const std::string &state, const ValueFormat &format, uint64_t now_ms) {
   for (const StateText &entry : format.states)
     if (entry.state == state)
