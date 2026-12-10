@@ -3,10 +3,13 @@
 //   tests/format/vectors.txt   the text of a value by a format (components/zilloscope/value_format.h)
 //   tests/glyphs/vectors.txt   the glyphs a UTF-8 text is drawn with (components/zilloscope_gfx/canvas.h)
 //   tests/icon-drawing/vectors.txt   an icon drawn at a time (components/zilloscope_gfx/icon.h)
+//   tests/input-history/vectors.txt  the history of Home Assistant values (components/zilloscope/inputs.h)
 //
 //   zs_contracts_test <tests folder>
 #include <cstdio>
+#include <cmath>
 #include <fstream>
+#include <map>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -16,6 +19,7 @@
 #include "../components/zilloscope_fonts/fonts.h"
 #include "../components/zilloscope_gfx/canvas.h"
 #include "../components/zilloscope_gfx/icon.h"
+#include "../components/zilloscope/inputs.h"
 
 using namespace zilloscope;
 
@@ -315,6 +319,77 @@ void icon_vectors(const std::string &file) {
   std::printf("icon drawing: %d vector(s)\n", count);
 }
 
+std::string number_text(float value) {
+  if (std::isnan(value))
+    return "nan";
+  char text[32];
+  std::snprintf(text, sizeof(text), "%g", double(value));
+  return text;
+}
+
+void input_vectors(const std::string &file) {
+  std::ifstream in(file);
+  if (!in) {
+    fail(file, "cannot be read");
+    return;
+  }
+  std::map<std::string, Inputs> tables;
+  Inputs *inputs = nullptr;
+  std::string line;
+  int number = 0, count = 0;
+  while (std::getline(in, line)) {
+    number++;
+    if (line.empty() || line[0] == '#')
+      continue;
+    const std::string where = file + ":" + std::to_string(number);
+    std::istringstream words(line);
+    std::string word, key;
+    words >> word;
+    if (word == "table") {
+      words >> key;
+      inputs = &tables[key];
+      continue;
+    }
+    if (inputs == nullptr) {
+      fail(where, "no table");
+      continue;
+    }
+    words >> key;
+    if (word == "set") {
+      std::string value;
+      unsigned long step;
+      words >> value >> step;
+      inputs->set(key, unescape(value), uint32_t(step));
+    } else if (word == "expect") {
+      std::string value, previous, step, ms;
+      words >> value >> previous >> step >> ms;
+      const std::string *got_value = inputs->usable(key), *got_previous = inputs->previous(key);
+      uint32_t got_step = 0;
+      uint64_t got_ms = 0;
+      const bool has_step = inputs->changed_step(key, got_step);
+      inputs->changed_ms(key, got_ms);
+      const std::string got = (got_value ? *got_value : "-") + " " + (got_previous ? *got_previous : "-") + " " +
+                              (has_step ? std::to_string(got_step) + " " + std::to_string(got_ms) : "- -");
+      const std::string expected = (value == "-" ? value : unescape(value)) + " " +
+                                   (previous == "-" ? previous : unescape(previous)) + " " + step + " " + ms;
+      if (got != expected)
+        fail(where, "'" + got + "', expected '" + expected + "'");
+      count++;
+    } else if (word == "number") {
+      std::string value, previous;
+      words >> value >> previous;
+      const std::string got = number_text(inputs->number(key)) + " " + number_text(inputs->previous_number(key));
+      if (got != value + " " + previous)
+        fail(where, "'" + got + "', expected '" + value + " " + previous + "'");
+      count++;
+    } else {
+      fail(where, "unknown line");
+    }
+  }
+  g_checked += count;
+  std::printf("input history: %d vector(s)\n", count);
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -326,6 +401,7 @@ int main(int argc, char **argv) {
   format_vectors(tests + "/format/vectors.txt");
   glyph_vectors(tests + "/glyphs/vectors.txt");
   icon_vectors(tests + "/icon-drawing/vectors.txt");
+  input_vectors(tests + "/input-history/vectors.txt");
   std::printf("contracts: %d vector(s), %d failure(s)\n", g_checked, g_failures);
   return g_failures == 0 ? 0 : 1;
 }

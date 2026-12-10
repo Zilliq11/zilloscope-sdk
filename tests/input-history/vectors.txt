@@ -1,0 +1,58 @@
+# The history of Home Assistant values (components/zilloscope/inputs.h), checked by tests/contracts_test.cpp natively
+# and in WebAssembly: the value before the last change and the step it changed at, kept the same way by the device,
+# the simulator and the mirrors, each at the step it receives the value (Controller::set_input).
+#
+#   table <name>                     the table the next lines act on; each starts empty (a device, a mirror)
+#   set <key> <value> <step>         a value received at a step ("\s": a space)
+#   expect <key> <value> <previous> <changed step> <changed ms>
+#                                    "-": none (not usable, no previous one, no value); changed ms = step x 33
+#   number <key> <number> <previous number>   as %g, "nan" when not a number
+
+# A counter: the first value has no previous one; the same value again changes nothing.
+table device
+set sensor.views 1000 100
+expect sensor.views 1000 - 100 3300
+number sensor.views 1000 nan
+set sensor.views 1000 120
+expect sensor.views 1000 - 100 3300
+set sensor.views 1250 150
+expect sensor.views 1250 1000 150 4950
+number sensor.views 1250 1000
+
+# A mirror that joins after that change has no previous value: it plays no change already begun...
+table mirror
+set sensor.views 1250 160
+expect sensor.views 1250 - 160 5280
+
+# ...and after the next change, received at the same step, it keeps the device's history.
+table device
+set sensor.views 1300 200
+expect sensor.views 1300 1250 200 6600
+table mirror
+set sensor.views 1300 200
+expect sensor.views 1300 1250 200 6600
+
+# Unavailable: no usable value, the last one as previous; back again, no previous (it was "unavailable").
+table device
+set sensor.views unavailable 230
+expect sensor.views - 1300 230 7590
+number sensor.views nan 1300
+set sensor.views 1400 260
+expect sensor.views 1400 - 260 8580
+
+# A first value that is not usable, then a text with spaces.
+set weather.condition unknown 10
+expect weather.condition - - 10 330
+set weather.condition partly\scloudy 11
+expect weather.condition partly\scloudy - 11 363
+set weather.condition rainy 12
+expect weather.condition rainy partly\scloudy 12 396
+
+# A key never received; the last step before the steps wrap around (on the clock of the steps, 64 bits).
+expect sensor.none - - - -
+number sensor.none nan nan
+set sensor.late 7.5 4294967295
+expect sensor.late 7.5 - 4294967295 141733920735
+set sensor.late -2.25 0
+expect sensor.late -2.25 7.5 0 0
+number sensor.late -2.25 7.5

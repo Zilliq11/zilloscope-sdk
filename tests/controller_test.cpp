@@ -171,6 +171,20 @@ void test_lifecycle() {
   const Rgb weather = d.pixel(0, 0);
   check(weather.r == 21 && weather.g == 8 && weather.b == 0 && d.pixel(1, 0).r == 5,
         "weather: its view gets the inputs stored under the mode's name");
+  {
+    // A value received between two steps changes from the next one, the value before it kept (inputs.h).
+    const uint32_t before = d.controller.step();
+    d.controller.set_input("meteo.low", "9");
+    uint32_t changed = 0;
+    const std::string *previous = d.controller.input_values().previous("meteo.low");
+    check(d.controller.input_values().changed_step("meteo.low", changed) && changed == before + 1 &&
+              previous != nullptr && *previous == "8",
+          "inputs: a change dates from the step it applies from, with the value before it");
+    d.controller.set_input("meteo.low", "9");
+    check(d.controller.input_values().changed_step("meteo.low", changed) && changed == before + 1,
+          "inputs: the same value again changes nothing");
+    check(d.controller.input_values().previous("meteo.condition") == nullptr, "inputs: a first value has no previous");
+  }
 
   check(d.controller.call("start_effect", {{"name", "fill"}}), "services: start_effect");
   d.tick(2);

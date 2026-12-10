@@ -127,9 +127,11 @@ class Controller {
   void tick(uint32_t step);
 
   void set_time(const WallClock &clock) { clock_ = clock; }
+  // A Home Assistant value, received now: its change dates from the step it applies from (inputs.h keeps the value
+  // before it and that step, for the animations of a change).
   void set_input(const std::string &key, const std::string &value) {
     if (inputs_.text(key) != value) {
-      inputs_.set(key, value);
+      inputs_.set(key, value, change_step_());
       revision_++;
     }
   }
