@@ -59,6 +59,9 @@ can have its own `CLAUDE.md` (Megazillo has one).
   section "Keeping the overview up to date while fixing" says how to mark a finding corrected.
 - `new-effect` (`.claude/skills/new-effect/`, in git, not produced by `/setup`): load it before writing, porting,
   mocking up or speeding up an effect: mock-ups first, the drawing kits, the rules, the ESP32's render budget.
+- `new-icon` (`.claude/skills/new-icon/`, in git, not produced by `/setup`): load it before drawing, changing or
+  checking an icon of the tiles mode: one style for every icon, the shared kit `tools/icons/kit.py`, a module per
+  icon, the GIFs in `projects/<name>/assets/icons/`, checked by `tests/icons/`.
 - `components/zilloscope_fx/PERFORMANCE.md`: the core's sheet on fast effects (what costs on the ESP32, the ways to
   make it cheaper, the sine table, the measurement). Read it before designing, writing or porting any effect, of
   any project, and add to it what a new optimisation teaches.

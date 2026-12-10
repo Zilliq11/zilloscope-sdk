@@ -142,6 +142,7 @@ def main(argv) -> None:
     unittest_suite("tools", sys.executable, ROOT / "tests" / "tools")  # the standard library only
     python = require_esphome_python()
     unittest_suite("registry", python, ROOT / "tests" / "registry")  # the core's type registry, with ESPHome
+    unittest_suite("icons", python, ROOT / "tests" / "icons")  # the tiles mode's icons, with ESPHome's Pillow
     sanitize = "--sanitize" in argv
     build = toolchain.build_dir(ROOT / "build" / ("native-sanitize" if sanitize else "native"))
 

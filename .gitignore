@@ -35,6 +35,8 @@ __pycache__/
 !/.claude/skills/zilloscope-review/
 # Writing an effect (mock-ups, kits, rules, performance) is the same for every contributor: kept in git
 !/.claude/skills/new-effect/
+# Drawing an icon of the tiles mode (the shared style, the kit, the checks) is the same for every contributor: kept in git
+!/.claude/skills/new-icon/
 # /setup: the user's answers and survey (tools/setup/render.py writes the skills from it)
 /.claude/setup/profile.json
 /.claude/setup/answers.json
