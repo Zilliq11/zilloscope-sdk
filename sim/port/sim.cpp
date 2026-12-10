@@ -701,6 +701,21 @@ EMSCRIPTEN_KEEPALIVE int zs_service(const char *name, const char *args) {
   return g_controller->call(name, parsed) ? 1 : 0;
 }
 
+// The icons to download (remote_icons.h), each request once: "name\tgeneration\turl\tetag" lines; the server
+// fetches them and hands the bytes to zs_icon_bytes (in memory from _malloc), or says zs_icon_failed.
+EMSCRIPTEN_KEEPALIVE const char *zs_icon_requests() {
+  g_json = zilloscope::icon_requests_text(g_controller->icon_requests());
+  return g_json.c_str();
+}
+// The image's bytes for a request: decoded and shown if the request is the last one; its ImageResult (0: shown).
+EMSCRIPTEN_KEEPALIVE int zs_icon_bytes(const char *name, uint32_t generation, const uint8_t *data, int size,
+                                       const char *etag) {
+  return int(g_controller->icon_bytes(name, generation, data, size_t(size), etag));
+}
+EMSCRIPTEN_KEEPALIVE void zs_icon_failed(const char *name, uint32_t generation) {
+  g_controller->icon_failed(name, generation);
+}
+
 // Published values since the last call ("key=value" lines, the values escaped: event_value), then cleared.
 EMSCRIPTEN_KEEPALIVE const char *zs_events() {
   g_json = g_events;

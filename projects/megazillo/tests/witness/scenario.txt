@@ -13,6 +13,8 @@
 #   ota                             OTA start
 #   shutdown                        shutdown
 #   offline <steps> <since>         the offline screen (drawn by the mirrors) for <steps> steps
+#   icon <name> <file>|-            answers the last request for a downloaded icon (remote_icons.h) with a file of the
+#                                   scenario's folder, or as a download that failed (-)
 #   run <steps>                     advances <steps> steps; each one is fingerprinted
 #
 # The first step is the step of 2026-11-26 07:59:30 UTC; the wall clock starts there, invalid.

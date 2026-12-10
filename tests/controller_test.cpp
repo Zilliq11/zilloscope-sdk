@@ -1695,6 +1695,64 @@ void test_live_mirror() {
   check(!c.live_snapshot(none), "live: no snapshot of an effect that is not live");
 }
 
+// A GIF of one white pixel: an icon's image, any size.
+const uint8_t kWhiteGif[] = {'G', 'I', 'F', '8', '9', 'a', 1, 0, 1, 0, 0x80, 0, 0, 0xFF, 0xFF, 0xFF, 0, 0, 0,
+                             ',', 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, 'D', 1, 0, ';'};
+
+// Remote icons (remote_icons.h): registered with the compiled ones, asked for at the start, at the entry of a mode
+// that shows them and when their reloading input changes (not at its first value); a delivery of an older request
+// dropped; a failed decoding keeps the image held.
+void test_remote_icons() {
+  Device d(false);
+  Controller &c = d.controller;
+  check(c.add_remote_icon("logo_8", "https://example.org/logo_8.gif", {{"size", "8"}, {"mode", "meteo"}, {"reload_key", "meteo.reload"}}),
+        "remote icons: declared");
+  check(c.add_remote_icon("logo_8", "https://example.org/logo_8.gif", {{"size", "8"}, {"mode", "time"}}), "remote icons: another mode");
+  check(!c.add_remote_icon("logo_8", "https://example.org/other.gif", {{"size", "8"}, {"mode", "time"}}),
+        "remote icons: one URL for a name");
+  configure(c);
+  c.setup();
+  const Icon *icon = d.registry.icons().find("logo_8");
+  check(icon != nullptr && icon == c.remote_icons().find("logo_8") && icon->frame_count == 0 && icon->width == 8,
+        "remote icons: in the icon table, nothing to draw before its image");
+  std::vector<IconRequest> asked = c.icon_requests();
+  check(asked.size() == 1 && asked[0].name == "logo_8" && asked[0].url == "https://example.org/logo_8.gif" &&
+            asked[0].generation == 1 && asked[0].etag.empty(),
+        "remote icons: asked for at the start");
+  check(c.icon_requests().empty(), "remote icons: a request given once");
+  check(c.icon_bytes("logo_8", 1, kWhiteGif, sizeof(kWhiteGif), "\"v1\"") == ImageResult::OK &&
+            icon->frame_count == 1 && icon->palette_size == 2 && icon->palette[1] == 0xFFFF &&
+            icon_index(*icon, 0, 7, 7) == 1,
+        "remote icons: its image decoded at its size, in place");
+  d.tick(kStartSteps);
+  check(c.icon_requests().empty(), "remote icons: nothing more while nothing happens");
+  c.call("mode", {{"name", "meteo"}});
+  d.tick();
+  std::vector<IconRequest> again = c.icon_requests();
+  check(again.size() == 1 && again[0].generation == 2 && again[0].etag == "\"v1\"",
+        "remote icons: asked again when a mode that shows it is entered, with its etag");
+  c.call("mode", {{"name", "effects"}});
+  d.tick();
+  check(c.icon_requests().empty(), "remote icons: not for a mode that does not show it");
+  check(c.icon_bytes("logo_8", 1, kWhiteGif, sizeof(kWhiteGif)) == ImageResult::STOPPED,
+        "remote icons: an older request's bytes dropped");
+  check(c.icon_bytes("logo_8", 2, kWhiteGif, 10) == ImageResult::TRUNCATED && icon->frame_count == 1,
+        "remote icons: a failed decoding keeps the image held");
+  c.set_input("meteo.reload", "a");
+  d.tick();
+  check(c.icon_requests().empty(), "remote icons: not at the reloading input's first value");
+  c.set_input("meteo.reload", "b");
+  d.tick(2);
+  std::vector<IconRequest> third = c.icon_requests();
+  check(third.size() == 1 && third[0].generation == 3, "remote icons: asked again when the reloading input changes");
+  c.setup();
+  std::vector<IconRequest> fourth = c.icon_requests();
+  check(fourth.size() == 1 && fourth[0].generation == 4, "remote icons: and at a new start");
+  check(!c.add_remote_icon("", "https://example.org/x.gif", {{"size", "8"}}) && !c.add_remote_icon("x_8", "", {{"size", "8"}}) &&
+            !c.add_remote_icon("x_8", "https://example.org/x.gif", {}),
+        "remote icons: a name, a URL and a size needed");
+}
+
 int main() {
   const uint16_t sizes[][2] = {{35, 25}, {192, 64}};
   for (const auto &size : sizes) {
@@ -1728,6 +1786,7 @@ int main() {
     test_live_mirror();
     test_extensions();
     test_setup();
+    test_remote_icons();
     std::printf("controller, %d x %d: %d failure(s)\n", g_width, g_height, g_failures - before);
   }
   return g_failures == 0 ? 0 : 1;

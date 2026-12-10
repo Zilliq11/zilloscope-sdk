@@ -102,7 +102,8 @@ TilesMode::TilesMode(std::unique_ptr<TilesView> view, const Params &params, cons
     : view_(std::move(view)),
       transition_ms_(uint32_t(param_int(params, "transition_ms", 400))),
       change_ms_(uint32_t(param_int(params, "change_ms", 0))),
-      show_on_change_(param_bool(params, "show_on_change", false)) {
+      show_on_change_(param_bool(params, "show_on_change", false)),
+      reload_entity_(param_text(params, "reload.entity")) {
   const uint32_t dwell_ms = uint32_t(param_int(params, "dwell_ms", 8000));
   Transition transition = Transition::SLIDE_LEFT;
   transition_from_name(param_text(params, "transition", "slide_left"), transition);
@@ -372,6 +373,8 @@ void TilesMode::render(Canvas &canvas, const ModeContext &ctx) {
 std::vector<InputSpec> TilesMode::inputs() const {
   build_keys_();
   std::vector<InputSpec> specs;
+  if (!reload_entity_.empty())
+    specs.push_back({name() + ".reload", reload_entity_, ""});
   for (const Item &item : items_) {
     if (item.has_condition)
       specs.push_back({item.if_key, item.if_entity, item.if_attribute});

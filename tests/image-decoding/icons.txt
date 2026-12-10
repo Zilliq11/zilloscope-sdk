@@ -1,0 +1,26 @@
+# Icons read from an image (components/zilloscope_gfx/remote_icon.h), checked by tests/contracts_test.cpp
+# natively and in WebAssembly. Written by make_vectors.py: for the projects' icons, the arrays
+# components/zilloscope/icons.py compiles in (the same file must give the same icon); the others by its rules.
+# CRC-32 of the arrays: bits (1 byte), palette (2 bytes each), each frame's offset (4) and duration (2),
+# then the pixels; little-endian.
+#
+#   <file, from tests/> <size> ok <bits> <palette entries> <frames> <crc32>
+#   <file, from tests/> <size> <result>
+
+../projects/megazillo/assets/icons/claude_usage_48.gif 48 ok 4 5 11 9535edff
+../projects/megazillo/assets/icons/github_stars_48.gif 48 ok 4 6 18 bc67d545
+../projects/megazillo/assets/icons/print_progress_48.gif 48 ok 4 5 14 f8d01667
+../projects/megazillo/assets/icons/youtube_views_48.gif 48 ok 4 5 12 f8208010
+../projects/zillominee/assets/icons/claude_usage_8.gif 8 ok 4 4 10 517d2e6c
+../projects/zillominee/assets/icons/github_stars_8.gif 8 ok 4 3 11 aa93541d
+../projects/zillominee/assets/icons/print_progress_8.gif 8 ok 4 4 12 c122075e
+../projects/zillominee/assets/icons/youtube_views_8.gif 8 ok 4 4 10 36961d1b
+image-decoding/files/pillow.gif 16 ok 4 5 4 82c82fb7
+image-decoding/files/disposal.gif 8 ok 8 92 5 f08ef516
+image-decoding/files/still.gif 8 ok 4 5 1 d103f3b2
+image-decoding/files/full_table.gif 48 ok 8 255 1 83bbcf03
+image-decoding/files/photo.png 32 ok 8 255 1 ff9774f8
+image-decoding/files/rgba8.png 16 ok 8 147 1 33fac9d0
+image-decoding/files/truncated.gif 8 truncated
+image-decoding/files/many_frames.gif 4 too_large
+image-decoding/files/big_icon.png 400 too_large

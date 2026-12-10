@@ -102,6 +102,10 @@ async function replay(mode: string, durationMs: number): Promise<Result> {
 
   // The page connects: a mirror with the device's display state of that moment.
   const mirror = await Mirror.load(pathToFileURL(WEB_MODULE).href, DELAY_MS);
+  // The icons a display downloads (remote_icons.h) are not fetched: neither the device nor the mirror gets one, both
+  // draw without it (each shows one from when it arrives there; tests/controller_test.cpp and the contracts' icons.txt
+  // check what they draw then).
+  mirror.iconFetcher = async () => new Response(null, { status: 404 });
   const display = device.display();
   mirror.setState(display.state, display.text);
   events.length = 0;

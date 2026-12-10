@@ -6,6 +6,7 @@
 //   tests/input-history/vectors.txt  the history of Home Assistant values (components/zilloscope/inputs.h)
 //   tests/transitions/vectors.txt    a transition from one picture to the next (components/zilloscope_gfx/transition.h)
 //   tests/image-decoding/vectors.txt  a PNG or a GIF decoded (components/zilloscope_gfx/image_decoder.h)
+//   tests/image-decoding/icons.txt    an icon read from an image (components/zilloscope_gfx/remote_icon.h)
 //
 //   zs_contracts_test <tests folder>
 #include <cstdio>
@@ -23,6 +24,7 @@
 #include "../components/zilloscope_gfx/canvas.h"
 #include "../components/zilloscope_gfx/icon.h"
 #include "../components/zilloscope_gfx/image_decoder.h"
+#include "../components/zilloscope_gfx/remote_icon.h"
 #include "../components/zilloscope_gfx/transition.h"
 #include "../components/zilloscope/inputs.h"
 
@@ -544,6 +546,78 @@ void image_vectors(const std::string &tests) {
   std::printf("image decoding: %d vector(s)\n", count);
 }
 
+// The arrays' CRC-32, as make_vectors.py's icon_arrays_crc.
+uint32_t icon_arrays_crc(const Icon &icon) {
+  std::vector<uint8_t> data{icon.bits};
+  for (int i = 0; i < icon.palette_size; i++) {
+    data.push_back(uint8_t(icon.palette[i] & 0xFF));
+    data.push_back(uint8_t(icon.palette[i] >> 8));
+  }
+  for (uint16_t f = 0; f < icon.frame_count; f++) {
+    for (int k = 0; k < 4; k++)
+      data.push_back(uint8_t(icon.frames[f].offset >> (8 * k)));
+    data.push_back(uint8_t(icon.frames[f].duration_ms & 0xFF));
+    data.push_back(uint8_t(icon.frames[f].duration_ms >> 8));
+  }
+  const uint32_t row_bytes = icon.bits == 4 ? (uint32_t(icon.width) + 1) / 2 : icon.width;
+  data.insert(data.end(), icon.pixels, icon.pixels + size_t(row_bytes) * icon.height * icon.frame_count);
+  return crc32(data.data(), data.size());
+}
+
+void icon_image_vectors(const std::string &tests) {
+  const std::string file = tests + "/image-decoding/icons.txt";
+  std::ifstream in(file);
+  if (!in) {
+    fail(file, "cannot be read");
+    return;
+  }
+  std::string line;
+  int number = 0, count = 0;
+  while (std::getline(in, line)) {
+    number++;
+    if (line.empty() || line[0] == '#')
+      continue;
+    const std::string where = file + ":" + std::to_string(number);
+    std::istringstream words(line);
+    std::string path, result;
+    int size = 0;
+    words >> path >> size >> result;
+    std::ifstream image(tests + "/" + path, std::ios::binary);
+    if (!image) {
+      fail(where, path + " cannot be read");
+      continue;
+    }
+    const std::vector<uint8_t> data((std::istreambuf_iterator<char>(image)), std::istreambuf_iterator<char>());
+    OwnedIcon icon;
+    icon.name = "test";
+    icon.rebind();
+    const ImageResult got = icon_from_image(data.data(), data.size(), uint16_t(size), icon);
+    count++;
+    if (result != image_result_name(got)) {
+      fail(where, path + ": " + image_result_name(got) + ", expected " + result);
+      continue;
+    }
+    if (got != ImageResult::OK) {
+      if (icon.icon.frame_count != 0)
+        fail(where, path + ": a failure changed the icon");
+      continue;
+    }
+    int bits = 0, entries = 0, frames = 0;
+    std::string expected;
+    words >> bits >> entries >> frames >> expected;
+    char crc[9];
+    std::snprintf(crc, sizeof(crc), "%08x", icon_arrays_crc(icon.icon));
+    if (icon.icon.bits != bits || icon.icon.palette_size != entries || icon.icon.frame_count != frames ||
+        expected != crc || icon.icon.width != size || std::string(icon.icon.name) != "test")
+      fail(where, path + ": bits " + std::to_string(icon.icon.bits) + ", " + std::to_string(icon.icon.palette_size) +
+                      " entries, " + std::to_string(icon.icon.frame_count) + " frames, crc32 " + crc + "; expected " +
+                      std::to_string(bits) + ", " + std::to_string(entries) + ", " + std::to_string(frames) + ", " +
+                      expected);
+  }
+  g_checked += count;
+  std::printf("icons from images: %d vector(s)\n", count);
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -558,6 +632,7 @@ int main(int argc, char **argv) {
   input_vectors(tests + "/input-history/vectors.txt");
   transition_vectors(tests + "/transitions/vectors.txt");
   image_vectors(tests);
+  icon_image_vectors(tests);
   std::printf("contracts: %d vector(s), %d failure(s)\n", g_checked, g_failures);
   return g_failures == 0 ? 0 : 1;
 }

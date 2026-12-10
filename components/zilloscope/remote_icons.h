@@ -1,0 +1,80 @@
+#pragma once
+// The icons a display downloads (the tiles mode's study, decisions 26 and 27): declared by its configuration, each
+// with its URL, its size, the modes that show it and the input that reloads it. Registered in the registry's icon
+// table under their name at once, so the types find them as they find the compiled ones; drawn as nothing until their
+// first image is decoded, then as the last one decoded (a new one replaces it only once decoded).
+//
+// No platform here: the controller asks (requests(), each request given once, numbered by a generation) and every
+// platform fetches the bytes its own way (the device over HTTP in a task, the simulator's server and the mirrors with
+// fetch), then hands them back (deliver, not_modified, failed). A delivery of an older generation than the last asked
+// is dropped. The images are decoded by the core (remote_icon.h): the same bytes give the same pixels everywhere;
+// the device and a mirror get them at different steps, as they get Home Assistant's values.
+//
+// Reloaded (decision 27) when the controller starts, when a mode that shows it is entered, and when a reloading input
+// changes (a mode's reload_entity_id; its first value does not count).
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "../zilloscope_gfx/icon.h"
+#include "../zilloscope_gfx/remote_icon.h"
+
+namespace zilloscope {
+
+struct IconRequest {
+  std::string name;
+  std::string url;
+  std::string etag;  // of the image held, for a conditional request (If-None-Match); empty: none
+  uint32_t generation{0};
+};
+
+// Requests as text, one a line: "name\tgeneration\turl\tetag" (the simulator's and the mirrors' modules give them so
+// to their JavaScript; neither field has a tab nor a line break: names are [a-z0-9_], URLs and ETags are encoded).
+std::string icon_requests_text(const std::vector<IconRequest> &requests);
+
+class RemoteIcons {
+ public:
+  explicit RemoteIcons(IconTable &table) : table_(table) {}
+
+  // Declares an icon, registered in the table at once. The same name again adds a mode and a reloading input (its URL
+  // and size must be the same, else false). False too if the table already has a compiled icon of that name.
+  bool add(const std::string &name, const std::string &url, uint16_t size, const std::string &mode,
+           const std::string &reload_key);
+
+  // Asks again for the icons a mode shows (empty: every icon).
+  void reload(const std::string &mode);
+  // The inputs that reload icons, and the modes they reload.
+  std::vector<std::pair<std::string, std::string>> reload_keys() const;
+
+  // The requests not given yet, each once.
+  std::vector<IconRequest> requests();
+  // The bytes of a request: decoded and shown if they are of the last generation asked. OK when shown.
+  ImageResult deliver(const std::string &name, uint32_t generation, const uint8_t *data, size_t size,
+                      const std::string &etag = std::string());
+  // The server's image did not change (a conditional request's 304), or it could not be fetched: the image held stays.
+  void not_modified(const std::string &name, uint32_t generation);
+  void failed(const std::string &name, uint32_t generation);
+
+  size_t size() const { return icons_.size(); }
+  // nullptr if unknown.
+  const Icon *find(const std::string &name) const;
+  // Whether an image of it was decoded.
+  bool loaded(const std::string &name) const;
+
+ private:
+  struct Entry {
+    OwnedIcon owned;
+    std::string url, etag;
+    uint16_t size{0};
+    std::vector<std::string> modes, reload_keys;
+    uint32_t wanted{0}, asked{0};  // the generation to ask for, and the last asked
+    bool loaded{false};
+  };
+  Entry *entry_(const std::string &name) const;
+
+  IconTable &table_;
+  std::vector<std::unique_ptr<Entry>> icons_;  // their Icon at a fixed address: the table points to it
+};
+
+}  // namespace zilloscope

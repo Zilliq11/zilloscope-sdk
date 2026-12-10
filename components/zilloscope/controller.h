@@ -25,6 +25,7 @@
 #include "mode.h"
 #include "params.h"
 #include "registry.h"
+#include "remote_icons.h"
 #include "screen.h"
 #include "services.h"
 #include "settings_store.h"
@@ -116,6 +117,19 @@ class Controller {
   // device side: a mirror waits for the display state that restarts it). A mode is replaced (its view and options).
   bool redefine_effect(const std::string &name, const std::string &type, const Params &params);
   bool redefine_mode(const std::string &name, const std::string &type, const Params &params);
+  // An icon to download (remote_icons.h), registered under `name` for the types to find: declared before the modes
+  // that show it, a call of the configuration as the others (registry.configuration). Params: "size", "mode" (that
+  // shows it: entering it reloads it), "reload_key" (an input that reloads it when it changes; absent: none).
+  bool add_remote_icon(const std::string &name, const std::string &url, const Params &params);
+  // What the platform downloads (each request given once), and what it hands back (remote_icons.h).
+  std::vector<IconRequest> icon_requests() { return remote_icons_.requests(); }
+  ImageResult icon_bytes(const std::string &name, uint32_t generation, const uint8_t *data, size_t size,
+                         const std::string &etag = std::string()) {
+    return remote_icons_.deliver(name, generation, data, size, etag);
+  }
+  void icon_not_modified(const std::string &name, uint32_t generation) { remote_icons_.not_modified(name, generation); }
+  void icon_failed(const std::string &name, uint32_t generation) { remote_icons_.failed(name, generation); }
+  const RemoteIcons &remote_icons() const { return remote_icons_; }
   // Every slot has a screen and there is a mode: the controller can run (it draws nothing otherwise).
   bool ready() const;
   // The Home Assistant values the modes read (the binding subscribes to them).
@@ -310,6 +324,8 @@ class Controller {
 
  private:
   void run_step_(uint32_t step);
+  // The icons' reloads (decision 27): a mode entered, a reloading input changed.
+  void advance_icons_();
   void advance_lifecycle_();
   void render_state_();
   // Step from which a change made now applies: this one inside a step, else the next one.
@@ -386,6 +402,11 @@ class Controller {
 
   ControllerConfig config_;
   Registry &registry_;
+  RemoteIcons remote_icons_{registry_.icons()};
+  bool icons_started_{false};
+  std::string icons_mode_;
+  std::vector<std::pair<std::string, std::string>> icon_reload_keys_;  // input key, mode
+  std::map<std::string, uint32_t> icon_reload_seen_;  // input key: the step of its last change acted on
   std::vector<std::unique_ptr<Extension>> extensions_;  // the capabilities' by name, then those added
   Extension::Publisher extension_publisher_;
   struct DeclaredSetting {

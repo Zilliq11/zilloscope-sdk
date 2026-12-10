@@ -40,6 +40,11 @@ bool ZilloscopeComponent::configure_() {
       ESP_LOGE(TAG, "Screen %s: type %s refused", screen.name.c_str(), screen.type.c_str());
       ok = false;
     }
+  for (const auto &icon : this->remote_icons_)  // before the modes: they find them by name
+    if (!this->controller_->add_remote_icon(icon.name, icon.type, icon.params)) {
+      ESP_LOGE(TAG, "Icon %s: %s refused", icon.name.c_str(), icon.type.c_str());
+      ok = false;
+    }
   for (const auto &mode : this->modes_)
     if (!this->controller_->add_mode(mode.name, mode.type, mode.params)) {
       ESP_LOGE(TAG, "Mode %s: type %s refused", mode.name.c_str(), mode.type.c_str());
@@ -57,6 +62,7 @@ bool ZilloscopeComponent::configure_() {
   this->screens_.clear();
   this->modes_.clear();
   this->effects_.clear();
+  this->remote_icons_.clear();
   return ok;
 }
 
@@ -82,6 +88,10 @@ void ZilloscopeComponent::setup() {
     this->mark_failed();
     return;
   }
+#ifdef USE_ZILLOSCOPE_REMOTE_ICONS
+  if (!this->icon_downloader_.start())
+    ESP_LOGE(TAG, "Icons: the download task could not start");
+#endif
   // The extensions without hardware, and where every extension publishes its entities (extension.h).
   for (const std::string &name : this->extensions_)
     if (!this->controller_->add_extension(name))
@@ -334,7 +344,39 @@ void ZilloscopeComponent::loop() {
   this->update_capabilities_();
   this->controller_->tick(step);
   this->display_->update();  // runs the writer above, then flips the buffers of hub75
+#ifdef USE_ZILLOSCOPE_REMOTE_ICONS
+  this->serve_icons_();
+#endif
 }
+
+#ifdef USE_ZILLOSCOPE_REMOTE_ICONS
+void ZilloscopeComponent::serve_icons_() {
+  for (const ::zilloscope::IconRequest &request : this->controller_->icon_requests()) {
+    ESP_LOGD(TAG, "Icon %s: fetching %s", request.name.c_str(), request.url.c_str());
+    this->icon_downloader_.submit(request);
+  }
+  // One a loop: decoding a large image takes a while, the next frame comes first.
+  IconDownloader::Result result;
+  if (!this->icon_downloader_.take(result))
+    return;
+  const ::zilloscope::IconRequest &request = result.request;
+  if (result.status == IconDownloader::Result::UNCHANGED) {
+    this->controller_->icon_not_modified(request.name, request.generation);
+    ESP_LOGD(TAG, "Icon %s: unchanged", request.name.c_str());
+  } else if (result.status == IconDownloader::Result::FAILED) {
+    this->controller_->icon_failed(request.name, request.generation);
+    ESP_LOGW(TAG, "Icon %s: %s (%s)", request.name.c_str(), result.reason.c_str(), request.url.c_str());
+  } else {
+    const ::zilloscope::ImageResult decoded = this->controller_->icon_bytes(
+        request.name, request.generation, result.bytes.data(), result.bytes.size(), result.etag);
+    if (decoded == ::zilloscope::ImageResult::OK)
+      ESP_LOGI(TAG, "Icon %s: %u bytes shown", request.name.c_str(), unsigned(result.bytes.size()));
+    else if (decoded != ::zilloscope::ImageResult::STOPPED)  // STOPPED: a newer request is on its way
+      ESP_LOGW(TAG, "Icon %s: %s (%s)", request.name.c_str(), ::zilloscope::image_result_name(decoded),
+               request.url.c_str());
+  }
+}
+#endif
 
 uint32_t ZilloscopeComponent::current_step_() {
   const uint32_t now = millis();

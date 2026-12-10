@@ -6,12 +6,14 @@ import { labText, type Description, type Sensed } from '../shared/messages.js';
 import { firmwareCrypto } from './crypto.js';
 import { parseEvents } from './events.js';
 import { SIM_MODULE } from './project.js';
+import { serveIcons, type IconRequest } from '../../common/remote-icons.js';
 
 export { ROOT } from './project.js';
 
 interface WasmModule {
   HEAPU8: Uint8Array;
   _malloc(size: number): number;
+  _free(pointer: number): void;
   ccall(name: string, returnType: 'number' | 'string' | null, types: string[], values: unknown[]): unknown;
 }
 
@@ -55,6 +57,13 @@ export class Firmware {
   /* One frame: dtMs of monotonic time (API), epochMs = the clock that numbers the display steps */
   step(dtMs: number, epochMs = Date.now()): void {
     this.wasm.ccall('zs_tick', null, ['number', 'number'], [epochMs, dtMs]);
+  }
+
+  /* The icons it asks for (remote_icons.h): fetched and handed back; `seen` gets each request (the page's mirror may
+     then fetch the same addresses through this server) */
+  serveIcons(seen: (request: IconRequest) => void, log: (line: string) => void): void {
+    void serveIcons(this.wasm, 'zs', fetch, (request, outcome) =>
+      log(`icon: ${request.name} #${request.generation} ${request.url}: ${outcome}`), seen);
   }
 
   stepIndex(): number {

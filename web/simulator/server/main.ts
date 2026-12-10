@@ -113,11 +113,35 @@ const vite = await createViteServer({
   appType: 'spa',
   logLevel: 'warn',
 });
+/* The addresses of the icons the simulated device downloaded (remote_icons.h): the page's mirror fetches the same
+   through /zilloscope/icon (a server of icons may refuse another origin: CORS); no other address */
+const iconUrls = new Set<string>();
+async function relayIcon(url: string, etag: string | undefined, res: import('node:http').ServerResponse): Promise<void> {
+  try {
+    const response = await fetch(url, etag ? { headers: { 'If-None-Match': etag } } : undefined);
+    const headers: Record<string, string> = { 'cache-control': 'no-store' };
+    const tag = response.headers.get('ETag');
+    if (tag) headers.etag = tag;
+    res.writeHead(response.status, headers).end(Buffer.from(await response.arrayBuffer()));
+  } catch (error) {
+    res.writeHead(502, { 'content-type': 'text/plain' }).end(String(error));
+  }
+}
 /* The display's mirror module, at the path the Home Assistant card loads it from (/local/zilloscope/<project>.js) */
 httpServer.on('request', (req, res) => {
   if (req.url?.split('?')[0] === `/zilloscope/${PROJECT}.js`) {
     res.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-cache' });
     res.end(readFileSync(WEB_MODULE));
+    return;
+  }
+  if (req.url?.split('?')[0] === '/zilloscope/icon') {
+    const url = new URL(req.url, 'http://localhost').searchParams.get('url') ?? '';
+    if (!iconUrls.has(url)) {
+      res.writeHead(403, { 'content-type': 'text/plain' }).end('not an icon of this display');
+      return;
+    }
+    const etag = req.headers['if-none-match'];
+    void relayIcon(url, Array.isArray(etag) ? etag[0] : etag, res);
     return;
   }
   vite.middlewares(req, res);
@@ -341,6 +365,7 @@ setInterval(() => {
   }
   void otaTick(now);
   firmware.step(dt, epochMs);
+  firmware.serveIcons((request) => iconUrls.add(request.url), (line) => console.log(line));
   const key = firmware.apiTakeKey();
   if (key.startsWith('set:')) {
     mkdirSync(join(KEY_FILE, '..'), { recursive: true });

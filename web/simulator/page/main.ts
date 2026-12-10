@@ -134,6 +134,11 @@ function connect(): void {
         if (!published.isCurrent(generation)) return;  // a newer description came meanwhile: its own load follows
         if (m.fingerprint !== description.fingerprint) sync = `mirror built from another YAML or code (${m.fingerprint})`;
         mirror = m;
+        // Its icons through the server (it fetched them for the simulated device): an icons' server may refuse this
+        // page's origin (CORS), not the server's
+        m.iconFetcher = (input, init) =>
+          fetch(`/zilloscope/icon?url=${encodeURIComponent(String(input))}`, init);
+        m.onIcon = (name, outcome) => { if (outcome !== 'ok') console.warn(`icon ${name}: ${outcome}`); };
         view.show(m, {}, display);
         (window as unknown as { zsMirror: Mirror }).zsMirror = m;  // for debugging from the console
         for (const [key, value] of Object.entries(message.inputs)) m.input(key, value);

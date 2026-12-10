@@ -61,6 +61,7 @@ TRAITS = ("icon_size", "rows", "styles", "on_change", "change_ms")
 CONF_ATTRIBUTE = "attribute"
 CONF_LABEL = "label"
 CONF_ICON = "icon"
+CONF_RELOAD_ENTITY_ID = "reload_entity_id"
 CONF_FORMAT = "format"
 CONF_STATES = "states"
 CONF_UNIT = "unit"
@@ -116,6 +117,24 @@ def color(value):
 def icon_name(value):
     """An icon by its name, without the size: the view's size is added when the mode's options are written."""
     return _icons.icon_name(value)
+
+
+ICON_SOURCES = ("compiled", "url")
+
+
+def icon(value):
+    """An item's icon: its name, or {name:, source:, file:} (decision 26): source compiled or url (by default the
+    display's, zilloscope: icons: source:), file the image to download (a whole URL, or a file of zilloscope: icons:
+    base_url:; by default <name>_<the view's size>.gif). Always {"name": ...} and the keys given."""
+    if isinstance(value, dict):
+        return cv.Schema(
+            {
+                cv.Required("name"): icon_name,
+                cv.Optional("source"): cv.one_of(*ICON_SOURCES, lower=True),
+                cv.Optional("file"): cv.string_strict,
+            }
+        )(value)
+    return {"name": icon_name(value)}
 
 
 def _milliseconds(value):
@@ -194,7 +213,7 @@ def _show_if(value):
 
 _ITEM_OWN = {
     cv.Optional(CONF_LABEL): cv.string,
-    cv.Optional(CONF_ICON): icon_name,
+    cv.Optional(CONF_ICON): icon,
     cv.Optional(CONF_DWELL): _milliseconds,
     cv.Optional(CONF_TRANSITION): cv.one_of(*TRANSITIONS, lower=True),
     cv.Optional(CONF_SHOW_IF): _show_if,
@@ -226,6 +245,9 @@ MODE_OPTIONS = {
     cv.Optional(CONF_TRANSITION, default=DEFAULT_TRANSITION): cv.one_of(*TRANSITIONS, lower=True),
     cv.Optional(CONF_TRANSITION_MS, default="400ms"): _milliseconds,
     cv.Optional(CONF_SHOW_ON_CHANGE, default=False): cv.boolean,
+    # Its downloaded icons are downloaded again when this entity changes (decision 27; also at the start and when
+    # the mode is entered).
+    cv.Optional(CONF_RELOAD_ENTITY_ID): cv.entity_id,
     cv.Required(CONF_ITEMS): cv.All(cv.ensure_list(_item), cv.Length(min=1, max=MAX_ITEMS)),
 }
 
@@ -267,12 +289,20 @@ def check(config, traits, view):
 
 
 def used_icons(config, traits):
-    """(icon name with its size, size, where) of the items' icons."""
+    """(icon name with its size, size, where, spec) of the items' icons; spec: their source and file if given, and the
+    input that reloads them (registry.icon_uses)."""
     size = (traits or {}).get("icon_size") or 0
     if not size:
         return []
-    return [(f"{item[CONF_ICON]}_{size}", size, f"items[{index}]: icon")
-            for index, item in enumerate(config[CONF_ITEMS]) if CONF_ICON in item]
+    out = []
+    for index, item in enumerate(config[CONF_ITEMS]):
+        if CONF_ICON not in item:
+            continue
+        spec = {key: item[CONF_ICON][key] for key in ("source", "file") if key in item[CONF_ICON]}
+        if CONF_RELOAD_ENTITY_ID in config:
+            spec["reload_key"] = f"{config.get('name', '')}.reload"
+        out.append((f"{item[CONF_ICON]['name']}_{size}", size, f"items[{index}]: icon", spec))
+    return out
 
 
 def _value_params(out, prefix, value):
@@ -295,13 +325,15 @@ def params(config, traits):
         "change_ms": str(int(traits["change_ms"])),
         "items": str(len(config[CONF_ITEMS])),
     }
+    if CONF_RELOAD_ENTITY_ID in config:
+        out["reload.entity"] = config[CONF_RELOAD_ENTITY_ID]
     on_change_default = DEFAULT_ON_CHANGE if DEFAULT_ON_CHANGE in traits["on_change"] else "none"
     for index, item in enumerate(config[CONF_ITEMS]):
         at = f"i{index}."
         if CONF_LABEL in item:
             out[at + "label"] = item[CONF_LABEL]
         if CONF_ICON in item:
-            out[at + "icon"] = f"{item[CONF_ICON]}_{traits['icon_size']}"
+            out[at + "icon"] = f"{item[CONF_ICON]['name']}_{traits['icon_size']}"
         if CONF_DWELL in item:
             out[at + "dwell_ms"] = str(item[CONF_DWELL])
         if CONF_TRANSITION in item:

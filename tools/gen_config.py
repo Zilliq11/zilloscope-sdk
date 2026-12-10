@@ -108,7 +108,7 @@ def validate(shared):
     return project, result
 
 
-CALL = re.compile(r"(set_screen|add_mode|add_effect|add_extension)\((.*)\);$")
+CALL = re.compile(r"(set_screen|add_remote_icon|add_mode|add_effect|add_extension)\((.*)\);$")
 
 
 def esphome_calls():
@@ -233,8 +233,9 @@ def generate(shared, out_root, check_device=False):
     effects = config.get("zilloscope_effects", [])
     calls = [f"controller.{method}({cpp_string(name)}, {cpp_string(kind)}, {cpp_params(params)});"
              for method, name, kind, params in identity.calls]
-    # The extensions without hardware, added after the screens, as the core's binding does (its to_code).
-    screens = sum(1 for call in identity.calls if call[0] == "set_screen")
+    # The extensions without hardware, added after the screens and the downloaded icons, as the core's binding does
+    # (its to_code).
+    screens = sum(1 for call in identity.calls if call[0] in ("set_screen", "add_remote_icon"))
     calls[screens:screens] = [f"controller.add_extension({cpp_string(name)});"
                               for name in registry.added_extensions(config)]
     # The LED look of the simulator page and of the card, by default (<project>.simulator.json, "led").

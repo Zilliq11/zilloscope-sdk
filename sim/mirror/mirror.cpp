@@ -133,6 +133,21 @@ EMSCRIPTEN_KEEPALIVE const char *zsm_inputs() {
   return g_text.c_str();
 }
 
+// The icons to download (remote_icons.h), each request once: "name\tgeneration\turl\tetag" lines. Optional calls,
+// outside zsm_abi: the code looks for them (a module built before them has none). The card and the page fetch them and hand the bytes to zsm_icon_bytes (in memory from _malloc), or say zsm_icon_failed.
+EMSCRIPTEN_KEEPALIVE const char *zsm_icon_requests() {
+  g_text = zilloscope::icon_requests_text(g_controller->icon_requests());
+  return g_text.c_str();
+}
+// The image's bytes for a request: decoded and shown if the request is the last one; its ImageResult (0: shown).
+EMSCRIPTEN_KEEPALIVE int zsm_icon_bytes(const char *name, uint32_t generation, const uint8_t *data, int size,
+                                        const char *etag) {
+  return int(g_controller->icon_bytes(name, generation, data, size_t(size), etag));
+}
+EMSCRIPTEN_KEEPALIVE void zsm_icon_failed(const char *name, uint32_t generation) {
+  g_controller->icon_failed(name, generation);
+}
+
 // The project's default LED look (JSON, <project>.simulator.json "led"), for the card.
 EMSCRIPTEN_KEEPALIVE const char *zsm_led() { return zilloscope_config::kLedLook; }
 

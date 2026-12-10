@@ -7,6 +7,7 @@ import type { LedSettings } from './display.js';
 import { displayFields, Field, utcOffset, wallTime } from './display-state.js';
 import { clockShiftAt, labText, NO_CLOCK_SHIFT, type ClockShift } from '../simulator/shared/messages.js';
 import { HEADER, LiveType } from './protocol.js';
+import { serveIcons, type IconModule } from './remote-icons.js';
 
 type ModuleFactory = () => Promise<unknown>;
 
@@ -78,6 +79,10 @@ export class Mirror {
   private zone: { at: number; minutes?: number; before?: number } = { at: 0 };
   /* Steps run by one frame while catching up */
   private budget = 120;
+  /* How the icons the display downloads are fetched (remote-icons.ts): fetch, or through a server (the simulator
+     page's, CORS); and what each fetch gave, for the page */
+  iconFetcher: typeof fetch = (input, init) => fetch(input, init);
+  onIcon?: (name: string, outcome: string) => void;
 
   /* delayMs: the mirror shows the device's past by this much, so that a state change always arrives before the
      step it applies to is drawn (page on the same PC: 250 ms; Home Assistant card: 500 ms, the state going through HA) */
@@ -317,6 +322,11 @@ export class Mirror {
     }
     if (step === this.lastStep) return null;
     this.lastStep = step;
+    // The icons it asks for (at its start, a mode entered, a reloading input changed): fetched, then decoded by it.
+    // Optional calls (a module built before them has none): the version of the calls stays the same.
+    if (typeof (this.m as unknown as Record<string, unknown>)._zsm_icon_requests === 'function')
+      void serveIcons(this.m as unknown as IconModule, 'zsm', this.iconFetcher,
+        (request, outcome) => this.onIcon?.(request.name, outcome));
     // A frame the mirror cannot know (paint mode) is not compared with the device's
     if (this.frameKnown) this.hashes.set(step, (this.m.ccall('zsm_frame_hash', 'number', [], []) as number) >>> 0);
     if (this.hashes.size > 256) this.hashes.delete(this.hashes.keys().next().value as number);

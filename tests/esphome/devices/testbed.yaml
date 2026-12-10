@@ -87,6 +87,8 @@ zilloscope_mode:
     view: test_tiles
     dwell: 3s
     transition_ms: 500ms
+    # Its downloaded icons are fetched again when this entity changes (also at the start and when the mode is entered).
+    reload_entity_id: input_text.test_icons
     items:
       - entity_id: sensor.test_views
         label: VIEWS
@@ -115,6 +117,14 @@ zilloscope_mode:
         transition: fade
         dwell: 2s
         show_if: { entity_id: sensor.test_state, states: [printing, paused] }
+      # A downloaded icon (components/zilloscope/remote_icons.h): the device and each mirror fetch it, the simulator's
+      # page through its server; nothing drawn until it arrives.
+      - entity_id: sensor.test_stars
+        label: STARS
+        icon:
+          name: test_remote
+          source: url
+          file: https://raw.githubusercontent.com/docteurzoidberg/zilloscope-sdk/main/tests/esphome/assets/icons/test_blink_16.gif
 
 # The paint extension: the paint mode above, the Paint tab of the display's page (draw from a browser, keep images),
 # and Home Assistant's entities and services (paint_clear, paint_show: an image the display keeps, by its name).

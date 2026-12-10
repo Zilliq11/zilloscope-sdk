@@ -36,6 +36,7 @@
 #include <map>
 
 #include "esphome/core/component.h"
+#include "icon_downloader_esphome.h"
 #include "esphome/core/helpers.h"
 #include "esphome/core/preferences.h"
 #include "esphome/core/string_ref.h"
@@ -162,6 +163,10 @@ class ZilloscopeComponent : public Component,
   void add_mode(const std::string &name, const std::string &type, const ::zilloscope::Params &params) {
     this->modes_.push_back({name, type, params});
   }
+  // An icon the display downloads (remote_icons.h), declared before the modes.
+  void add_remote_icon(const std::string &name, const std::string &url, const ::zilloscope::Params &params) {
+    this->remote_icons_.push_back({name, url, params});
+  }
   void add_effect(const std::string &name, const std::string &type, const ::zilloscope::Params &params) {
     this->effects_.push_back({name, type, params});
   }
@@ -285,7 +290,7 @@ class ZilloscopeComponent : public Component,
   ::zilloscope::Registry registry_;
   ::zilloscope::CapabilityMask capabilities_present_{0};  // as the bindings last said
   ::zilloscope::Sensed sensed_;
-  std::vector<Configured> screens_, modes_, effects_;  // from the YAML, applied in setup()
+  std::vector<Configured> screens_, modes_, effects_, remote_icons_;  // from the YAML, applied in setup()
   std::vector<std::string> extensions_;  // the extensions without hardware, added in setup()
   struct LinkedEntity {
     std::string extension, key;
@@ -356,6 +361,11 @@ class ZilloscopeComponent : public Component,
 #endif
 #ifdef USE_ZILLOSCOPE_OTA_LIGHT
   light::LightState *ota_light_{nullptr};
+#endif
+#ifdef USE_ZILLOSCOPE_REMOTE_ICONS
+  // The icons it downloads: the controller's requests given to the downloader, its results handed back (one a loop).
+  void serve_icons_();
+  IconDownloader icon_downloader_;
 #endif
 };
 

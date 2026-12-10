@@ -762,15 +762,50 @@ def _type_refs(full):
     return refs
 
 
-def used_icons(full):
-    """(icon name, size, where) of every icon the display's types and modes name, in the YAML's order, each name
-    once."""
-    out, seen = [], set()
+@dataclass(frozen=True)
+class IconUse:
+    """An icon a display's types or modes name, and where it comes from (decision 26 of the tiles mode)."""
 
-    def add(name, size, where):
-        if name not in seen:
-            seen.add(name)
-            out.append((name, size, where))
+    name: str        # "<name>_<size>", its name in the C++ table
+    size: int
+    where: str
+    source: str      # "compiled" or "url"
+    url: str = ""    # url: where the device and the mirrors download it
+    mode: str = ""   # the mode that shows it (entering it reloads it); "" for a type's option
+    reload_key: str = ""  # the input that reloads it (the mode's reload_entity_id), "" for none
+
+
+def icon_uses(full):
+    """Every IconUse of the display, in the YAML's order: a compiled icon once, a downloaded one once per mode. A
+    platform's icons(config) gives (name, size, where) or (name, size, where, spec), spec a dict of "source", "file"
+    and "reload_key"; without a source, the display's (zilloscope: icons: source:). cv.Invalid for a downloaded icon
+    without an address, or a name both compiled and downloaded."""
+    block = full["zilloscope"]
+    defaults = block.get("icons", {})
+    out, seen = [], {}
+
+    def add(name, size, where, spec, mode=""):
+        source = spec.get("source") or defaults.get("source", "compiled")
+        url = ""
+        if source == "url":
+            file = spec.get("file") or f"{name}.gif"
+            if "://" in file:
+                url = file
+            elif defaults.get("base_url"):
+                base = defaults["base_url"]
+                url = base + ("" if base.endswith("/") else "/") + file
+            else:
+                raise cv.Invalid(f"{where}: icon '{name}' is downloaded (source: url), give its file as a whole URL, "
+                                 f"or zilloscope: icons: base_url:")
+        if name in seen and seen[name] != (source, url):
+            raise cv.Invalid(f"{where}: icon '{name}' comes from two places ({seen[name][0]} and {source})")
+        seen[name] = (source, url)
+        use = IconUse(name, size, where, source, url, mode, spec.get("reload_key", ""))
+        if source == "compiled" and any(u.name == name for u in out):
+            return
+        if source == "url" and any(u.name == name and u.mode == mode and u.reload_key == use.reload_key for u in out):
+            return
+        out.append(use)
 
     for where, ref in _type_refs(full):
         info = get(ref["kind"], ref["type"])
@@ -780,13 +815,34 @@ def used_icons(full):
             size = getattr(validator, "zs_icon", None)
             name = ref["options"].get(str(key))
             if size and name:
-                add(name, size, f"{where}: {key}")
+                add(name, size, f"{where}: {key}", {})
     for mode in full.get("zilloscope_mode", []):
         info = mode_platform(mode["platform"])
         if info is not None and info.icons is not None:
-            for name, size, where in info.icons(mode):
-                add(name, size, f"mode {mode['name']}: {where}")
+            for found in info.icons(mode):
+                name, size, where = found[:3]
+                add(name, size, f"mode {mode['name']}: {where}", found[3] if len(found) > 3 else {}, mode["name"])
     return out
+
+
+def used_icons(full):
+    """(icon name, size, where) of every icon the display compiles in, in the YAML's order, each name once."""
+    return [(use.name, use.size, use.where) for use in icon_uses(full) if use.source == "compiled"]
+
+
+def remote_icon_calls(full):
+    """The controller's add_remote_icon calls of the icons the display downloads: (method, name, url, params)."""
+    calls = []
+    for use in icon_uses(full):
+        if use.source != "url":
+            continue
+        params = {"size": str(use.size)}
+        if use.mode:
+            params["mode"] = use.mode
+        if use.reload_key:
+            params["reload_key"] = use.reload_key
+        calls.append(("add_remote_icon", use.name, use.url, params))
+    return calls
 
 
 def loaded_icons(full):
@@ -844,6 +900,8 @@ def configuration(full):
     for slot, ref in block["screens"].items():
         need(get(ref["kind"], ref["type"]).register)
         calls.append(("set_screen", slot, ref["type"], dict(ref["options"])))
+    # The icons it downloads (remote_icons.h): declared before the modes, which find them by name.
+    calls += remote_icon_calls(full)
     for mode in full.get("zilloscope_mode", []):
         info = mode_platform(mode["platform"])
         need(info.register)

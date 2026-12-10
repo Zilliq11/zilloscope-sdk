@@ -17,6 +17,7 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <sstream>
@@ -134,6 +135,8 @@ struct Runner {
   uint32_t frame{0};
   std::string section{"start"};
   std::vector<std::string> lines;
+  std::string folder;  // the scenario's, for the files of `icon`
+  std::vector<zilloscope::IconRequest> icon_requests;  // what the controller asked for, not answered yet
 
   Runner() {
     zilloscope_config::configure(controller);
@@ -240,6 +243,37 @@ struct Runner {
         record(controller.frame(), "offline", "-");
       }
       controller.set_offline(false, "");
+    } else if (c == "icon" && w.size() == 3) {
+      // The answer to the last request for a downloaded icon (remote_icons.h): a file of the scenario's folder, or
+      // "-" for a download that failed.
+      for (auto &request : controller.icon_requests())
+        icon_requests.push_back(request);
+      auto request = std::find_if(icon_requests.rbegin(), icon_requests.rend(),
+                                  [&](const zilloscope::IconRequest &r) { return r.name == w[1]; });
+      if (request == icon_requests.rend()) {
+        std::printf("no request for icon %s\n", w[1].c_str());
+        return false;
+      }
+      const zilloscope::IconRequest asked = *request;
+      icon_requests.erase(std::remove_if(icon_requests.begin(), icon_requests.end(),
+                                         [&](const zilloscope::IconRequest &r) { return r.name == w[1]; }),
+                          icon_requests.end());
+      if (w[2] == "-") {
+        controller.icon_failed(asked.name, asked.generation);
+      } else {
+        std::ifstream in(folder + w[2], std::ios::binary);
+        const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        const zilloscope::ImageResult result =
+            controller.icon_bytes(asked.name, asked.generation, bytes.data(), bytes.size(), "");
+        if (!in.eof() && !in.good()) {
+          std::printf("cannot read %s\n", (folder + w[2]).c_str());
+          return false;
+        }
+        if (result != zilloscope::ImageResult::OK) {
+          std::printf("icon %s: %s\n", w[1].c_str(), zilloscope::image_result_name(result));
+          return false;
+        }
+      }
     } else if (c == "run" && w.size() == 2) {
       run(std::stoi(w[1]));
     } else {
@@ -301,6 +335,8 @@ int main(int argc, char **argv) {
     return 2;
   }
   Runner runner;
+  const std::string path = argv[1];
+  runner.folder = path.substr(0, path.find_last_of('/') + 1);
   for (size_t i = 0; i < scenario.size(); i++) {
     const std::vector<std::string> words = split(scenario[i]);
     if (words.empty() || words[0][0] == '#')

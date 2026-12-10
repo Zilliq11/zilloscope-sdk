@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Makes the image decoder's test files (files/) and their vectors (vectors.txt), read by tests/contracts_test.cpp
-(components/zilloscope_gfx/image_decoder.h), natively and in WebAssembly.
+(components/zilloscope_gfx/image_decoder.h), natively and in WebAssembly; and icons.txt, the icons read from images
+(remote_icon.h): for the projects' icons, the arrays components/zilloscope/icons.py compiles in.
 
 The files are written here, by a PNG writer and a GIF writer of this script (every colour type and bit depth, each
 filter, stored, fixed and dynamic blocks, split IDATs; palettes, transparency, interlacing, disposals, LZW tables that
@@ -484,6 +485,93 @@ def cases():
     return good, bad
 
 
+def icon_arrays_crc(bits, palette, frames):
+    """CRC-32 of an icon's arrays: its bits, its palette (2 bytes each), each frame's offset (4) and duration (2), its
+    pixels; little-endian."""
+    data = bytearray([bits])
+    for color in palette:
+        data += struct.pack("<H", color)
+    offset = 0
+    for pixels, duration in frames:
+        data += struct.pack("<IH", offset, duration)
+        offset += len(pixels)
+    for pixels, _ in frames:
+        data += pixels
+    return zlib.crc32(bytes(data)) & 0xFFFFFFFF
+
+
+def icon_arrays(pictures, durations, size):
+    """icons.py's rules on pictures already at the icon's size, plus the nearest colour past 254 (remote_icon.h)."""
+    palette, index, indexed = [0], {}, []
+    for picture, duration in zip(pictures, durations):
+        pixels = []
+        for row in resize(picture, size, size):
+            for color, opaque in row:
+                if not opaque:
+                    pixels.append(0)
+                    continue
+                if color not in index:
+                    if len(palette) < 255:
+                        index[color] = len(palette)
+                        palette.append(color)
+                    else:
+                        def expand(c):
+                            return ((c >> 11 & 31) << 3 | (c >> 13 & 7), (c >> 5 & 63) << 2 | (c >> 9 & 3),
+                                    (c & 31) << 3 | (c >> 2 & 7))
+                        want = expand(color)
+                        distances = [sum((a - b) ** 2 for a, b in zip(want, expand(p))) for p in palette[1:]]
+                        index[color] = 1 + distances.index(min(distances))
+                pixels.append(index[color])
+        indexed.append((pixels, max(10, duration)))
+    bits = 4 if len(palette) <= 16 else 8
+    frames = []
+    for pixels, duration in indexed:
+        if bits == 8:
+            frames.append((bytes(pixels), duration))
+        else:
+            out = bytearray()
+            for y in range(size):
+                row = pixels[y * size:(y + 1) * size]
+                for x in range(0, size, 2):
+                    out.append(row[x] << 4 | (row[x + 1] if x + 1 < size else 0))
+            frames.append((bytes(out), duration))
+    return bits, palette, frames
+
+
+def icon_lines(good):
+    """icons.txt: <file> <size> ok <bits> <palette entries> <frames> <crc32>, or <file> <size> <result>."""
+    sys.path.insert(0, str(ROOT / "components" / "zilloscope"))
+    import icons  # the compiled icons' own code: the arrays the firmware gets
+    lines = [
+        "# Icons read from an image (components/zilloscope_gfx/remote_icon.h), checked by tests/contracts_test.cpp",
+        "# natively and in WebAssembly. Written by make_vectors.py: for the projects' icons, the arrays",
+        "# components/zilloscope/icons.py compiles in (the same file must give the same icon); the others by its rules.",
+        "# CRC-32 of the arrays: bits (1 byte), palette (2 bytes each), each frame's offset (4) and duration (2),",
+        "# then the pixels; little-endian.",
+        "#",
+        "#   <file, from tests/> <size> ok <bits> <palette entries> <frames> <crc32>",
+        "#   <file, from tests/> <size> <result>",
+        "",
+    ]
+    for path in sorted((ROOT / "projects").glob("*/assets/icons/*.gif")):
+        name, size = path.stem.rsplit("_", 1)
+        data = icons._load(path, 0, 0, path.stem, int(size))
+        crc = icon_arrays_crc(data.bits, data.palette, data.frames)
+        lines.append(f"{os.path.relpath(path, TESTS)} {size} ok {data.bits} {len(data.palette)} {len(data.frames)} "
+                     f"{crc:08x}")
+    by_name = {name: (pictures, durations) for name, _, pictures, durations, _ in good}
+    for name, size in (("pillow.gif", 16), ("disposal.gif", 8), ("still.gif", 8), ("full_table.gif", 48),
+                       ("photo.png", 32), ("rgba8.png", 16)):
+        pictures, durations = by_name[name]
+        bits, palette, frames = icon_arrays(pictures, durations, size)
+        crc = icon_arrays_crc(bits, palette, frames)
+        lines.append(f"image-decoding/files/{name} {size} ok {bits} {len(palette)} {len(frames)} {crc:08x}")
+    lines.append("image-decoding/files/truncated.gif 8 truncated")
+    lines.append("image-decoding/files/many_frames.gif 4 too_large")
+    lines.append("image-decoding/files/big_icon.png 400 too_large")
+    return "\n".join(lines) + "\n"
+
+
 def build():
     good, bad = cases()
     files = {}
@@ -510,20 +598,26 @@ def build():
     for name, data, result in bad:
         files[name] = data
         lines.append(f"image-decoding/files/{name} 0 0 {result}")
-    return files, "\n".join(lines) + "\n"
+    # For the icons: a GIF of 65 frames, beyond kMaxIconFrames; a picture too big for 64 KB of pixels at 400 x 400 (4 colours: 4 bits a pixel).
+    blink = [{"rect": (0, 0, 4, 4), "indices": [k % 4] * 16, "delay": 2} for k in range(65)]
+    files["many_frames.gif"] = gif(4, 4, [(255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255)], blink)
+    files["big_icon.png"] = png(2, 2, 6, 8, [[255, 0, 0, 255, 0, 255, 0, 255], [0, 0, 255, 255, 9, 9, 9, 255]])
+    return files, "\n".join(lines) + "\n", icon_lines(good)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--check", action="store_true", help="compare with the files on disk, write nothing")
     args = parser.parse_args()
-    files, vectors = build()
+    files, vectors, icon_vectors = build()
     folder = HERE / "files"
     if args.check:
         differ = [name for name, data in files.items() if not (folder / name).is_file()
                   or (folder / name).read_bytes() != data]
         if (HERE / "vectors.txt").read_text() != vectors:
             differ.append("vectors.txt")
+        if (HERE / "icons.txt").read_text() != icon_vectors:
+            differ.append("icons.txt")
         if differ:
             print("differ: " + ", ".join(differ))
             return 1
@@ -536,6 +630,7 @@ def main():
     for name, data in files.items():
         (folder / name).write_bytes(data)
     (HERE / "vectors.txt").write_text(vectors)
+    (HERE / "icons.txt").write_text(icon_vectors)
     print(f"{len(files)} files, {vectors.count(' ok ')} decodings, {vectors.count(' 0 0 ') - vectors.count(' 0 0 ok ')} refusals")
     return 0
 

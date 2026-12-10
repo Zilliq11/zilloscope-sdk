@@ -122,6 +122,7 @@ class TilesMode : public Mode {
   std::vector<Item> items_;
   uint32_t transition_ms_{0}, change_ms_{0};
   bool show_on_change_{false};
+  std::string reload_entity_;  // its downloaded icons' reloading entity ("<name>.reload", remote_icons.h)
   mutable std::string keys_name_;
   std::vector<int> showable_items_;  // reused at every step
   TileItem tile_;

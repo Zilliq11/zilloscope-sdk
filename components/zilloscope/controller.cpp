@@ -623,6 +623,8 @@ void Controller::update_brightness_() {
 void Controller::setup() {
   started_ = false;
   state_ = State::SPLASH;
+  icons_started_ = false;
+  remote_icons_.reload("");  // a start downloads every icon again
   // The declared settings: the kept value, or the YAML's, handed to their extension and published.
   for (DeclaredSetting &setting : settings_) {
     std::string kept;
@@ -846,9 +848,45 @@ const Params &Controller::extension_params_(const std::string &name) const {
   return found == config_.extension_params.end() ? kNone : found->second;
 }
 
+bool Controller::add_remote_icon(const std::string &name, const std::string &url, const Params &params) {
+  const long size = param_int(params, "size", 0);
+  if (size <= 0 || size > 256 ||
+      !remote_icons_.add(name, url, uint16_t(size), param_text(params, "mode"), param_text(params, "reload_key")))
+    return false;
+  icon_reload_keys_ = remote_icons_.reload_keys();
+  return true;
+}
+
+void Controller::advance_icons_() {
+  if (remote_icons_.size() == 0)
+    return;
+  if (state_ != State::MAIN)
+    return;  // the start asks for every icon (declaration, setup()): the first mode shown is not an entry
+  if (!icons_started_) {
+    icons_started_ = true;
+    icons_mode_ = mode_;
+    return;
+  }
+  if (mode_ != icons_mode_) {
+    icons_mode_ = mode_;
+    remote_icons_.reload(mode_);
+  }
+  for (const auto &reload : icon_reload_keys_) {
+    uint32_t changed = 0;
+    if (inputs_.previous(reload.first) == nullptr || !inputs_.changed_step(reload.first, changed))
+      continue;  // nothing, or its first value
+    auto seen = icon_reload_seen_.find(reload.first);
+    if (seen != icon_reload_seen_.end() && seen->second == changed)
+      continue;
+    icon_reload_seen_[reload.first] = changed;
+    remote_icons_.reload(reload.second);
+  }
+}
+
 void Controller::run_step_(uint32_t step) {
   step_ = step;
   in_step_ = true;
+  advance_icons_();
   if (!mirror_) {
     // The waiting screen tells whether the time is there (render_state_): a mirror learns it from the display state,
     // with the offset from UTC of the time shown (a new one at a change of summer time).

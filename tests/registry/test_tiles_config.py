@@ -82,8 +82,22 @@ class Options(unittest.TestCase):
         config = validated([{"entity_id": "sensor.a", "icon": "one"}, {"entity_id": "sensor.b"},
                             {"entity_id": "sensor.c", "icon": "two"}])
         self.assertEqual(tiles_config.used_icons(config, TRAITS),
-                         [("one_16", 16, "items[0]: icon"), ("two_16", 16, "items[2]: icon")])
+                         [("one_16", 16, "items[0]: icon", {}), ("two_16", 16, "items[2]: icon", {})])
         self.assertEqual(tiles_config.used_icons(config, {**TRAITS, "icon_size": 0}), [])
+
+    def test_a_downloaded_icon_and_its_reloading_entity(self):
+        config = validated([{"entity_id": "sensor.a", "icon": {"name": "one", "source": "url"}},
+                            {"entity_id": "sensor.b", "icon": {"name": "two", "file": "https://x.org/two.gif"}}],
+                           reload_entity_id="input_text.icons")
+        config["name"] = "social"
+        self.assertEqual(tiles_config.used_icons(config, TRAITS),
+                         [("one_16", 16, "items[0]: icon", {"source": "url", "reload_key": "social.reload"}),
+                          ("two_16", 16, "items[1]: icon", {"file": "https://x.org/two.gif",
+                                                            "reload_key": "social.reload"})])
+        out = tiles_config.params(config, TRAITS)
+        self.assertEqual((out["i0.icon"], out["reload.entity"]), ("one_16", "input_text.icons"))
+        with self.assertRaisesRegex(cv.Invalid, "Unknown value .ftp."):
+            validated([{"entity_id": "sensor.a", "icon": {"name": "one", "source": "ftp"}}])
 
 
 class Refusals(unittest.TestCase):

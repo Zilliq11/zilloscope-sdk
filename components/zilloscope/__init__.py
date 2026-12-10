@@ -220,6 +220,15 @@ CONFIG_SCHEMA = cv.All(
             # The folder of the icons its types name (icons.py), relative to the YAML's folder: by default the
             # project's assets/icons/.
             cv.Optional("icons_dir"): cv.string_strict,
+            # Where an icon comes from when its option does not say (icons.py, the tiles mode's decision 26):
+            # compiled (from icons_dir, into the firmware and the mirrors) or url (downloaded from base_url + its
+            # file, <name>_<size>.gif by default, by the device and by each mirror).
+            cv.Optional("icons", default={}): cv.Schema(
+                {
+                    cv.Optional("source", default="compiled"): cv.one_of("compiled", "url", lower=True),
+                    cv.Optional("base_url"): cv.url,
+                }
+            ),
             # Stream mode: first E1.31 universe, as the senders and the relay use it.
             cv.Optional(CONF_E131_UNIVERSE, default=1): cv.int_range(min=1, max=63999),
             # Estimated power of a full white frame at full brightness (0: no estimate).
@@ -391,6 +400,19 @@ async def to_code(config):
     for slot, ref in config[CONF_SCREENS].items():
         registry.emit_register(var, ref["kind"], ref["type"])
         cg.add(var.set_screen(slot, ref["type"], registry.params_expression(ref["options"])))
+    # The icons it downloads (remote_icons.h), declared before the modes that show them; then the downloader
+    # (icon_downloader_esphome.h), with ESP-IDF's HTTP client and the certificate bundle (https).
+    remote = [call for call in identity.calls if call[0] == "add_remote_icon"]
+    for _, name, url, params in remote:
+        cg.add(var.add_remote_icon(name, url, registry.params_expression(params)))
+    if remote and CORE.is_esp32:
+        from esphome.components import esp32
+
+        cg.add_define("USE_ZILLOSCOPE_REMOTE_ICONS")
+        esp32.request_http_client()
+        esp32.require_certificate_bundle()
+    elif remote:
+        _LOGGER.warning("zilloscope: downloaded icons are fetched on the ESP32 only, none will show on this platform")
     # The extensions without hardware the shared YAML compiles (their component's block): registered and added; then
     # the entities the YAML declares for every compiled extension, the core's included, and their services
     # (extension.py).

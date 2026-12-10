@@ -1,5 +1,6 @@
 # Witness scenario of the test display (tests/esphome/devices/testbed.yaml): its tiles mode (tiles_mode.h, the test
-# project's TestTilesView), its rotation, transitions, change animations, show_if and an unavailable value.
+# project's TestTilesView), its rotation, transitions, change animations, show_if, an unavailable value and a
+# downloaded icon (nothing drawn until it arrives, a failed download keeps it).
 # tests/witness_test.cpp replays it and must give the image fingerprints of testbed-tiles.witness (commands:
 # projects/megazillo/tests/witness/scenario.txt). Inputs are named as the mode names them: <mode>.i<item>.r<row>.
 
@@ -26,3 +27,14 @@ run 250
 section unavailable
 input tiles.i0.r0 unavailable
 run 120
+section remote_icon
+input tiles.i0.r0 1000001
+input tiles.i3.r0 321
+run 150
+icon test_remote_16 ../assets/icons/test_blink_16.gif
+run 150
+input tiles.reload one
+input tiles.reload two
+run 2
+icon test_remote_16 -
+run 100
