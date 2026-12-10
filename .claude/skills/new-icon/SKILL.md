@@ -117,7 +117,9 @@ without asking.
 | `rows(pattern, x0=0, y0=0)` | pixels drawn by hand |
 | `rounded_rect(x, y, w, h, r)` | a body with round corners (`r = 1`: the corner pixels removed) |
 | `polygon(points, size)`, `star(cx, cy, outer, inner, size, points=5)` | shapes tested at pixel centres |
+| `disc(cx, cy, r, size)`, `segment(x0, y0, x1, y1, width, size)` | a disc, a thick line (a needle, a stroke) |
 | `WHITE`, `SWEEP`, `SPARKLE_ARM`, `SWEEP_MS`, `SPARKLE_MS`, `HOLD_MS` | the style's constants: change them only with the user, for every icon at once |
 
 The models: `tools/icons/youtube_views.py` (a body with a symbol), `tools/icons/github_stars.py` (a bare silhouette
-with a rim and a sparkle).
+with a rim and a sparkle), `tools/icons/claude_usage.py` (a dial: geometry at 32 with notches left as background,
+by hand at 16 and 8), `tools/icons/print_progress.py` (a hollow frame with symbols inside).

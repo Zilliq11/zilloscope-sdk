@@ -90,6 +90,26 @@ def polygon(points: list, size: int) -> Pixels:
     return frozenset((x, y) for y in range(size) for x in range(size) if inside(x + 0.5, y + 0.5))
 
 
+def disc(cx: float, cy: float, r: float, size: int) -> Pixels:
+    """The pixels whose centre is within r of (cx, cy)."""
+    return frozenset((x, y) for y in range(size) for x in range(size)
+                     if (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= r * r)
+
+
+def segment(x0: float, y0: float, x1: float, y1: float, width: float, size: int) -> Pixels:
+    """A thick line: the pixels whose centre is within width / 2 of the segment from (x0, y0) to (x1, y1)."""
+    dx, dy = x1 - x0, y1 - y0
+    length2 = dx * dx + dy * dy or 1.0
+    out = set()
+    for y in range(size):
+        for x in range(size):
+            px, py = x + 0.5, y + 0.5
+            t = max(0.0, min(1.0, ((px - x0) * dx + (py - y0) * dy) / length2))
+            if (px - x0 - t * dx) ** 2 + (py - y0 - t * dy) ** 2 <= (width / 2) ** 2:
+                out.add((x, y))
+    return frozenset(out)
+
+
 def star(cx: float, cy: float, outer: float, inner: float, size: int, points: int = 5) -> Pixels:
     """A star pointing up."""
     corners = []
