@@ -1,6 +1,6 @@
 #pragma once
 // Test project of the core, valid at any size: one screen per slot, a notification screen, a clock view, a weather
-// view and four effects (two of them using capabilities). Each draws something that depends on its inputs and its
+// view and its effects (some of them using capabilities, one drawing a compiled icon). Each draws something that depends on its inputs and its
 // generator (and its name in clear), so that a frame tells which screen drew it and whether a mirror follows the
 // device. Used by the native tests (tests/test_project.h) and by the test display tests/esphome/devices/testbed.yaml.
 #include <cmath>
@@ -103,6 +103,27 @@ class FillEffect : public Effect {
 
  private:
   Rgb color_;
+};
+
+// An icon the display compiles in (icon.h), named by its option `icon` (16 x 16): drawn at the centre on a dark
+// ground, its frame chosen from the time; a red cross when the display does not have it.
+class IconEffect : public Effect {
+ public:
+  explicit IconEffect(const Icon *icon) : icon_(icon) {}
+  const char *type() const override { return "icon"; }
+  void render(Canvas &canvas, uint64_t now_ms, uint32_t dt_ms, Rng &rng) override {
+    canvas.clear(Rgb::hex(0x101018));
+    const int x = canvas.width() / 2 - 8, y = canvas.height() / 2 - 8;
+    if (icon_ == nullptr) {
+      canvas.line(x, y, x + 15, y + 15, Rgb::hex(0xff0000));
+      canvas.line(x + 15, y, x, y + 15, Rgb::hex(0xff0000));
+      return;
+    }
+    draw_icon(canvas, x, y, *icon_, now_ms);
+  }
+
+ private:
+  const Icon *icon_;
 };
 
 // Capabilities: requires motion, uses light if present, and draws both (live): red = the acceleration along x (128 at

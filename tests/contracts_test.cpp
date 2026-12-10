@@ -2,10 +2,12 @@
 // by Node there): the device's compiler and Emscripten's must give the same results.
 //   tests/format/vectors.txt   the text of a value by a format (components/zilloscope/value_format.h)
 //   tests/glyphs/vectors.txt   the glyphs a UTF-8 text is drawn with (components/zilloscope_gfx/canvas.h)
+//   tests/icon-drawing/vectors.txt   an icon drawn at a time (components/zilloscope_gfx/icon.h)
 //
 //   zs_contracts_test <tests folder>
 #include <cstdio>
 #include <fstream>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -13,6 +15,7 @@
 #include "../components/zilloscope/value_format.h"
 #include "../components/zilloscope_fonts/fonts.h"
 #include "../components/zilloscope_gfx/canvas.h"
+#include "../components/zilloscope_gfx/icon.h"
 
 using namespace zilloscope;
 
@@ -214,6 +217,104 @@ void glyph_vectors(const std::string &file) {
   std::printf("glyphs: %d vector(s)\n", count);
 }
 
+uint32_t crc32(const uint8_t *data, size_t length) {
+  uint32_t crc = 0xFFFFFFFF;
+  for (size_t i = 0; i < length; i++) {
+    crc ^= data[i];
+    for (int k = 0; k < 8; k++)
+      crc = (crc >> 1) ^ (0xEDB88320 & (0 - (crc & 1)));
+  }
+  return ~crc;
+}
+
+// An icon written in a vector file, its arrays packed as components/zilloscope/icons.py packs them.
+struct TestIcon {
+  std::string name;
+  std::vector<uint16_t> palette;
+  std::vector<IconFrame> frames;
+  std::vector<uint8_t> pixels;
+  Icon icon{};
+
+  void finish(int width, int height, int bits) {
+    icon = {name.c_str(), uint16_t(width), uint16_t(height), uint8_t(bits), uint8_t(palette.size()),
+            palette.data(), uint16_t(frames.size()), frames.data(), pixels.data()};
+  }
+};
+
+void icon_vectors(const std::string &file) {
+  std::ifstream in(file);
+  if (!in) {
+    fail(file, "cannot be read");
+    return;
+  }
+  std::vector<std::unique_ptr<TestIcon>> icons;
+  int width = 0, height = 0, bits = 4;
+  std::string line;
+  int number = 0, count = 0;
+  while (std::getline(in, line)) {
+    number++;
+    if (line.empty() || line[0] == '#')
+      continue;
+    const std::string where = file + ":" + std::to_string(number);
+    std::istringstream words(line);
+    std::string word;
+    words >> word;
+    if (word == "icon") {
+      std::string palette;
+      icons.emplace_back(new TestIcon());
+      words >> icons.back()->name >> width >> height >> bits >> palette;
+      std::istringstream colors(palette);
+      std::string color;
+      while (std::getline(colors, color, ','))
+        icons.back()->palette.push_back(uint16_t(std::stoul(color, nullptr, 16)));
+    } else if (word == "frame" && !icons.empty()) {
+      TestIcon &icon = *icons.back();
+      unsigned duration;
+      words >> duration;
+      icon.frames.push_back({uint32_t(icon.pixels.size()), uint16_t(duration)});
+      std::string row;
+      for (int y = 0; y < height && words >> row; y++) {
+        const int digits = bits == 4 ? 1 : 2;
+        for (int x = 0; x < width; x++) {
+          const uint8_t index = uint8_t(std::stoul(row.substr(size_t(x * digits), size_t(digits)), nullptr, 16));
+          if (bits == 8)
+            icon.pixels.push_back(index);
+          else if (x % 2 == 0)
+            icon.pixels.push_back(uint8_t(index << 4));
+          else
+            icon.pixels.back() |= index;
+        }
+      }
+      // The frames' offsets point into pixels, which moves as it grows: set the icon again after each frame.
+      icon.finish(width, height, bits);
+    } else if (word == "at" && !icons.empty()) {
+      uint64_t elapsed;
+      unsigned expected;
+      words >> elapsed >> expected;
+      const uint16_t got = icon_frame_at(icons.back()->icon, elapsed);
+      if (got != expected)
+        fail(where, "frame " + std::to_string(got) + ", expected " + std::to_string(expected));
+      count++;
+    } else if (word == "draw" && !icons.empty()) {
+      int canvas_width, canvas_height, x, y;
+      uint64_t elapsed;
+      std::string expected;
+      words >> canvas_width >> canvas_height >> x >> y >> elapsed >> expected;
+      Canvas canvas{uint16_t(canvas_width), uint16_t(canvas_height)};
+      draw_icon(canvas, x, y, icons.back()->icon, elapsed);
+      char got[9];
+      std::snprintf(got, sizeof(got), "%08x", crc32(canvas.data(), size_t(canvas_width) * canvas_height * 3));
+      if (expected != got)
+        fail(where, std::string("crc32 ") + got + ", expected " + expected);
+      count++;
+    } else {
+      fail(where, "unknown line");
+    }
+  }
+  g_checked += count;
+  std::printf("icon drawing: %d vector(s)\n", count);
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -224,6 +325,7 @@ int main(int argc, char **argv) {
   const std::string tests = argv[1];
   format_vectors(tests + "/format/vectors.txt");
   glyph_vectors(tests + "/glyphs/vectors.txt");
+  icon_vectors(tests + "/icon-drawing/vectors.txt");
   std::printf("contracts: %d vector(s), %d failure(s)\n", g_checked, g_failures);
   return g_failures == 0 ? 0 : 1;
 }

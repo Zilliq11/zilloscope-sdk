@@ -29,6 +29,7 @@ zilloscope:
     stream_remote: { type: test_screen, label: STREAM REMOTE }
     offline: { type: test_screen, label: OFFLINE, color: 0x100808 }
   full_white_watts: 72
+  icons_dir: ../assets/icons  # the icons the effects name (tests/esphome/assets/icons/)
   # Capabilities of the test project's effects tilt (motion, light) and glow (sd): the simulator brings none of them
   # yet, so they are absent until its page says otherwise.
   capabilities:
@@ -97,3 +98,5 @@ zilloscope_effects:
   - fill: { name: fill, color: 0x405060 }
   - tilt: { name: tilt }  # motion missing: the core's unavailable screen
   - glow: { name: glow }
+  - icon: { name: icon_gif, icon: test_blink }   # a compiled icon: 2 frames, 4 bits
+  - icon: { name: icon_png, icon: test_square }  # 20 colours, 8 bits

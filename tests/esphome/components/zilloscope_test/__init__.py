@@ -24,5 +24,7 @@ registry.register_effect("fill", _REGISTER, schema=cv.Schema({cv.Optional("color
 registry.register_effect("tilt", _REGISTER, extensions={"motion": registry.REQUIRED, "light": registry.OPTIONAL})
 registry.register_effect("glow", _REGISTER, extensions={"sd": registry.OPTIONAL})
 registry.register_effect("roll", _REGISTER, extensions={"motion": registry.REQUIRED})
+# A compiled icon (icons.py), 16 x 16, from tests/esphome/assets/icons/.
+registry.register_effect("icon", _REGISTER, schema=cv.Schema({cv.Required("icon"): registry.icon(16)}))
 
 CONFIG_SCHEMA = cv.Schema({})

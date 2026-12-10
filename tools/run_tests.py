@@ -74,6 +74,9 @@ WITNESSES = [
     *((f"zillominee_{style}", f"projects/zillominee/tests/witness/styles-{style}/zillominee.yaml",
        "projects/zillominee/tests/witness/styles.txt", f"projects/zillominee/tests/witness/styles-{style}/zillominee.witness")
       for style in ("icon", "big")),
+    # The core's test display: its effects drawing compiled icons (icons.py, icon.h).
+    ("testbed", "tests/esphome/devices/testbed.yaml", "tests/esphome/witness/icons.txt",
+     "tests/esphome/witness/testbed-icons.witness"),
 ]
 # A mirror joining each effect late (tests/join_test.cpp), per witness configuration with effects: the effects known
 # to diverge, a fault to be fixed (an effect whose state outlives the controller's replay); none for now.

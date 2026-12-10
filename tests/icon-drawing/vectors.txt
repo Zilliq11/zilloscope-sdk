@@ -1,0 +1,52 @@
+# Drawing an icon (components/zilloscope_gfx/icon.h), checked by tests/contracts_test.cpp natively and in
+# WebAssembly: the frame chosen from the time, the palette's RGB565 colours, index 0 and indices past the palette
+# left undrawn, clipping at the canvas's edges. The CRC-32s were computed by a separate implementation (Python).
+#
+#   icon <name> <width> <height> <bits 4|8> <RGB565 palette, comma separated, index 0 first>
+#   frame <duration_ms> <row> ...        a row: one hex digit a pixel (4 bits), two (8 bits)
+#   at <elapsed_ms> <frame>              the frame shown
+#   draw <canvas width> <height> <x> <y> <elapsed_ms> <crc32 of the canvas's RGB bytes, black first>
+
+icon blink 3 2 4 0000,F800,07E0,001F,FFFF
+frame 100 012 345
+frame 50 444 100
+at 0 0
+at 99 0
+at 100 1
+at 149 1
+at 150 0
+at 1000099 0
+at 1000100 0
+draw 4 3 0 0 0 5e1693ea
+draw 4 3 0 0 120 830070f7
+draw 4 3 1 1 150 a6d1aca4
+draw 4 3 -1 2 0 7ae4c556
+draw 4 3 3 -1 120 a4e92458
+draw 4 3 10 10 0 6ab6b2d5
+
+icon odd 5 1 4 0000,8410
+frame 10 10101
+at 12345 0
+draw 6 1 0 0 0 ab3ae17c
+draw 6 1 1 0 0 f28c2df2
+
+icon wide 2 2 8 0000,0841,1082,18C3,2104,2945,3186,39C7,4208,4A49,528A,5ACB,630C,6B4D,738E,7BCF,8410,8C51,9492,9CD3
+frame 10 0013 120A
+frame 30 1300 0A12
+frame 20 0000 0001
+at 0 0
+at 9 0
+at 10 1
+at 39 1
+at 40 2
+at 59 2
+at 60 0
+draw 2 2 0 0 0 97b233f1
+draw 3 3 1 1 15 877580c7
+draw 2 2 0 0 45 b3c495ed
+
+icon still 2 2 4 0000,FFE0
+frame 500 11 01
+at 0 0
+at 777 0
+draw 2 2 0 0 777 154fe792

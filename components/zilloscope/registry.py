@@ -730,6 +730,65 @@ def emit_register_function(core, function):
     cg.add(RawExpression(f"{function}({core}->registry())"))
 
 
+# ---- the icons a display compiles in (icons.py): named by the options of its types (icons.icon(size))
+
+def icons_module():
+    """icons.py, as ESPHome loads it, or next to this file (the registry's unit tests)."""
+    try:
+        from esphome.components.zilloscope import icons
+    except ImportError:
+        import icons
+    return icons
+
+
+def icon(size):
+    """Validator of a type's option naming an icon drawn at size x size (icons.icon): `registry.icon(48)` in its
+    schema."""
+    return icons_module().icon(size)
+
+
+def _type_refs(full):
+    """(where, type_ref) of every type the display's YAML chooses: its screens, its modes' views, its effects."""
+    block = full["zilloscope"]
+    refs = [(f"screens: {slot}", ref) for slot, ref in block["screens"].items()]
+    refs += [(f"mode {mode['name']}: view", mode["view"]) for mode in full.get("zilloscope_mode", []) if "view" in mode]
+    refs += [(f"effect {effect['name']}", effect["effect"]) for effect in full.get("zilloscope_effects", [])]
+    return refs
+
+
+def used_icons(full):
+    """(icon name, size, where) of every icon the display's types name, in the YAML's order, each name once."""
+    out, seen = [], set()
+    for where, ref in _type_refs(full):
+        info = get(ref["kind"], ref["type"])
+        if info is None:
+            continue
+        for key, validator in info.schema.schema.items():
+            size = getattr(validator, "zs_icon", None)
+            name = ref["options"].get(str(key))
+            if size and name and name not in seen:
+                seen.add(name)
+                out.append((name, size, f"{where}: {key}"))
+    return out
+
+
+def loaded_icons(full):
+    """The IconData of every icon the display uses, read from its icons folder; cv.Invalid naming where one is
+    named when its file is missing or refused (the core's final validation calls it first)."""
+    used = used_icons(full)
+    if not used:
+        return []
+    icons = icons_module()
+    folder = icons.icons_dir(full["zilloscope"], CORE.config_path)
+    loaded = []
+    for name, size, where in used:
+        try:
+            loaded.append(icons.load(folder, name, size))
+        except cv.Invalid as error:
+            raise cv.Invalid(f"{where}: {error.msg}") from error
+    return loaded
+
+
 # ---- the configuration of a display, as the device and its simulator apply it
 
 def fnv1a(text):
@@ -752,6 +811,7 @@ class Configuration:
     calls: list
     fingerprint: str
     code: str = ""  # code_digest, part of the fingerprint
+    icons: list = field(default_factory=list)  # the IconData compiled in (loaded_icons), their digest in the fingerprint
 
 
 def configuration(full):
@@ -808,8 +868,12 @@ def configuration(full):
     added = added_extensions(full)
     if added:
         fingerprinted.append(added)
+    # The icons compiled in: absent without any, so that the fingerprint of a display without them stays what it was.
+    icons = loaded_icons(full)
+    if icons:
+        fingerprinted.append({"icons": icons_module().digest(icons)})
     text = json.dumps(fingerprinted, sort_keys=True)
-    return Configuration(project, settings, registers, calls, f"{fnv1a(text):08x}", code)
+    return Configuration(project, settings, registers, calls, f"{fnv1a(text):08x}", code, icons)
 
 
 LOGIC_SUFFIXES = (".c", ".cpp", ".h")

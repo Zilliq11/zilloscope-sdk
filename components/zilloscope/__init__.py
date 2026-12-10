@@ -217,6 +217,9 @@ CONFIG_SCHEMA = cv.All(
             cv.Optional(CONF_WAITING_MIN_MS, default=3000): cv.positive_int,
             # With the start step of each scene, fixes every random draw: shared with the mirrors.
             cv.Optional(CONF_SEED, default=0x4D5A4C4F): cv.hex_uint32_t,
+            # The folder of the icons its types name (icons.py), relative to the YAML's folder: by default the
+            # project's assets/icons/.
+            cv.Optional("icons_dir"): cv.string_strict,
             # Stream mode: first E1.31 universe, as the senders and the relay use it.
             cv.Optional(CONF_E131_UNIVERSE, default=1): cv.int_range(min=1, max=63999),
             # Estimated power of a full white frame at full brightness (0: no estimate).
@@ -282,6 +285,7 @@ def _final_validate(config):
         raise cv.Invalid(f"width x height is {width} x {height}, the display is {size[0]} x {size[1]}")
     for slot, ref in config[CONF_SCREENS].items():
         registry.check_size(ref, width, height, f"screens: {slot}")
+    registry.loaded_icons(full)  # every icon named: its file there, at its type's size, within the limits
 
     compiled = registry.compiled_extensions(full)
     registry.check_dependencies(compiled)
@@ -380,6 +384,10 @@ async def to_code(config):
 
             add_idf_sdkconfig_option("CONFIG_RMT_TX_ISR_CACHE_SAFE", True)
     registry.emit_register_function(var, "zilloscope::zilloscope_register")
+    # The icons the YAML names (icons.py): their arrays, registered before any type is made.
+    if identity.icons:
+        cg.add_global(cg.RawStatement(registry.icons_module().source(identity.icons)))
+        cg.add(cg.RawExpression(f"zilloscope_icons::register_icons({var}->registry())"))
     for slot, ref in config[CONF_SCREENS].items():
         registry.emit_register(var, ref["kind"], ref["type"])
         cg.add(var.set_screen(slot, ref["type"], registry.params_expression(ref["options"])))

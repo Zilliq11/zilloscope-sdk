@@ -1,0 +1,16 @@
+# Witness scenario of the test display (tests/esphome/devices/testbed.yaml): its effects drawing the icons it compiles
+# in (components/zilloscope/icons.py, icon.h). tests/witness_test.cpp replays it and must give the image fingerprints
+# of testbed-icons.witness (commands: projects/megazillo/tests/witness/scenario.txt).
+
+section boot
+clock on
+settime 2026-11-26 08:00:00
+run 100
+section effects
+call mode name=effects
+call start_effect name=icon_gif
+section icon_gif
+run 61
+call start_effect name=icon_png
+section icon_png
+run 10
