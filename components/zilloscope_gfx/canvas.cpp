@@ -200,6 +200,28 @@ int text_width(const Font &font, const char *text, int scale) {
   return width;
 }
 
+void draw_glyph(Canvas &canvas, const Font &font, uint8_t code, int x, int y, Rgb color, int scale, int clip_top,
+                int clip_bottom) {
+  if (code < font.first || code > font.last)
+    return;
+  const Glyph &g = font.glyphs[code - font.first];
+  const int left = x + g.x_offset * scale, top = y + g.y_offset * scale;
+  const int row_bytes = (g.width + 7) / 8;
+  for (int row = 0; row < g.height; row++) {
+    const uint8_t *bits = font.bitmap + g.offset + row * row_bytes;
+    for (int col = 0; col < g.width; col++) {
+      if (!(bits[col / 8] & (0x80 >> (col % 8))))
+        continue;
+      const int px = left + col * scale;
+      for (int dy = 0; dy < scale; dy++) {
+        const int py = top + row * scale + dy;
+        if (py >= clip_top && py < clip_bottom)
+          canvas.fill_rect(px, py, scale, 1, color);
+      }
+    }
+  }
+}
+
 int Canvas::text(int x, int y, const Font &font, const char *text, Rgb color, int scale, Align align) {
   int width = -1;
   if (align != Align::LEFT) {

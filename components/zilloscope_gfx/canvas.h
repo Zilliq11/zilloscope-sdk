@@ -22,6 +22,12 @@ struct TextGlyph {
 };
 std::vector<TextGlyph> text_glyphs(const Font &font, const char *text);
 
+class Canvas;
+// One glyph of a text (a TextGlyph's slot), its pen at (x, y) as Canvas::text places it, only its pixels whose rows are
+// in [clip_top, clip_bottom): a character rolling in a window (the tiles mode's change animations).
+void draw_glyph(Canvas &canvas, const Font &font, uint8_t code, int x, int y, Rgb color, int scale, int clip_top,
+                int clip_bottom);
+
 class Canvas {
  public:
   Canvas(uint16_t width, uint16_t height);

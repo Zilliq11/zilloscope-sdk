@@ -207,6 +207,25 @@ void test_gradient() {
   check(two[0] == 0 && two[6] == 200 && two[7] == 100 && two[8] == 50, "gradient: its two ends");
 }
 
+// draw_glyph: unclipped, the pixels Canvas::text draws (a scale too); clipped, only the rows of its window.
+void test_draw_glyph() {
+  for (int scale = 1; scale <= 2; scale++) {
+    Canvas by_text(20, 20), by_glyph(20, 20);
+    by_text.text(3, 2, HUD_5, "8", Rgb(255, 0, 0), scale);
+    draw_glyph(by_glyph, HUD_5, '8', 3, 2, Rgb(255, 0, 0), scale, -1000, 1000);
+    check(std::memcmp(by_text.data(), by_glyph.data(), 20 * 20 * 3) == 0,
+          "draw_glyph: the pixels of Canvas::text, scale " + std::to_string(scale));
+  }
+  Canvas whole(20, 20), clipped(20, 20);
+  draw_glyph(whole, HUD_5, '8', 3, 2, Rgb(0, 255, 0), 1, -1000, 1000);
+  draw_glyph(clipped, HUD_5, '8', 3, 2, Rgb(0, 255, 0), 1, 4, 6);
+  bool rows_ok = true;
+  for (int y = 0; y < 20; y++)
+    for (int x = 0; x < 20; x++)
+      rows_ok = rows_ok && clipped.get(x, y) == (y >= 4 && y < 6 ? whole.get(x, y) : Rgb());
+  check(rows_ok, "draw_glyph: only the rows of its window");
+}
+
 }  // namespace
 
 // fx::Fb: what falls outside is not drawn, a coordinate that is not a number nor finite included (an effect's
@@ -242,6 +261,7 @@ int main() {
   test_colors();
   test_sin_phase();
   test_gradient();
+  test_draw_glyph();
   std::printf("gfx: %d failure(s)\n", g_failures);
   return g_failures == 0 ? 0 : 1;
 }

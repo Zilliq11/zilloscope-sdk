@@ -16,5 +16,12 @@ for _slot in ("splash", "waiting", "ota", "stream_waiting", "stream_remote", "of
 registry.register_notification("megazillo_notification", _REGISTER, sizes=_SIZE)
 registry.register_view("clock", "megazillo_clock", _REGISTER, sizes=_SIZE)
 registry.register_view("weather", "megazillo_weather", _REGISTER, sizes=_SIZE)
+# The tiles mode's view (tiles_view.h): its sources compiled only when the YAML has a tiles mode (tiles_mode.h then
+# compiled); what it draws (components/zilloscope_mode_tiles/tiles_config.py).
+registry.register_view("tiles", "megazillo_tiles", "megazillo::register_tiles_view", sizes=_SIZE,
+                       sources=("tiles_view.cpp", "tiles_view.h"), component=__name__, traits={
+                           "icon_size": 48, "rows": 2, "styles": ("value", "gauge"),
+                           "on_change": ("none", "roll", "flash"), "change_ms": 900})
 
+FILTER_SOURCE_FILES = registry.source_filter(__name__)
 CONFIG_SCHEMA = cv.Schema({})

@@ -73,6 +73,57 @@ zilloscope_mode:
     name: effects
   - platform: zilloscope_mode_paint
     name: paint  # drawn from the display's web page; kept until the display restarts
+  # Home Assistant values in turn (components/zilloscope_mode_tiles/tiles_config.py), each with its icon of
+  # ../../assets/icons/ at 48 x 48. The YouTube and GitHub entities are those of Home Assistant's integrations, not
+  # installed yet: name them once they are; until then their items are skipped (unavailable). The print's item is
+  # shown while the U1 prints or pauses.
+  - platform: zilloscope_mode_tiles
+    name: tiles
+    view: megazillo_tiles
+    items:
+      - entity_id: sensor.youtube_views
+        label: YouTube
+        icon: youtube_views
+        unit: views
+        format: { thousands: true, locale: fr }
+      - entity_id: sensor.github_stars
+        label: GitHub
+        icon: github_stars
+        unit: stars
+        format: { thousands: true, locale: fr }
+      - label: Claude
+        icon: claude_usage
+        rows:
+          - label: Session
+            entity_id: sensor.claude_usage_session
+            format: { decimals: 0, suffix: "%" }
+            style: gauge
+            min: 0
+            max: 100
+            thresholds: [ { above: 70, color: 0xff9000 }, { above: 90, color: 0xff2020 } ]
+            detail: { entity_id: sensor.claude_reset_session, format: { countdown: true, duration: units } }
+          - label: Week
+            entity_id: sensor.claude_usage_semaine
+            format: { decimals: 0, suffix: "%" }
+            style: gauge
+            min: 0
+            max: 100
+            thresholds: [ { above: 70, color: 0xff9000 }, { above: 90, color: 0xff2020 } ]
+            detail: { entity_id: sensor.claude_reset_semaine, format: { countdown: true, duration: units } }
+      - label: U1 printing
+        icon: print_progress
+        show_if: { entity_id: sensor.u1_state, states: [printing, paused] }
+        rows:
+          - label: Progress
+            entity_id: sensor.u1_progress
+            format: { decimals: 0, suffix: "%" }
+            style: gauge
+            min: 0
+            max: 100
+            color: 0x00aaff
+            detail: { entity_id: sensor.u1_time_left, format: { duration: units } }
+          - label: Layer
+            entity_id: sensor.u1_layer
 
 # The paint extension: the paint mode above, the Paint tab of the display's page (draw from a browser, keep images),
 # and Home Assistant's entities and services (paint_clear, paint_show: an image the display keeps, by its name).

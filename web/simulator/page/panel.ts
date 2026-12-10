@@ -22,6 +22,9 @@ export interface PanelTests {
   setHideRelay(on: boolean): void;
 }
 
+/* The weather mode's numbers: a number field; any other input is a text (tiles: states, timestamps) */
+const NUMBER_FIELDS = new Set(['temperature', 'low', 'high']);
+
 export function buildPanel(root: HTMLElement, description: Description, inputs: Record<string, string>,
                            send: (message: PageMessage) => void, display: LedDisplay, tests: PanelTests) {
   const service = (name: string, args: Record<string, string> = {}) => send({ t: 'service', name, args });
@@ -62,24 +65,27 @@ export function buildPanel(root: HTMLElement, description: Description, inputs: 
         { type: type.value, content: content.value, ...(seconds > 0 ? { timeout: String(seconds) } : {}) });
     })));
 
-  // Home Assistant values the modes read (description.inputs, "<mode>.<field>"): one card per mode, a list of
-  // conditions for a "condition" field, a number otherwise.
+  // Home Assistant values the modes read (description.inputs, "<mode>.<field>", the field itself dotted for the tiles
+  // mode: "<mode>.i0.r0"): one card per mode, a list of conditions for a "condition" field, a number for the weather's
+  // temperatures, a text otherwise (a state, a timestamp, a number).
   const input = (key: string, value: string) => send({ t: 'input', key, value });
   const fields = new Map<string, HTMLInputElement | HTMLSelectElement>();
   const inputCards: HTMLElement[] = [];
   const byMode = new Map<string, string[]>();
   for (const key of description.inputs) {
-    const mode = key.slice(0, key.lastIndexOf('.'));
+    const mode = key.slice(0, key.indexOf('.'));
     byMode.set(mode, [...(byMode.get(mode) ?? []), key]);
   }
   for (const [mode, keys] of byMode) {
     const row = el('div', { className: 'row' });
     for (const key of keys) {
-      const field = key.slice(key.lastIndexOf('.') + 1);
+      const field = key.slice(key.indexOf('.') + 1);
+      const changed = (e: Event) => input(key, (e.target as HTMLInputElement | HTMLSelectElement).value);
       const control: HTMLInputElement | HTMLSelectElement = field === 'condition'
-        ? el('select', { onchange: (e: Event) => input(key, (e.target as HTMLSelectElement).value) },
-          ...CONDITIONS.map((c) => el('option', { value: c, textContent: c })))
-        : el('input', { type: 'number', step: '0.5', onchange: (e: Event) => input(key, (e.target as HTMLInputElement).value) });
+        ? el('select', { onchange: changed }, ...CONDITIONS.map((c) => el('option', { value: c, textContent: c })))
+        : NUMBER_FIELDS.has(field)
+          ? el('input', { type: 'number', step: '0.5', onchange: changed })
+          : el('input', { type: 'text', size: 12, onchange: changed });
       control.value = inputs[key] ?? '';
       fields.set(key, control);
       row.append(el('label', {}, field, control));

@@ -1,0 +1,33 @@
+# Megazillo's tiles mode (its view megazillo_tiles, the items of esphome/devices/megazillo.yaml): YouTube, GitHub and
+# Claude in turn, then the print while the U1 prints, changes rolling and the thresholds' colours, an unavailable
+# value. tests/witness_test.cpp replays it and must give the image fingerprints of megazillo-tiles.witness (commands:
+# scenario.txt). Inputs are named as the mode names them: tiles.i<item>.r<row>, .detail, .if.
+
+section boot
+clock on
+settime 2026-11-26 08:00:00
+run 330
+section tiles
+call mode name=tiles
+input tiles.i0.r0 1229870
+input tiles.i1.r0 248
+input tiles.i2.r0 21
+input tiles.i2.r0.detail 2026-11-26T09:02:00Z
+input tiles.i2.r1 16
+input tiles.i2.r1.detail 2026-12-01T18:00:00Z
+run 760
+section change
+input tiles.i0.r0 1230290
+input tiles.i2.r0 75
+input tiles.i1.r0 249
+run 260
+section print
+input tiles.i3.if printing
+input tiles.i3.r0 42
+input tiles.i3.r0.detail 4980
+input tiles.i3.r1 23
+run 760
+section unavailable
+input tiles.i1.r0 unavailable
+input tiles.i3.if complete
+run 300

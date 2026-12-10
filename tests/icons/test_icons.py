@@ -94,5 +94,39 @@ class Generated(unittest.TestCase):
         self.assertTrue(all(ms == kit.SWEEP_MS for ms in durations[:-(2 * kit.SPARKLE_ARM[16] + 2)]))
 
 
+
+def tiles_views(project):
+    """(view, icon size) of the tiles views a project's components declare (registry.register_view(..., traits=)),
+    read by importing them against a registry that only records."""
+    import importlib.util
+    import types
+    from unittest import mock
+
+    recorder = mock.MagicMock()
+    package = types.ModuleType("esphome.components.zilloscope")
+    package.registry = recorder
+    with mock.patch.dict(sys.modules, {"esphome.components.zilloscope": package}):
+        for init in sorted((ROOT / "projects" / project / "esphome" / "components").glob("*/__init__.py")):
+            spec = importlib.util.spec_from_file_location(f"zs_icons_test.{project}.{init.parent.name}", init)
+            try:
+                spec.loader.exec_module(importlib.util.module_from_spec(spec))
+            except ImportError:
+                continue  # a component importing more of the core than the registry: it declares no view here
+    return [(call.args[1], call.kwargs["traits"]["icon_size"]) for call in recorder.register_view.call_args_list
+            if call.args[0] == "tiles" and "traits" in call.kwargs]
+
+
+class ViewSizes(unittest.TestCase):
+    def test_a_tiles_view_draws_its_icons_at_its_projects_size(self):
+        # One truth for a project's icon size: kit.PROJECT_SIZES, the GIFs it makes, and what its views declare.
+        found = 0
+        for project, sizes in kit.PROJECT_SIZES.items():
+            for view, size in tiles_views(project):
+                found += 1
+                with self.subTest(view=view):
+                    self.assertIn(size, sizes, f"{view} declares icons of {size}, {project}'s are {sizes}")
+        self.assertGreater(found, 0, "no tiles view found: the test reads nothing")
+
+
 if __name__ == "__main__":
     unittest.main()
