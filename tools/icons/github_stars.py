@@ -6,6 +6,8 @@ GOLD = (255, 196, 0)
 
 
 def draw(size: int) -> Drawing:
+    if size == 48:
+        return Drawing(size, star(24.0, 25.5, 23.25, 9.45, size), GOLD, rim=True, sparkle=(40, 6))
     if size == 32:
         return Drawing(size, star(16.0, 17.0, 15.5, 6.3, size), GOLD, rim=True, sparkle=(27, 4))
     if size == 16:

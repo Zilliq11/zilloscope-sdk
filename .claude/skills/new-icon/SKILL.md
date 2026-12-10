@@ -1,6 +1,6 @@
 ---
 name: new-icon
-description: Draw an icon of the tiles mode (an entity of Home Assistant shown with its icon: YouTube views, GitHub stars...) in the one style every icon shares — a module of tools/icons/ drawn with the shared kit (kit.py: one base colour, the derived shine and rim, the same light sweep, sparkle and hold), made at each project's sizes (Megazillo 32 and 16, the Zillominee 8) into projects/<name>/assets/icons/, looked at on a preview sheet beside the other icons, checked by tests/icons/. Load it for "new icon", "draw an icon", "make the icon of <service>", "icon in three sizes", "animated GIF icon", "change an icon", or before checking an icon the user drew by hand.
+description: Draw an icon of the tiles mode (an entity of Home Assistant shown with its icon: YouTube views, GitHub stars...) in the one style every icon shares — a module of tools/icons/ drawn with the shared kit (kit.py: one base colour, the derived shine and rim, the same light sweep, sparkle and hold), made at each project's size (Megazillo 48, the Zillominee 8; 32 and 16 drawn too, for other displays) into projects/<name>/assets/icons/, looked at on a preview sheet beside the other icons, checked by tests/icons/. Load it for "new icon", "draw an icon", "make the icon of <service>", "icon in three sizes", "animated GIF icon", "change an icon", or before checking an icon the user drew by hand.
 ---
 
 # A new icon
@@ -16,11 +16,12 @@ tests check the rest, and what neither can check (the drawing itself) is in sect
 
 ## 1. What an icon is
 
-- **One subject, three files**, one per size of the projects' tiles views: `<subject>_32.gif` and `<subject>_16.gif`
-  in `projects/megazillo/assets/icons/`, `<subject>_8.gif` in `projects/zillominee/assets/icons/` (`PROJECT_SIZES`
-  in `tools/icons/kit.py`). The subject says **what the value is**, in snake case English: `youtube_views`,
+- **One subject, four sizes**: 48, 32, 16 and 8 (`SIZES` in `tools/icons/kit.py`). Only the sizes of the projects'
+  tiles views become files (`PROJECT_SIZES`): `<subject>_48.gif` in `projects/megazillo/assets/icons/`,
+  `<subject>_8.gif` in `projects/zillominee/assets/icons/`. The 32 and 16 are drawn and checked for the displays to
+  come, without a file until one uses them: a new display adds its size to `PROJECT_SIZES` and runs `make_icons.py`. The subject says **what the value is**, in snake case English: `youtube_views`,
   `github_stars`, not `youtube` or `star`.
-- **One module** draws the three: `tools/icons/<subject>.py`, with `SUBJECT` and `draw(size) -> kit.Drawing`. It
+- **One module** draws them all: `tools/icons/<subject>.py`, with `SUBJECT` and `draw(size) -> kit.Drawing`. It
   only describes shapes and one colour; the kit does the colours, the motion and the file.
 - The GIFs are in git (with their module). Later (`PLAN-MODE-TILES.md`, MT4) the firmware compiles them in: changing
   an icon then changes the display's fingerprint (recompile, then redeploy the card).
@@ -29,15 +30,16 @@ tests check the rest, and what neither can check (the drawing itself) is in sect
 
 ### Shapes
 
-- **One simple silhouette, the body**, that fills its square: at 32, at most 1 pixel of margin on its long side,
+- **One simple silhouette, the body**, that fills its square: at 48 and 32, at most 1 pixel of margin on its long side,
   centred by eye (a play triangle's weight is left of its box centre); at 16 and 8 it may touch the edges. Wide
-  subjects stay wide (YouTube's body: 30 x 20 at 32, 16 x 11 at 16, 8 x 6 at 8).
+  subjects stay wide (YouTube's body: 46 x 30 at 48, 30 x 20 at 32, 16 x 11 at 16, 8 x 6 at 8).
 - **Symbols** go inside the body (YouTube's play triangle): drawn over it, never swept by the light. Thick enough to
-  read: 2 pixels at least at 32, 1 at 16 and 8. Not more than two symbol colours.
-- **Each size is drawn for itself**, never a downscale of the 32. At 8, and at 16 when geometry leaves notches or
+  read: 3 pixels at least at 48, 2 at 32, 1 at 16 and 8. Not more than two symbol colours.
+- **Each size is drawn for itself**, never a downscale. The 48 and the 32 may share one geometry, laid out at 32
+  and scaled by `size / 32` (the models do), never an image resized. At 8, and at 16 when geometry leaves notches or
   single stray pixels, draw by hand with `kit.rows([...])` (one string per row, `#` a pixel). Test the 8: the
   silhouette must be recognisable alone, at a glance.
-- **The rim** (`rim=True`, the body's outer pixels darkened) is for a bare silhouette at 32 only (the star); a body
+- **The rim** (`rim=True`, the body's outer pixels darkened) is for a bare silhouette at 48 and 32 only (the star); a body
   that carries symbols does without.
 - No antialiasing, no half transparency, no gradient: the background is transparent, every other pixel opaque.
 
@@ -56,8 +58,8 @@ The kit's motion and nothing else, the same for every icon:
 
 | Phase | What | Timing |
 |---|---|---|
-| sweep | a diagonal band of light (slope: x + y / 2) crosses the body from left to right | 60 ms a frame; band and step 4 / 2 / 1 pixels at 32 / 16 / 8 |
-| sparkle (optional) | a small white cross grows and shrinks on the background, near a corner of the body (`sparkle=(x, y)`), 32 and 16 only | 120 ms a frame |
+| sweep | a diagonal band of light (slope: x + y / 2) crosses the body from left to right | 60 ms a frame; band and step 6 / 4 / 2 / 1 pixels at 48 / 32 / 16 / 8 |
+| sparkle (optional) | a small white cross grows and shrinks on the background, near a corner of the body (`sparkle=(x, y)`), 16 and more | 120 ms a frame |
 | hold | the icon still | 2 s |
 
 **Never**: a blinking icon, rotation, scaling, colour cycling, a moving body. The tiles mode animates the *value*
@@ -74,7 +76,7 @@ when it changes (`roll`, `flash`, `bounce`, `celebrate`): the icon stays calm so
 ## 3. Make it, look at it
 
 ```bash
-python3 tools/icons/make_icons.py <subject> --preview /tmp/<scratch>/icons.png   # writes the three GIFs
+python3 tools/icons/make_icons.py <subject> --preview /tmp/<scratch>/icons.png   # writes its GIFs, previews every size
 python3 tools/icons/make_icons.py --preview /tmp/<scratch>/all.png               # every icon, to compare
 ```
 
@@ -121,5 +123,5 @@ without asking.
 | `WHITE`, `SWEEP`, `SPARKLE_ARM`, `SWEEP_MS`, `SPARKLE_MS`, `HOLD_MS` | the style's constants: change them only with the user, for every icon at once |
 
 The models: `tools/icons/youtube_views.py` (a body with a symbol), `tools/icons/github_stars.py` (a bare silhouette
-with a rim and a sparkle), `tools/icons/claude_usage.py` (a dial: geometry at 32 with notches left as background,
-by hand at 16 and 8), `tools/icons/print_progress.py` (a hollow frame with symbols inside).
+with a rim and a sparkle), `tools/icons/claude_usage.py` (a dial: geometry laid out at 32 for the 48 and the 32, notches
+left as background, by hand at 16 and 8), `tools/icons/print_progress.py` (a hollow frame with symbols inside).

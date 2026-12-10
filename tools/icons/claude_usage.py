@@ -14,15 +14,16 @@ def _dial(cx: float, cy: float, r: float, size: int) -> frozenset:
 
 
 def draw(size: int) -> Drawing:
-    if size == 32:
-        body = _dial(16, 24, 15.5, size)
-        needle = segment(16, 23, 24.5, 13, 2.6, size) | disc(16, 22.5, 3.2, size)
+    if size in (48, 32):  # geometry, laid out at 32 and scaled
+        s = size / 32
+        body = _dial(16 * s, 24 * s, 15.5 * s, size)
+        needle = segment(16 * s, 23 * s, 24.5 * s, 13 * s, 2.6 * s, size) | disc(16 * s, 22.5 * s, 3.2 * s, size)
         needle &= body
         # The dial's graduations: small notches along the arc, left as background
         ticks = set()
         for degrees in (150, 120, 90, 60, 30):
             a = math.radians(degrees)
-            ticks |= disc(16 + 12.0 * math.cos(a), 24 - 12.0 * math.sin(a), 1.0, size)
+            ticks |= disc((16 + 12.0 * math.cos(a)) * s, (24 - 12.0 * math.sin(a)) * s, 1.0 * s, size)
         body -= frozenset(ticks) - needle
     elif size == 16:
         body = rows(["....########....",

@@ -15,9 +15,11 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# The icon sizes of each project's tiles view (STUDY-MODE-TILES, decision 12): Megazillo 32 and 16, the Zillominee 8.
-PROJECT_SIZES = {"megazillo": (32, 16), "zillominee": (8,)}
-SIZES = (32, 16, 8)
+# The icon size of each project's tiles view (STUDY-MODE-TILES, decisions 12 and 23): Megazillo 48, the Zillominee 8.
+# Only these sizes are made into GIFs.
+PROJECT_SIZES = {"megazillo": (48,), "zillominee": (8,)}
+# Every size a module draws: the projects' sizes, and 32 and 16 kept for other displays (no GIF until one uses them).
+SIZES = (48, 32, 16, 8)
 
 Colour = tuple  # (r, g, b)
 Pixels = frozenset  # of (x, y)
@@ -26,11 +28,11 @@ TRANSPARENT = (0, 0, 0)  # palette index 0, transparent: black is never a colour
 WHITE = (255, 255, 255)
 SHINE_MIX = 0.5  # the sweep's band: the base colour halfway to white
 SOFT_MIX = 0.25  # its soft edges
-RIM_SHADE = 0.75  # the rim, at 32 only: the base colour darkened
+RIM_SHADE = 0.75  # the rim, at 32 and more: the base colour darkened
 
 # Per size: the sweep band's width, its soft edge on each side, its step per frame (pixels along x + y // 2).
-SWEEP = {32: (4, 2, 4), 16: (2, 1, 2), 8: (1, 0, 1)}
-SPARKLE_ARM = {32: 2, 16: 1, 8: 0}  # no sparkle at 8: no room
+SWEEP = {48: (6, 3, 6), 32: (4, 2, 4), 16: (2, 1, 2), 8: (1, 0, 1)}
+SPARKLE_ARM = {48: 3, 32: 2, 16: 1, 8: 0}  # no sparkle at 8: no room
 SWEEP_MS = 60
 SPARKLE_MS = 120
 HOLD_MS = 2000
@@ -49,8 +51,8 @@ def shade(colour: Colour, factor: float) -> Colour:
 @dataclass(frozen=True)
 class Drawing:
     """An icon at one size. `body`: the pixels swept by the light, in `base`. `symbols`: ((colour, pixels), ...)
-    drawn over the body, never swept (a play triangle, a letter). `rim`: the body's outer pixels darkened (32 only).
-    `sparkle`: (x, y) of a sparkle on the background after the sweep (32 and 16 only), or None."""
+    drawn over the body, never swept (a play triangle, a letter). `rim`: the body's outer pixels darkened (32 and more).
+    `sparkle`: (x, y) of a sparkle on the background after the sweep (16 and more), or None."""
     size: int
     body: Pixels
     base: Colour
@@ -144,7 +146,7 @@ def _frame(d: Drawing, palette: list, offset, sparkle_step=None) -> Image.Image:
     index = {c: i for i, c in enumerate(palette)}
     width, soft, _ = SWEEP[d.size]
     for x, y in d.body:
-        rim = d.rim and d.size == 32 and any(
+        rim = d.rim and d.size >= 32 and any(
             (x + dx, y + dy) not in d.body for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
         colour = shade(d.base, RIM_SHADE) if rim else d.base
         if offset is not None:
@@ -183,8 +185,15 @@ def frames(d: Drawing) -> list:
     return out
 
 
+def made_sizes() -> tuple:
+    """The sizes made into GIFs: those of the projects' tiles views."""
+    return tuple(sorted({s for sizes in PROJECT_SIZES.values() for s in sizes}, reverse=True))
+
+
 def path(subject: str, size: int) -> Path:
-    project = next(name for name, sizes in PROJECT_SIZES.items() if size in sizes)
+    project = next((name for name, sizes in PROJECT_SIZES.items() if size in sizes), None)
+    if project is None:
+        raise ValueError(f"{size}: no project's tiles view uses this size")
     return ROOT / "projects" / project / "assets" / "icons" / f"{subject}_{size}.gif"
 
 

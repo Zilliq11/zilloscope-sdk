@@ -17,7 +17,9 @@ def _triangle(x0: int, width: float, yc: float, half: float) -> frozenset:
 
 
 def draw(size: int) -> Drawing:
-    if size == 32:
+    if size == 48:
+        body, play = rounded_rect(1, 9, 46, 30, 9), _triangle(18, 15.0, 24.0, 9.0)
+    elif size == 32:
         body, play = rounded_rect(1, 6, 30, 20, 6), _triangle(12, 10.0, 16.0, 6.0)
     elif size == 16:
         body = rounded_rect(0, 2, 16, 11, 3)

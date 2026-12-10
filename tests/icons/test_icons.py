@@ -37,10 +37,10 @@ class StyleRules(unittest.TestCase):
                 frames = kit.read(file)
                 self.assertTrue(all(image.size == (size, size) for image, _ in frames))
 
-    def test_every_subject_exists_at_every_size(self):
+    def test_every_subject_exists_at_every_projects_size(self):
         subjects = {NAME.match(f.name)["subject"] for f in icon_files() if NAME.match(f.name)}
         for subject in subjects:
-            for size in kit.SIZES:
+            for size in kit.made_sizes():
                 with self.subTest(subject=subject, size=size):
                     self.assertTrue(kit.path(subject, size).exists())
 
@@ -72,6 +72,18 @@ class Generated(unittest.TestCase):
         for subject in make_icons.subjects():
             with self.subTest(subject=subject):
                 self.assertEqual(make_icons.check(subject), [])
+
+    def test_every_module_draws_every_size_within_the_rules(self):
+        # the sizes kept for other displays (no GIF yet) must stay valid too
+        for subject in make_icons.subjects():
+            for d in make_icons.drawings(subject):
+                with self.subTest(subject=subject, size=d.size):
+                    pixels = d.body.union(*(p for _, p in d.symbols))
+                    self.assertTrue(pixels)
+                    self.assertTrue(all(0 <= x < d.size and 0 <= y < d.size for x, y in pixels), "inside its square")
+                    frames = kit.frames(d)
+                    self.assertLessEqual(len(frames), kit.MAX_FRAMES)
+                    self.assertLessEqual(len(kit._palette(d)), kit.MAX_COLOURS)
 
     def test_the_kit_s_motion(self):
         d = kit.Drawing(16, kit.rounded_rect(0, 2, 16, 11, 3), (255, 0, 0), sparkle=(14, 1))

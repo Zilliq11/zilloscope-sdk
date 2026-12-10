@@ -1,5 +1,6 @@
 """Makes the tiles mode's icons from their modules (tools/icons/<subject>.py, drawn with kit.py), into the projects'
-assets/icons/ folders, at each project's sizes. Needs Pillow (ESPHome's Python has it).
+assets/icons/ folders, at each project's size (kit.PROJECT_SIZES); every module also draws the kit's other sizes
+(kit.SIZES), kept for other displays: drawn and checked, not written. Needs Pillow (ESPHome's Python has it).
 
     python3 tools/icons/make_icons.py                       # every icon
     python3 tools/icons/make_icons.py github_stars          # one icon
@@ -24,17 +25,17 @@ def subjects() -> list:
     return sorted(p.stem for p in HERE.glob("*.py") if p.stem not in NOT_ICONS)
 
 
-def drawings(subject: str) -> list:
+def drawings(subject: str, sizes=None) -> list:
     module = importlib.import_module(subject)
     if module.SUBJECT != subject:
         raise SystemExit(f"{subject}.py: SUBJECT is {module.SUBJECT!r}, not its file's name")
-    return [module.draw(size) for size in kit.SIZES]
+    return [module.draw(size) for size in (sizes or kit.SIZES)]
 
 
 def check(subject: str) -> list:
     """What differs between the GIFs on disk and what the module draws."""
     problems = []
-    for d in drawings(subject):
+    for d in drawings(subject, kit.made_sizes()):
         file = kit.path(subject, d.size)
         if not file.exists():
             problems.append(f"{file.relative_to(kit.ROOT)}: missing")
@@ -63,8 +64,9 @@ def main(argv) -> int:
     sheet = []
     for name in names:
         for d in drawings(name):
-            out = kit.write(name, d)
-            print(f"{out.relative_to(kit.ROOT)}  {len(kit.frames(d))} frames")
+            if d.size in kit.made_sizes():
+                out = kit.write(name, d)
+                print(f"{out.relative_to(kit.ROOT)}  {len(kit.frames(d))} frames")
             sheet.append(d)
     if preview:
         kit.preview(sheet, preview)
