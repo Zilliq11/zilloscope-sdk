@@ -133,6 +133,12 @@ zilloscope_mode:
           - label: Layer
             entity_id: sensor.u1_layer
             on_change: bounce  # the icon jumps at each new layer
+      # An icon kept on the display rather than built into the firmware: sent from its page (Home tab, Icons) under
+      # the name wifi_signal, and replaced from there at any time; the cards get it through the add-on's relay.
+      - entity_id: sensor.megazillo_wifi_signal
+        label: Wi-Fi
+        icon: { name: wifi_signal, source: storage }
+        format: { decimals: 0, suffix: " dBm" }
 
 # The paint extension: the paint mode above, the Paint tab of the display's page (draw from a browser, keep images),
 # and Home Assistant's entities and services (paint_clear, paint_show: an image the display keeps, by its name).

@@ -850,15 +850,16 @@ def remote_icon_calls(full):
 
 
 def check_kept_icons(full):
-    """cv.Invalid for an icon kept on the display (source storage or sd, storage_icons.h) where nothing keeps it: the
-    storage of its page (zilloscope_web: storage:), and for sd the memory card (zilloscope_sd:)."""
-    kept = (full.get("zilloscope_web") or {}).get("storage") is not None
+    """cv.Invalid for an icon kept on the display (source storage or sd, storage_icons.h) on a display without its web
+    page (zilloscope_web:), which keeps and serves the files. The page's storage: and the memory card (zilloscope_sd:)
+    belong to the hardware's YAML (a partition, a card reader), which a project's shared YAML and its simulator do
+    not see: without them the icon is never found, and nothing is drawn in its place."""
+    if "zilloscope_web" in full:
+        return
     for use in icon_uses(full):
-        if use.source in ("storage", "sd") and not kept:
+        if use.source in ("storage", "sd"):
             raise cv.Invalid(f"{use.where}: icon {use.name} kept on the display (source: {use.source}): it needs "
-                             "zilloscope_web: with storage:")
-        if use.source == "sd" and "zilloscope_sd" not in full:
-            raise cv.Invalid(f"{use.where}: icon {use.name} on the memory card (source: sd): it needs zilloscope_sd:")
+                             "zilloscope_web: (with storage:)")
 
 
 def loaded_icons(full):

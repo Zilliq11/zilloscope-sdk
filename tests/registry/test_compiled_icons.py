@@ -201,17 +201,12 @@ class UsedIcons(Registered):
         with self.assertRaisesRegex(cv.Invalid, "comes from two places"):
             registry.used_icons(full)
 
-    def test_a_kept_icon_needs_a_storage(self):
-        full = self.tiles(self.full(), ("mine", {"source": "storage"}))
-        with self.assertRaisesRegex(cv.Invalid, "mode tiles: items: icon mine_16 kept on the display .* zilloscope_web: with storage:"):
+    def test_a_kept_icon_needs_the_page(self):
+        full = self.tiles(self.full(), ("mine", {"source": "storage"}), ("card", {"source": "sd"}))
+        with self.assertRaisesRegex(cv.Invalid, "mode tiles: items: icon mine_16 kept on the display .* zilloscope_web:"):
             registry.check_kept_icons(full)
-        full["zilloscope_web"] = {"storage": 524288}
-        registry.check_kept_icons(full)
-        self.tiles(full, ("card", {"source": "sd"}))
-        with self.assertRaisesRegex(cv.Invalid, "icon card_16 on the memory card .* zilloscope_sd:"):
-            registry.check_kept_icons(full)
-        full["zilloscope_sd"] = {}
-        registry.check_kept_icons(full)
+        full["zilloscope_web"] = {}
+        registry.check_kept_icons(full)  # its storage and its card reader: the hardware's YAML
 
     def test_a_missing_file_says_where_it_is_named(self):
         with self.assertRaisesRegex(cv.Invalid, "effect badge0: icon: icon 'nothing_16': no file"):
