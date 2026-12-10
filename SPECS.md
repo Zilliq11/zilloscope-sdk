@@ -30,6 +30,7 @@ is in [ARCHITECTURE.md](ARCHITECTURE.md).
 | The mirror module's calls, versioned (`zsm_abi`) | `sim/mirror/mirror.cpp`, `web/common/mirror.ts` (`MIRROR_ABI`) | `web/common/mirror.test.ts`; the card refuses a module of another version |
 | The web channel: a version, the message types of each feature | `components/zilloscope_web/protocol.json`, written by `tools/gen_protocol.py` into `protocol_types.h`, `web/common/protocol.ts` and the relay's Rust | `gen_protocol.py --check`, `tests/tools/test_protocol.py` (ranges that do not cross), `tests/web_protocol_test.cpp` and the page's tests against `tests/web-channel/vectors.txt`; the page and the relay tell another version |
 | The drawing operations of paint | `components/zilloscope_paint/paint.h`, `web/common/paint.ts` | `tests/paint/vectors.txt`, read by the native tests and the page's |
+| The text of a Home Assistant value by a format (the tiles mode's): separators, decimals, scale, compact units, durations, countdowns, states; integer arithmetic only | `components/zilloscope/value_format.h` | `tests/format/vectors.txt`, read by `tests/contracts_test.cpp` natively and built to WebAssembly (run by Node): the device's compiler and Emscripten's write the same |
 | E1.31 packets and the arbitration of sources | `components/zilloscope/e131*` | `tests/e131-packets/packets.txt`, `tests/e131-arbitration/`, shared with the relay's Rust tests |
 | The relay and the cards | `addon/relay/` | `tests/relay-card/vectors.txt`, read by the relay's tests and the card's |
 

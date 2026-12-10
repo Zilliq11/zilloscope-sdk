@@ -61,7 +61,7 @@ if(NOT EMSCRIPTEN)
   # Native tests of the shared code (tools/run_tests.py).
   foreach(test e131 controller stream_mode zillominee_effects live_effects web_protocol home_feature live_feature setup_feature
                motion_setup mic_setup light_setup clock_setup speaker_setup sd_setup
-               storage_feature file_image_store settings_store paint paint_mode gfx)
+               storage_feature file_image_store settings_store paint paint_mode gfx contracts)
     add_executable(zs_${test}_test tests/${test}_test.cpp)
     target_link_libraries(zs_${test}_test PRIVATE zs_projects zs_logic)
     target_include_directories(zs_${test}_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
@@ -92,6 +92,7 @@ if(NOT EMSCRIPTEN)
   add_test(NAME paint COMMAND zs_paint_test ${ZS_TESTS}/paint/vectors.txt)
   add_test(NAME paint_mode COMMAND zs_paint_mode_test ${ZS_CHANNEL})
   add_test(NAME gfx COMMAND zs_gfx_test)
+  add_test(NAME contracts COMMAND zs_contracts_test ${ZS_TESTS})  # the core's shared vectors
   # The pixel witnesses (tests/witness_test.cpp), one per configuration that tools/run_tests.py generates into
   # build/witness/<name>/<project>/: zs_<name>_witness_test, and zs_<name>_join_test.
   file(GLOB ZS_WITNESS_CONFIGS CONFIGURE_DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/../witness/*/*/zilloscope_config.h)
@@ -113,6 +114,13 @@ if(NOT EMSCRIPTEN)
 endif()
 
 if(EMSCRIPTEN)
+  # The core's contracts in WebAssembly (tests/contracts_test.cpp), run by Node with the host's files
+  # (tools/run_tests.py): Emscripten's compiler must give what the device's does.
+  add_executable(zs_contracts_test tests/contracts_test.cpp)
+  target_link_libraries(zs_contracts_test PRIVATE zs_logic)
+  target_compile_options(zs_contracts_test PRIVATE -Wall -ffp-contract=off)
+  target_link_options(zs_contracts_test PRIVATE -sENVIRONMENT=node -sNODERAWFS=1 -sEXIT_RUNTIME=1)
+
   # For every project whose configuration was generated (tools/gen_config.py, run by tools/build_wasm.py): its
   # simulated device for the Node server (<project>_sim.mjs) and its mirror for browsers (<project>_web.mjs).
   file(GLOB ZS_API_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/sim/api/*.cpp)

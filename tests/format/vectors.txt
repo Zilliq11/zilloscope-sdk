@@ -1,0 +1,119 @@
+# The text of a Home Assistant value by a format (components/zilloscope/value_format.h), checked by
+# tests/contracts_test.cpp natively and in WebAssembly: the device, the simulator and the mirrors write the same.
+#
+#   <options> | <state> | <expected text>
+#
+# Options, separated by spaces ("-" for none): locale=en|fr  decimals=<n>  scale=<decimal>  compact  thousands
+# duration=units|clock  countdown  now=<ms since the epoch>  prefix=<text>  suffix=<text>  states=<state>:<text>,...
+# Escapes in the texts: \s a space, \_ the narrow no-break space (U+202F), \| a bar, \\ a backslash.
+
+# Numbers as they come: the value's own decimals, trailing zeros dropped, at most 6
+- | 12 | 12
+- | -3.25 | -3.25
+- | +0.5 | 0.5
+- | .5 | 0.5
+- | 21.40 | 21.4
+- | 0.30000000000000004 | 0.3
+- | 1.5e-3 | 0.0015
+- | 2E2 | 200
+- | -0 | 0
+- | \s7\s | 7
+- | 007 | 7
+
+# Not a number: written as it is
+- | on | on
+- | unavailable | unavailable
+- | 1,5 | 1,5
+- | 12abc | 12abc
+- | inf | inf
+- | 1e31 | 1e31
+- | . | .
+
+# Decimals: rounded half away from zero, on the decimal value (1.005 is not 1.00499... here)
+decimals=2 | 21.4 | 21.40
+decimals=0 | 2.5 | 3
+decimals=0 | -2.5 | -3
+decimals=1 | 0.04 | 0.0
+decimals=1 | -0.04 | 0.0
+decimals=1 | 9.96 | 10.0
+decimals=2 | 1.005 | 1.01
+decimals=3 | 2 | 2.000
+
+# The locale and thousands
+locale=fr | 21.4 | 21,4
+locale=fr thousands | 1229870 | 1\_229\_870
+thousands | 1229870 | 1,229,870
+thousands | 999 | 999
+thousands | 1000 | 1,000
+thousands decimals=1 | -12345.67 | -12,345.7
+locale=fr thousands decimals=1 | -12345.67 | -12\_345,7
+
+# A scale first (W to kW, a ratio to a percentage)
+scale=0.001 | 1500 | 1.5
+scale=0.001 decimals=2 | 1234 | 1.23
+scale=100 | 0.215 | 21.5
+scale=3 | 9223372036854775807 | 27670116110564327400
+
+# Compact: k, M, G, T from 1000, one decimal at most unless set
+compact | 248 | 248
+compact | 1000 | 1\_k
+compact | 1234 | 1.2\_k
+compact | 999960 | 1\_M
+compact | -1500 | -1.5\_k
+compact | 0.25 | 0.3
+compact | 2500000000000000 | 2500\_T
+compact decimals=2 locale=fr | 1229870 | 1,23\_M
+compact decimals=0 | 1550 | 2\_k
+
+# A prefix and a suffix, around a number only
+suffix=\s% | 21 | 21 %
+prefix=+ suffix=\s€ decimals=2 | 3.5 | +3.50 €
+suffix=% | on | on
+
+# States: a state's own text, first
+states=on:Open,off:Closed | on | Open
+states=on:Open,off:Closed | off | Closed
+states=on:Open,off:Closed | idle | idle
+states=0:None suffix=\sx | 0 | None
+states=0:None suffix=\sx | 1 | 1 x
+
+# Durations: the value in seconds
+duration=units | 45 | 45\_s
+duration=units | 0 | 0\_s
+duration=units | 720 | 12\_min
+duration=units | 725 | 12\_min
+duration=units | 3600 | 1\_h\_00
+duration=units | 3720 | 1\_h\_02
+duration=units | 432000 | 5\_d
+duration=units | 468000 | 5\_d\_10\_h
+duration=units locale=fr | 468000 | 5\_j\_10\_h
+duration=units | 89.6 | 1\_min
+duration=units | -90 | -1\_min
+duration=units scale=60 | 62 | 1\_h\_02
+duration=clock | 45 | 0:45
+duration=clock | 245 | 4:05
+duration=clock | 3723 | 1:02:03
+duration=clock | 180243 | 50:04:03
+duration=clock prefix=T- | 245 | T-4:05
+duration=clock | idle | idle
+
+# Countdowns: the seconds left until a timestamp (now: 2026-12-10 14:00:00 UTC), never below 0
+countdown now=1796911200000 | 2026-12-10T15:02:00+00:00 | 1\_h\_02
+countdown now=1796911200000 | 2026-12-10T16:02:00+01:00 | 1\_h\_02
+countdown now=1796911200500 | 2026-12-10T15:02:00Z | 1\_h\_02
+countdown now=1796911200000 | 2026-12-10T15:02:00.123456+00:00 | 1\_h\_02
+countdown now=1796911200000 | 2026-12-10 15:02 | 1\_h\_02
+countdown now=1796911200000 | 2026-12-10T16:02:00+0100 | 1\_h\_02
+countdown now=1796911200000 | 2026-12-13T19:00:00+00:00 | 3\_d\_5\_h
+countdown now=1796911200000 locale=fr | 2026-12-13T19:00:00+00:00 | 3\_j\_5\_h
+countdown now=1796911200000 | 2026-12-24 | 13\_d\_10\_h
+countdown now=1796911200000 duration=clock | 2026-12-10T15:02:03+00:00 | 1:02:03
+countdown now=1796911200000 | 2026-12-10T13:00:00+00:00 | 0\_s
+countdown now=1796911200000 | 2026-12-10T14:00:00.999+00:00 | 0\_s
+countdown now=1796911199001 | 2026-12-10T14:00:00+00:00 | 1\_s
+countdown now=1796911200000 suffix=\sleft | 2026-12-10T14:00:45+00:00 | 45\_s\sleft
+countdown now=1796911200000 | 2028-02-29T14:00:00+00:00 | 446\_d
+countdown now=1796911200000 | 2026-02-30 | 2026-02-30
+countdown now=1796911200000 | 2026-12-10T24:00:00+00:00 | 2026-12-10T24:00:00+00:00
+countdown now=1796911200000 | unknown | unknown
+countdown states=unknown:Soon | unknown | Soon

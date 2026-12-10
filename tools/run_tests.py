@@ -9,7 +9,8 @@ Zillominee's effects (fire against its original, aquarium stateless); the web ch
 with the messages they share with the page and the relay (tests/web-channel/vectors.txt, and the JSON payloads of
 payloads.txt next to it); the paint
 operations (tests/paint/vectors.txt); the drawing kit (text decoding, alignment and clipping, colours, sine,
-generator, gradient); the pixel witnesses and the late mirror of each project (--record-witness rewrites the
+generator, gradient); the core's contracts (tests/contracts_test.cpp: the text of a value by a format,
+tests/format/vectors.txt), natively and built to WebAssembly in build/wasm/ (Emscripten, run by Node); the pixel witnesses and the late mirror of each project (--record-witness rewrites the
 witnesses after a deliberate change). Then the add-on's Rust tests (cargo test in addon/: the relay, its web channel
 client against the same shared messages, the messages it exchanges with the cards and its gallery's list
 (tests/relay-card/vectors.txt), the same arbitration scenarios; the cast; then clippy and cargo fmt --check), and in
@@ -32,7 +33,7 @@ import sys
 
 import zstool
 from zstool import ROOT, toolchain
-from zstool.locate import WINDOWS, require_esphome_python
+from zstool.locate import WINDOWS, emsdk_environment, require_esphome_python
 from zstool.run import run
 
 USAGE = "usage: run_tests.py [--record-witness] [--strict] [--sanitize]"
@@ -119,6 +120,25 @@ def web_tests() -> None:
     print("web types: tsc, 0 error(s)", flush=True)
 
 
+def wasm_contracts() -> None:
+    """The core's contracts (tests/contracts_test.cpp) built by Emscripten in build/wasm/ (as tools/build_wasm.py
+    configures it) and run by Node: skipped without emsdk."""
+    try:
+        environment = emsdk_environment()
+    except SystemExit as error:
+        skip("contracts, WebAssembly", str(error))
+        return
+    emcmake = shutil.which("emcmake", path=environment.get("PATH")) or "emcmake"
+    generator = ["-G", "Ninja"] if shutil.which("ninja", path=environment.get("PATH")) else []
+    build = toolchain.build_dir(ROOT / "build" / "wasm")
+    run([emcmake, "cmake", "-S", ROOT, "-B", build, *generator, "-DCMAKE_BUILD_TYPE=Release"],
+        quiet=True, env=environment)
+    run(["cmake", "--build", build, "--target", "zs_contracts_test"], quiet=True, env=environment)
+    node = environment.get("EMSDK_NODE") or shutil.which("node", path=environment.get("PATH")) or "node"
+    result = quiet("contracts, WebAssembly", [node, build / "zs_contracts_test.js", ROOT / "tests"], ROOT)
+    print("contracts, WebAssembly: " + result.stdout.strip().splitlines()[-1].removeprefix("contracts: "), flush=True)
+
+
 def native_tests(build) -> list:
     """The commands of CMakeLists.txt's add_test, in its order (ctest's own listing): run here rather than by ctest,
     for each test's summary line."""
@@ -166,6 +186,7 @@ def main(argv) -> None:
     for name, _, scenario, witness in WITNESSES:
         test(f"zs_{name}_witness_test", ROOT / scenario, ROOT / witness,
              *(["--record"] if "--record-witness" in argv else []))
+    wasm_contracts()
     rust_tests()
     web_tests()
     finish(strict)
