@@ -45,7 +45,9 @@ void test_text() {
   same("\xC5\x93uf", "ouf", "oe");
   same("12\xC2\xB0", "12\x7F", "the degree sign in its slot");
   same("a\xC2\xA0" "b", "a b", "no-break space");
-  same("prix\xE2\x80\xAF:", "prix :", "narrow no-break space (French typography before : ; ! ?)");
+  const int space = text_width(HUD_5, " ");
+  check(text_width(HUD_5, "prix\xE2\x80\xAF:") == text_width(HUD_5, "prix:") + (space + 1) / 2,
+        "text: narrow no-break space (French typography before : ; ! ?, thousands): half a space");
   same("\xC2\xAB oui \xC2\xBB", "\" oui \"", "French quotes");
   same("\xE2\x80\x9C" "a" "\xE2\x80\x9D", "\"a\"", "English quotes");
   same("l\xE2\x80\x99" "eau", "l'eau", "apostrophe");

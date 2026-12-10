@@ -14,6 +14,14 @@ enum class Align : uint8_t { LEFT, CENTER, RIGHT };
 // Width of a text in pixels, as Canvas::text draws it (its UTF-8 rules, scale x scale font pixels).
 int text_width(const Font &font, const char *text, int scale = 1);
 
+// The glyphs Canvas::text draws a text with: each one's slot in the font (its ASCII stand-in, kDegreeSlot, '?') and
+// its advance at scale 1. Checked by tests/glyphs/vectors.txt, natively and in WebAssembly.
+struct TextGlyph {
+  uint8_t code;
+  uint8_t advance;
+};
+std::vector<TextGlyph> text_glyphs(const Font &font, const char *text);
+
 class Canvas {
  public:
   Canvas(uint16_t width, uint16_t height);
@@ -48,9 +56,11 @@ class Canvas {
   void circle(int cx, int cy, int r, Rgb color);
   void fill_circle(int cx, int cy, int r, Rgb color);
 
-  // Text: y is the top of the line, scale enlarges each font pixel to scale x scale. UTF-8: "°", the Latin-1 letters
-  // without their accents, and the typography of French text (no-break spaces, « », dashes, quotes, ellipsis) as
-  // their ASCII stand-ins; any other character as "?". Returns its width (text_width()).
+  // Text: y is the top of the line, scale enlarges each font pixel to scale x scale. UTF-8: "°", the Latin-1 and
+  // Latin Extended-A letters without their accents, the signs of units (² ³ ¹ µ ·), and the typography of French
+  // text (no-break spaces, « », dashes, quotes, ellipsis) as their ASCII stand-ins; the thin spaces (U+2009, U+200A,
+  // U+202F: French thousands, before ; ! ?) as half a space; any other character as "?" (a font without "?": its
+  // first glyph). Returns its width (text_width()).
   int text(int x, int y, const Font &font, const char *text, Rgb color, int scale = 1, Align align = Align::LEFT);
 
  private:

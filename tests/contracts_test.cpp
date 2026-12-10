@@ -1,6 +1,7 @@
 // The core's contracts read from shared vector files, built natively (tools/run_tests.py) and to WebAssembly (run
 // by Node there): the device's compiler and Emscripten's must give the same results.
 //   tests/format/vectors.txt   the text of a value by a format (components/zilloscope/value_format.h)
+//   tests/glyphs/vectors.txt   the glyphs a UTF-8 text is drawn with (components/zilloscope_gfx/canvas.h)
 //
 //   zs_contracts_test <tests folder>
 #include <cstdio>
@@ -10,6 +11,8 @@
 #include <vector>
 
 #include "../components/zilloscope/value_format.h"
+#include "../components/zilloscope_fonts/fonts.h"
+#include "../components/zilloscope_gfx/canvas.h"
 
 using namespace zilloscope;
 
@@ -43,7 +46,7 @@ std::vector<std::string> fields(const std::string &line) {
   return out;
 }
 
-// \s a space, \_ the narrow no-break space, \| a bar, \\ a backslash.
+// \s a space, \_ the narrow no-break space, \xHH a byte, \| a bar, \\ a backslash.
 std::string unescape(const std::string &text) {
   std::string out;
   for (size_t i = 0; i < text.size(); i++) {
@@ -52,7 +55,12 @@ std::string unescape(const std::string &text) {
       continue;
     }
     const char c = text[++i];
-    out += c == 's' ? std::string(" ") : c == '_' ? std::string(kNarrowSpace) : std::string(1, c);
+    if (c == 'x' && i + 2 < text.size()) {
+      out += char(std::stoi(text.substr(i + 1, 2), nullptr, 16));
+      i += 2;
+    } else {
+      out += c == 's' ? std::string(" ") : c == '_' ? std::string(kNarrowSpace) : std::string(1, c);
+    }
   }
   return out;
 }
@@ -138,6 +146,74 @@ void format_vectors(const std::string &file) {
   std::printf("format: %d vector(s)\n", count);
 }
 
+const Font *font_named(const std::string &name) {
+  if (name == "HUD_5")
+    return &fonts::HUD_5;
+  if (name == "PIXELMIX_8")
+    return &fonts::PIXELMIX_8;
+  if (name == "PRESS_START_8")
+    return &fonts::PRESS_START_8;
+  return nullptr;
+}
+
+// The glyphs written in a vector: ASCII stand-ins, \_ a half space, \d the degree slot, \s a space.
+std::vector<TextGlyph> expected_glyphs(const Font &font, const std::string &text) {
+  std::vector<TextGlyph> out;
+  for (size_t i = 0; i < text.size(); i++) {
+    uint8_t code = uint8_t(text[i]);
+    bool half = false;
+    if (code == '\\' && i + 1 < text.size()) {
+      const char c = text[++i];
+      code = c == 'd' ? kDegreeSlot : (c == 's' || c == '_') ? ' ' : uint8_t(c);
+      half = c == '_';
+    }
+    const uint8_t advance = font.glyphs[code - font.first].advance;
+    out.push_back({code, uint8_t(half ? (advance + 1) / 2 : advance)});
+  }
+  return out;
+}
+
+std::string shown(const std::vector<TextGlyph> &glyphs) {
+  std::string out;
+  for (const TextGlyph &g : glyphs)
+    out += (g.code == kDegreeSlot ? std::string("\\d") : std::string(1, char(g.code))) + "/" +
+           std::to_string(g.advance) + " ";
+  return out;
+}
+
+void glyph_vectors(const std::string &file) {
+  std::ifstream in(file);
+  if (!in) {
+    fail(file, "cannot be read");
+    return;
+  }
+  std::string line;
+  int number = 0, count = 0;
+  while (std::getline(in, line)) {
+    number++;
+    if (line.empty() || line[0] == '#')
+      continue;
+    const std::string where = file + ":" + std::to_string(number);
+    const std::vector<std::string> parts = fields(line);
+    const Font *font = parts.size() == 3 ? font_named(parts[0]) : nullptr;
+    if (font == nullptr) {
+      fail(where, "not <font> | <text> | <glyphs>, with a known font");
+      continue;
+    }
+    const std::string text = unescape(parts[1]);
+    const std::vector<TextGlyph> got = text_glyphs(*font, text.c_str());
+    const std::vector<TextGlyph> expected = expected_glyphs(*font, parts[2]);
+    bool same = got.size() == expected.size();
+    for (size_t i = 0; same && i < got.size(); i++)
+      same = got[i].code == expected[i].code && got[i].advance == expected[i].advance;
+    if (!same)
+      fail(where, "gives " + shown(got) + "expected " + shown(expected));
+    count++;
+  }
+  g_checked += count;
+  std::printf("glyphs: %d vector(s)\n", count);
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -147,6 +223,7 @@ int main(int argc, char **argv) {
   }
   const std::string tests = argv[1];
   format_vectors(tests + "/format/vectors.txt");
+  glyph_vectors(tests + "/glyphs/vectors.txt");
   std::printf("contracts: %d vector(s), %d failure(s)\n", g_checked, g_failures);
   return g_failures == 0 ? 0 : 1;
 }

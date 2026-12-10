@@ -9,7 +9,7 @@ namespace zilloscope {
 
 namespace {
 // The ASCII stand-in of U+2000..U+203F (UTF-8 E2 80 xx, given its last byte), 0 for none: the spaces of French
-// typography (narrow no-break space before ; ! ?), dashes, quotes, the ellipsis.
+// typography (narrow no-break space before ; ! ? and between thousands), dashes, quotes, the ellipsis.
 uint8_t typographic(uint8_t last) {
   if ((last & 0xC0) != 0x80)  // not a continuation byte (the text's end, a truncated sequence)
     return 0;
@@ -119,41 +119,84 @@ void Canvas::fill_circle(int cx, int cy, int r, Rgb color) {
 
 namespace {
 
-// The glyph of the character at `cursor`, which moves past it (UTF-8 rules: canvas.h).
-const Glyph *glyph(const Font &font, const char *&cursor) {
+// The character at `cursor` as a slot of the fonts (its ASCII stand-in, or kDegreeSlot); `cursor` moves past it.
+// `half`: a thin space (U+2009, U+200A, U+202F), drawn as half a space.
+uint8_t decode(const char *&cursor, bool &half) {
   uint8_t code = uint8_t(*cursor++);
   const uint8_t next = uint8_t(cursor[0]);
-  if (code == 0xC2 && next == 0xB0) {  // UTF-8 degree sign
+  half = false;
+  if (code < 0x80)
+    return code;
+  if (code == 0xC2 && next == 0xB0) {  // degree sign
     cursor++;
-    code = kDegreeSlot;
-  } else if (code == 0xC2 && (next == 0xA0 || next == 0xAB || next == 0xBB)) {  // no-break space, « »
+    return kDegreeSlot;
+  }
+  if (code == 0xC2 && (next == 0xA0 || next == 0xAB || next == 0xBB)) {  // no-break space, « »
     cursor++;
-    code = next == 0xA0 ? ' ' : '"';
-  } else if (code == 0xE2 && next == 0x80 && typographic(uint8_t(cursor[1])) != 0) {
-    code = typographic(uint8_t(cursor[1]));
+    return next == 0xA0 ? ' ' : '"';
+  }
+  if (code == 0xC2 && (next == 0xB2 || next == 0xB3 || next == 0xB9 || next == 0xB5 || next == 0xB7)) {
+    cursor++;  // the units of Home Assistant: m², m³, µg; superscript one; middle dot
+    return next == 0xB2 ? '2' : next == 0xB3 ? '3' : next == 0xB9 ? '1' : next == 0xB5 ? 'u' : '.';
+  }
+  if (code == 0xE2 && next == 0x80 && typographic(uint8_t(cursor[1])) != 0) {
+    const uint8_t last = uint8_t(cursor[1]);
+    half = last == 0x89 || last == 0x8A || last == 0xAF;
     cursor += 2;
-  } else if (code == 0xC3 && (uint8_t(*cursor) & 0xC0) == 0x80) {  // Latin-1 letters (U+00C0..U+00FF): unaccented
+    return typographic(last);
+  }
+  if (code == 0xC3 && (next & 0xC0) == 0x80) {  // Latin-1 letters (U+00C0..U+00FF): unaccented
     // The fonts have no accents: e for é, è, ê, ë, and so on, so that French text stays readable.
     static constexpr char kLatin1[] = "AAAAAAACEEEEIIIIDNOOOOOxOUUUUY?saaaaaaaceeeeiiiidnooooo?ouuuuy?y";
-    code = uint8_t(kLatin1[uint8_t(*cursor++) & 0x3F]);
-  } else if (code == 0xC5 && (uint8_t(*cursor) == 0x92 || uint8_t(*cursor) == 0x93)) {  // Œ, œ
-    code = uint8_t(*cursor++) == 0x92 ? 'O' : 'o';
-  } else if (code >= 0x80) {  // other UTF-8 sequences: skip continuation bytes, draw '?'
-    while ((uint8_t(*cursor) & 0xC0) == 0x80)
-      cursor++;
-    code = '?';
+    cursor++;
+    return uint8_t(kLatin1[next & 0x3F]);
   }
-  if (code < font.first || code > font.last)
-    code = '?' >= font.first && '?' <= font.last ? '?' : font.first;  // a font without '?' (digits only)
-  return &font.glyphs[code - font.first];
+  if ((code == 0xC4 || code == 0xC5) && (next & 0xC0) == 0x80) {  // Latin Extended-A (U+0100..U+017F): base letter
+    static constexpr char kLatinA[] =
+        "AaAaAaCcCcCcCcDdDdEeEeEeEeEeGgGgGgGgHhHhIiIiIiIiIiIiJjKkkLlLlLlL"
+        "lLlNnNnNnnNnOoOoOoOoRrRrRrSsSsSsSsTtTtTtUuUuUuUuUuUuWwYyYZzZzZzs";
+    cursor++;
+    return uint8_t(kLatinA[(code - 0xC4) << 6 | (next & 0x3F)]);
+  }
+  while ((uint8_t(*cursor) & 0xC0) == 0x80)  // another character: skip its continuation bytes, draw '?'
+    cursor++;
+  return '?';
+}
+
+// The slot of the character at `cursor` in `font`, which moves past it (UTF-8 rules: canvas.h).
+uint8_t slot(const Font &font, const char *&cursor, bool &half) {
+  const uint8_t code = decode(cursor, half);
+  if (code >= font.first && code <= font.last)
+    return code;
+  return '?' >= font.first && '?' <= font.last ? '?' : font.first;  // a font without '?' (digits only)
+}
+
+// The glyph of the character at `cursor`, which moves past it; a thin space has half a space's advance.
+Glyph glyph(const Font &font, const char *&cursor) {
+  bool half;
+  Glyph g = font.glyphs[slot(font, cursor, half) - font.first];
+  if (half)
+    g.advance = uint8_t((g.advance + 1) / 2);
+  return g;
 }
 
 }  // namespace
 
+std::vector<TextGlyph> text_glyphs(const Font &font, const char *text) {
+  std::vector<TextGlyph> out;
+  for (const char *cursor = text; *cursor;) {
+    const char *at = cursor;
+    bool half;
+    const uint8_t code = slot(font, cursor, half);
+    out.push_back({code, glyph(font, at).advance});
+  }
+  return out;
+}
+
 int text_width(const Font &font, const char *text, int scale) {
   int width = 0;
   for (const char *cursor = text; *cursor;)
-    width += glyph(font, cursor)->advance * scale;
+    width += glyph(font, cursor).advance * scale;
   return width;
 }
 
@@ -165,16 +208,16 @@ int Canvas::text(int x, int y, const Font &font, const char *text, Rgb color, in
   }
   int pen = x;
   for (const char *cursor = text; *cursor;) {
-    const Glyph *g = glyph(font, cursor);
-    const int left = pen + g->x_offset * scale, top = y + g->y_offset * scale;
-    pen += g->advance * scale;
+    const Glyph g = glyph(font, cursor);
+    const int left = pen + g.x_offset * scale, top = y + g.y_offset * scale;
+    pen += g.advance * scale;
     // Only the glyphs that reach the canvas are drawn (a scrolling text is mostly outside it).
-    if (left >= width_ || left + g->width * scale <= 0 || top >= height_ || top + g->height * scale <= 0)
+    if (left >= width_ || left + g.width * scale <= 0 || top >= height_ || top + g.height * scale <= 0)
       continue;
-    const int row_bytes = (g->width + 7) / 8;
-    for (int row = 0; row < g->height; row++) {
-      const uint8_t *bits = font.bitmap + g->offset + row * row_bytes;
-      for (int col = 0; col < g->width; col++) {
+    const int row_bytes = (g.width + 7) / 8;
+    for (int row = 0; row < g.height; row++) {
+      const uint8_t *bits = font.bitmap + g.offset + row * row_bytes;
+      for (int col = 0; col < g.width; col++) {
         if (!(bits[col / 8] & (0x80 >> (col % 8))))
           continue;
         const int px = left + col * scale, py = top + row * scale;

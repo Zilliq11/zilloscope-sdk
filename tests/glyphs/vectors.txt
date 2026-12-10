@@ -1,0 +1,63 @@
+# The glyphs a UTF-8 text is drawn with (components/zilloscope_gfx/canvas.h, text_glyphs), checked by
+# tests/contracts_test.cpp natively and in WebAssembly: letters without their accents, typography and unit signs as
+# their ASCII stand-ins, thin spaces as half a space, anything else as "?".
+#
+#   <font> | <text> | <the glyphs: ASCII stand-ins>
+#
+# Fonts: HUD_5, PIXELMIX_8, PRESS_START_8. Escapes in the text: \xHH a byte, \_ the narrow no-break space (U+202F),
+# \s a space, \| a bar, \\ a backslash. In the glyphs: \_ a half space (the space's glyph, half its advance, rounded
+# up), \d the degree sign's slot, \s a space.
+
+# ASCII as it is
+HUD_5 | Hello, 42! | Hello,\s42!
+
+# French: letters without their accents, typography
+HUD_5 | café Été | cafe\sEte
+HUD_5 | œuf Œil | ouf\sOil
+HUD_5 | ÆØÅ æøå ß | AOA\saoa\ss
+HUD_5 | « oui » | "\soui\s"
+HUD_5 | “a” | "a"
+HUD_5 | l’eau | l'eau
+HUD_5 | a–b—c | a-b-c
+HUD_5 | fin… | fin.
+HUD_5 | a\xC2\xA0b | a\sb
+
+# Thin spaces: half a space (French thousands, before ; ! ?)
+HUD_5 | prix\_: | prix\_:
+HUD_5 | 1\_229\_870 | 1\_229\_870
+PRESS_START_8 | 1\_229\_870 | 1\_229\_870
+PIXELMIX_8 | 1,2\_k | 1,2\_k
+HUD_5 | thin\xE2\x80\x89space | thin\_space
+HUD_5 | hair\xE2\x80\x8Aspace | hair\_space
+HUD_5 | em\xE2\x80\x83space | em\sspace
+
+# The signs of Home Assistant's units
+HUD_5 | 21°C | 21\dC
+HUD_5 | 5 m³ | 5\sm3
+HUD_5 | 12 µg/m³ | 12\sug/m3
+HUD_5 | 40 m² | 40\sm2
+HUD_5 | x¹ | x1
+HUD_5 | a·b | a.b
+
+# Latin Extended-A: the base letter
+HUD_5 | Łódź | Lodz
+HUD_5 | Dvořák | Dvorak
+PIXELMIX_8 | Žluťoučký kůň | Zlutoucky\skun
+HUD_5 | İstanbul ığ | Istanbul\sig
+HUD_5 | Ğğ Şş | Gg\sSs
+HUD_5 | Őrség | Orseg
+HUD_5 | ĲĳĸſŉŊŋ | IiksnNn
+
+# Anything else: "?", one per character
+HUD_5 | €5 | ?5
+HUD_5 | © | ?
+HUD_5 | 日本 | ??
+HUD_5 | Ωmega | ?mega
+HUD_5 | ★ | ?
+
+# Sequences cut or stray: "?", nothing read beyond the text
+HUD_5 | x\xE2\x80 | x?
+HUD_5 | x\xC3 | x?
+HUD_5 | x\xC4 | x?
+HUD_5 | x\xC2 | x?
+HUD_5 | \x80a | ?a
