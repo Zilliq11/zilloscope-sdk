@@ -78,6 +78,8 @@ CONF_MAX_WATTS = "max_watts"
 CONF_EFFECT_TIMING = "effect_timing"
 CONF_MODE_SENSOR = "mode_sensor"
 CONF_EFFECT_SENSOR = "effect_sensor"
+CONF_ITEM_SENSOR = "item_sensor"
+CONF_ITEM_ROTATION_SWITCH = "item_rotation_switch"
 CONF_DISPLAY_STATE_SENSOR = "display_state_sensor"
 CONF_DISPLAY_NOTIFICATION_SENSOR = "display_notification_sensor"
 CONF_MAX_BRIGHTNESS = "max_brightness"
@@ -114,6 +116,12 @@ CORE_ENTITIES = (
     registry.Entity("mode_prev_button", "button", icon="mdi:skip-previous"),
     registry.Entity("next_effect_button", "button", icon="mdi:skip-forward"),
     registry.Entity("previous_effect_button", "button", icon="mdi:skip-backward"),
+    # A mode shown item by item (the tiles): the item shown, the next or previous one, and the rotation (off: the
+    # item shown stays), kept across reboots (decision 5 of the tiles mode).
+    registry.Entity(CONF_ITEM_SENSOR, "text_sensor", icon="mdi:view-dashboard-variant"),
+    registry.Entity("item_next_button", "button", icon="mdi:chevron-right"),
+    registry.Entity("item_prev_button", "button", icon="mdi:chevron-left"),
+    registry.Entity(CONF_ITEM_ROTATION_SWITCH, "switch", icon="mdi:rotate-right", restore_mode="RESTORE_DEFAULT_ON"),
 )
 # The core's Home Assistant actions: the same names and arguments as the Zillominee's first firmware, so that its
 # automations carry over. The controller has a handler for each (Controller::kServiceHandlers: tests/tools/
@@ -131,6 +139,11 @@ CORE_SERVICES = (
     # Hold the stream mode, or leave it and ignore the current stream until it ends (stream mode: controller.h).
     registry.Service("start_stream"),
     registry.Service("stop_stream"),
+    # A mode shown item by item: the item of that name (its mode entered), the next or previous one, the rotation.
+    registry.Service("item", (("name", "string"),)),
+    registry.Service("item_next"),
+    registry.Service("item_prev"),
+    registry.Service("item_rotation", (("on", "bool"),)),
 )
 registry.register_extension(registry.CORE_EXTENSION, entities=CORE_ENTITIES, services=CORE_SERVICES,
                             tab=registry.Tab("Home", "The display: mode, effect, brightness, notification", name="home"),

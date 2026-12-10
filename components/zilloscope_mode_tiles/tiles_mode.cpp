@@ -113,6 +113,9 @@ TilesMode::TilesMode(std::unique_ptr<TilesView> view, const Params &params, cons
     auto text = [&](const std::string &key) { return param_text(params, (at + key).c_str()); };
     Item item;
     item.label = text("label");
+    item.name = text("name");
+    if (item.name.empty())
+      item.name = item.label.empty() ? "item " + std::to_string(i + 1) : item.label;
     if (!text("icon").empty())
       item.icon = icons.find(text("icon"));
     item.dwell_ms = uint32_t(param_int(params, (at + "dwell_ms").c_str(), dwell_ms));
@@ -208,9 +211,8 @@ bool TilesMode::showable_(const Item &item, const Inputs &inputs) const {
   return false;
 }
 
-TilesMode::Shown TilesMode::shown(uint64_t now_ms, const Inputs &inputs) {
+void TilesMode::showable_list_(const Inputs &inputs) {
   build_keys_();
-  Shown shown;
   // The items that can be shown; none: those whose condition holds, their values unavailable.
   showable_items_.clear();
   for (size_t i = 0; i < items_.size(); i++)
@@ -220,6 +222,29 @@ TilesMode::Shown TilesMode::shown(uint64_t now_ms, const Inputs &inputs) {
     for (size_t i = 0; i < items_.size(); i++)
       if (condition_(items_[i], inputs))
         showable_items_.push_back(int(i));
+}
+
+TilesMode::Shown TilesMode::shown(uint64_t now_ms, const Inputs &inputs, const ItemChoice &choice) {
+  showable_list_(inputs);
+  Shown shown;
+  // Home Assistant's choice: the item from its step (the transition from the one shown then), for its dwell, or for
+  // as long as the rotation is off.
+  const bool chosen = choice.item >= 0 && size_t(choice.item) < items_.size() &&
+                      now_ms >= uint64_t(choice.since_step) * kStepMs;
+  const uint64_t chosen_ms = uint64_t(choice.since_step) * kStepMs;
+  if (chosen && (!choice.rotate || now_ms - chosen_ms < items_[size_t(choice.item)].dwell_ms)) {
+    const Item &item = items_[size_t(choice.item)];
+    shown.item = choice.item;
+    shown.since_ms = chosen_ms;
+    const uint64_t elapsed = now_ms - chosen_ms;
+    if (choice.from >= 0 && size_t(choice.from) < items_.size() && choice.from != choice.item &&
+        item.transition != Transition::CUT && elapsed < transition_ms_) {
+      shown.previous = choice.from;
+      shown.elapsed_ms = uint32_t(elapsed);
+      shown.transition = item.transition;
+    }
+    return shown;
+  }
   if (showable_items_.empty())
     return shown;
   // A value that just changed brings its item on screen while its change animates (the latest change wins).
@@ -239,26 +264,77 @@ TilesMode::Shown TilesMode::shown(uint64_t now_ms, const Inputs &inputs) {
       return shown;
     }
   }
-  // In turn, each for its dwell, from the epoch.
+  // In turn, each for its dwell: from the epoch; after a chosen item, from the end of its dwell and from the item
+  // after it in the list.
+  const size_t count = showable_items_.size();
+  size_t first = 0;
+  uint64_t origin = 0;
+  if (chosen) {
+    origin = chosen_ms + items_[size_t(choice.item)].dwell_ms;
+    while (first < count && showable_items_[first] <= choice.item)
+      first++;
+    first %= count;
+  }
+  auto ordered = [&](size_t k) { return showable_items_[(first + k) % count]; };
   uint64_t cycle = 0;
   for (int index : showable_items_)
     cycle += items_[size_t(index)].dwell_ms;
-  uint64_t at = now_ms % cycle, start = 0;
+  const uint64_t since_origin = now_ms - origin;
+  uint64_t at = since_origin % cycle, start = 0;
   size_t position = 0;
-  while (at >= start + items_[size_t(showable_items_[position])].dwell_ms) {
-    start += items_[size_t(showable_items_[position])].dwell_ms;
+  while (at >= start + items_[size_t(ordered(position))].dwell_ms) {
+    start += items_[size_t(ordered(position))].dwell_ms;
     position++;
   }
-  const Item &item = items_[size_t(showable_items_[position])];
-  shown.item = showable_items_[position];
+  const Item &item = items_[size_t(ordered(position))];
+  shown.item = ordered(position);
   shown.since_ms = now_ms - (at - start);
   const uint64_t elapsed = now_ms - shown.since_ms;
-  if (showable_items_.size() > 1 && item.transition != Transition::CUT && elapsed < transition_ms_) {
-    shown.previous = showable_items_[(position + showable_items_.size() - 1) % showable_items_.size()];
+  // Before the first of the first turn after a choice: the chosen item; otherwise the one before in the turn.
+  const int previous = chosen && position == 0 && since_origin < cycle ? choice.item
+                                                                        : ordered((position + count - 1) % count);
+  if (previous != shown.item && item.transition != Transition::CUT && elapsed < transition_ms_) {
+    shown.previous = previous;
     shown.elapsed_ms = uint32_t(elapsed);
     shown.transition = item.transition;
   }
   return shown;
+}
+
+std::vector<std::string> TilesMode::item_names() const {
+  std::vector<std::string> names;
+  for (const Item &item : items_)
+    names.push_back(item.name);
+  return names;
+}
+
+int TilesMode::shown_item(uint64_t now_ms, const Inputs &inputs, const ItemChoice &choice) {
+  return shown(now_ms, inputs, choice).item;
+}
+
+int TilesMode::step_item(int from, int step, const Inputs &inputs) {
+  showable_list_(inputs);
+  std::vector<int> order = showable_items_;
+  if (order.empty())
+    for (size_t i = 0; i < items_.size(); i++)
+      order.push_back(int(i));
+  if (order.empty())
+    return -1;
+  const int count = int(order.size());
+  for (int k = 0; k < count; k++)
+    if (order[size_t(k)] == from)
+      return order[size_t(((k + step) % count + count) % count)];
+  // From an item it would not show (or none): the next one after it in the list, or the one before it
+  if (step >= 0) {
+    for (int index : order)
+      if (index > from)
+        return index;
+    return order.front();
+  }
+  for (int k = count - 1; k >= 0; k--)
+    if (order[size_t(k)] < from)
+      return order[size_t(k)];
+  return order.back();
 }
 
 void TilesMode::fill_(TileItem &out, int index, uint64_t shown_ms, uint8_t position, uint8_t count, uint64_t now_ms,
@@ -342,7 +418,7 @@ void TilesMode::draw_(Canvas &canvas, int index, uint64_t since_ms, uint8_t posi
 }
 
 void TilesMode::render(Canvas &canvas, const ModeContext &ctx) {
-  const Shown shown = this->shown(ctx.now_ms, ctx.inputs);
+  const Shown shown = this->shown(ctx.now_ms, ctx.inputs, ctx.choice != nullptr ? *ctx.choice : ItemChoice());
   if (shown.item < 0)
     return;
   const uint8_t count = uint8_t(showable_items_.size());

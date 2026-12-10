@@ -65,6 +65,9 @@ class TilesMode : public Mode {
   const char *type() const override { return "tiles"; }
   void render(Canvas &canvas, const ModeContext &ctx) override;
   std::vector<InputSpec> inputs() const override;
+  std::vector<std::string> item_names() const override;
+  int shown_item(uint64_t now_ms, const Inputs &inputs, const ItemChoice &choice) override;
+  int step_item(int from, int step, const Inputs &inputs) override;
 
   // What render() shows at `now_ms`: the item (index in the YAML's list), and during a transition the one before it
   // and the transition's elapsed time. For the tests.
@@ -75,7 +78,10 @@ class TilesMode : public Mode {
     uint32_t elapsed_ms{0};
     Transition transition{Transition::CUT};
   };
-  Shown shown(uint64_t now_ms, const Inputs &inputs);
+  // With Home Assistant's choice (decision 5): the item chosen from its step, the transition from the one shown then;
+  // held while the rotation is off (even an item show_if hides), otherwise for its dwell, then the others in turn
+  // from the one after it.
+  Shown shown(uint64_t now_ms, const Inputs &inputs, const ItemChoice &choice = ItemChoice());
 
  private:
   struct Value {
@@ -98,6 +104,7 @@ class TilesMode : public Mode {
     Value detail;
   };
   struct Item {
+    std::string name;  // what Home Assistant chooses it by (tiles_config.item_name)
     std::string label;
     const Icon *icon{nullptr};
     uint32_t dwell_ms{0};
@@ -114,6 +121,7 @@ class TilesMode : public Mode {
   void build_keys_() const;
   bool showable_(const Item &item, const Inputs &inputs) const;
   bool condition_(const Item &item, const Inputs &inputs) const;
+  void showable_list_(const Inputs &inputs);  // fills showable_items_
   void fill_(TileItem &out, int index, uint64_t shown_ms, uint8_t position, uint8_t count, uint64_t now_ms,
              const WallClock &clock, const Inputs &inputs) const;
   void draw_(Canvas &canvas, int index, uint64_t since_ms, uint8_t position, uint8_t count, const ModeContext &ctx);

@@ -13,7 +13,7 @@
 #                    STATE, answering setup_request (nothing kept, no session)
 
 info         {"project":"test","modes":[{"name":"time","type":"clock"},{"name":"meteo","type":"weather"},{"name":"effects","type":"effects"}],"effects":["sparks","fill"],"notification_types":[{"name":"info","value":0},{"name":"warning","value":1},{"name":"alert","value":2},{"name":"text","value":4}],"mirror":false}
-state        {"display":"2;test;35;25;0123abcd;1000001;main;1000001;time;none;0;-1;0;0;255;4d5a4c4f;0;1;0;0;0;","text":"","on":true,"brightness":100,"mode":"time","effect":"none","inputs":{"meteo.condition":"","meteo.temperature":"","meteo.low":""}}
+state        {"display":"2;test;35;25;0123abcd;1000001;main;1000001;time;none;0;-1;0;0;255;4d5a4c4f;0;1;0;0;0;;","text":"","on":true,"brightness":100,"mode":"time","effect":"none","inputs":{"meteo.condition":"","meteo.temperature":"","meteo.low":""}}
 items        {"images":[{"id":"12c","name":"left","saved":300,"volume":"flash"}],"used":6,"total":60,"volumes":[{"name":"flash","used":6,"total":60,"default":true}]}
 items_empty  {"images":[],"used":0,"total":60,"volumes":[{"name":"flash","used":0,"total":60,"default":true}]}
 web_info     {"name":"Salon \"Z\"","protocol":2,"width":35,"height":25,"ws_port":81,"esphome_ui":false,"home_entities":[],"features":["home","paint"]}

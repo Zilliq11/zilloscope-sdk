@@ -122,6 +122,44 @@ void test_rotation() {
         "rotation: an item whose values are unavailable is skipped");
 }
 
+// Home Assistant's choice (decision 5 of the tiles mode): the item from its step, then the rotation from the one after
+// it; held with the rotation off, even an item show_if hides.
+void test_choice() {
+  Fixture f;
+  f.set("tiles.i0.r0", "1234567", 0);
+  f.set("tiles.i1.r1", "16", 0);
+  check(f.mode->item_names() == std::vector<std::string>{"VIEWS", "USAGE", "STATE"}, "choice: the items' names");
+  ItemChoice choice;
+  choice.item = 1;
+  choice.from = 0;
+  choice.since_step = 1000;  // 33 000 ms
+  TilesMode::Shown s = f.mode->shown(33000 + 100, f.inputs, choice);
+  check(s.item == 1 && s.previous == 0 && s.elapsed_ms == 100 && s.transition == Transition::DISSOLVE &&
+            s.since_ms == 33000,
+        "choice: the item chosen, from its step, with its transition from the one shown then");
+  check(f.mode->shown(33000 + 2999, f.inputs, choice).item == 1, "choice: for its dwell");
+  s = f.mode->shown(33000 + 3000 + 100, f.inputs, choice);
+  check(s.item == 0 && s.previous == 1 && s.since_ms == 36000 && s.transition == Transition::SLIDE_LEFT,
+        "choice: then the rotation from the item after it (wrapping), coming from it");
+  s = f.mode->shown(36000 + 3000 + 100, f.inputs, choice);
+  check(s.item == 1 && s.previous == 0 && s.since_ms == 39000, "choice: the rotation goes on from there");
+  check(f.mode->shown(32000, f.inputs, choice).item == 0, "choice: before its step, the rotation from the epoch");
+  choice.rotate = false;
+  check(f.mode->shown(33000 + 100000, f.inputs, choice).item == 1, "choice: held while the rotation is off");
+  // The state's item: its show_if false, shown all the same when chosen
+  choice.item = 2;
+  choice.from = 1;
+  choice.rotate = true;
+  check(f.mode->shown(33000 + 1999, f.inputs, choice).item == 2, "choice: an item show_if hides, for its dwell");
+  check(f.mode->shown(33000 + 2000, f.inputs, choice).item == 0, "choice: then the first after it (wrapping)");
+  check(f.mode->shown_item(33000 + 100, f.inputs, choice) == 2, "choice: shown_item says the same");
+  // Next and previous, among the items it would show
+  check(f.mode->step_item(0, 1, f.inputs) == 1 && f.mode->step_item(1, 1, f.inputs) == 0 &&
+            f.mode->step_item(0, -1, f.inputs) == 1 && f.mode->step_item(2, 1, f.inputs) == 0 &&
+            f.mode->step_item(-1, 1, f.inputs) == 0,
+        "choice: next and previous wrap, from a hidden item or none too");
+}
+
 void test_view_data() {
   Fixture f;
   f.set("tiles.i0.r0", "999999", 0);
@@ -260,6 +298,7 @@ void test_inputs() {
 
 int main() {
   test_rotation();
+  test_choice();
   test_view_data();
   test_show_on_change();
   test_count_between();

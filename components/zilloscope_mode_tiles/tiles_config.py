@@ -60,6 +60,8 @@ TRAITS = ("icon_size", "rows", "styles", "on_change", "change_ms")
 
 CONF_ATTRIBUTE = "attribute"
 CONF_LABEL = "label"
+CONF_ITEM_NAME = "name"  # an item's name, which Home Assistant chooses it by (the core's item service)
+MAX_ITEM_NAME = 32
 CONF_ICON = "icon"
 CONF_RELOAD_ENTITY_ID = "reload_entity_id"
 CONF_FORMAT = "format"
@@ -213,6 +215,7 @@ def _show_if(value):
 
 
 _ITEM_OWN = {
+    cv.Optional(CONF_ITEM_NAME): cv.All(cv.string_strict, cv.Length(min=1, max=MAX_ITEM_NAME)),
     cv.Optional(CONF_LABEL): cv.string,
     cv.Optional(CONF_ICON): icon,
     cv.Optional(CONF_DWELL): _milliseconds,
@@ -263,9 +266,19 @@ def check_traits(traits, view):
     return traits
 
 
+def item_name(item, index):
+    """The name Home Assistant chooses an item by (the core's item service, its Current Item sensor): its name, or its
+    label, or "item <its number from 1>"."""
+    return str(item.get(CONF_ITEM_NAME) or item.get(CONF_LABEL) or f"item {index + 1}")[:MAX_ITEM_NAME]
+
+
 def check(config, traits, view):
     """cv.Invalid when the mode asks its view for more than it declares."""
     check_traits(traits, view)
+    names = [item_name(item, index) for index, item in enumerate(config[CONF_ITEMS])]
+    for index, name in enumerate(names):
+        if names.index(name) != index:
+            raise cv.Invalid(f"items[{index}]: the name '{name}' is another item's too (give one of them name:)")
     for index, item in enumerate(config[CONF_ITEMS]):
         where = f"items[{index}]"
         if len(item[CONF_ROWS]) > traits["rows"]:
@@ -332,6 +345,7 @@ def params(config, traits):
     on_change_default = DEFAULT_ON_CHANGE if DEFAULT_ON_CHANGE in traits["on_change"] else "none"
     for index, item in enumerate(config[CONF_ITEMS]):
         at = f"i{index}."
+        out[at + "name"] = item_name(item, index)
         if CONF_LABEL in item:
             out[at + "label"] = item[CONF_LABEL]
         if CONF_ICON in item:

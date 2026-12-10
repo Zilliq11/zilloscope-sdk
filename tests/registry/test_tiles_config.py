@@ -38,7 +38,7 @@ class Options(unittest.TestCase):
         self.assertEqual(out, {
             "dwell_ms": "8000", "transition": "slide_left", "transition_ms": "400", "show_on_change": "false",
             "change_ms": "1000", "items": "1",
-            "i0.label": "VIEWS", "i0.icon": "test_blink_16", "i0.rows": "1",
+            "i0.name": "VIEWS", "i0.label": "VIEWS", "i0.icon": "test_blink_16", "i0.rows": "1",
             "i0.r0.entity": "sensor.views", "i0.r0.unit": "views", "i0.r0.style": "value", "i0.r0.on_change": "roll",
             "i0.r0.milestone": "1000000",
             "i0.r0.format.compact": "true", "i0.r0.format.decimals": "2", "i0.r0.format.locale": "fr",
@@ -68,6 +68,15 @@ class Options(unittest.TestCase):
         self.assertEqual(out["i0.r0.states"], "on\tOpen\noff\tShut")
         self.assertEqual(out["i0.r1.color"], "#00ff00")
         self.assertNotIn("i0.r1.label", out)
+
+    def test_the_items_names(self):
+        out = params([{"entity_id": "sensor.a", "label": "VIEWS"}, {"entity_id": "sensor.b", "name": "stars"},
+                      {"entity_id": "sensor.c"}])
+        self.assertEqual([out[f"i{n}.name"] for n in range(3)], ["VIEWS", "stars", "item 3"],
+                         "its name, or its label, or its number")
+        with self.assertRaisesRegex(cv.Invalid, r"items\[1\]: the name 'VIEWS' is another item's too"):
+            params([{"entity_id": "sensor.a", "label": "VIEWS"}, {"entity_id": "sensor.b", "label": "VIEWS"}])
+        params([{"entity_id": "sensor.a", "label": "VIEWS"}, {"entity_id": "sensor.b", "label": "VIEWS", "name": "v2"}])
 
     def test_a_numeric_condition(self):
         out = params([{"entity_id": "sensor.x", "show_if": {"entity_id": "sensor.power", "above": 10, "below": 2.5e3}}])

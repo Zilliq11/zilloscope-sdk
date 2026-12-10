@@ -13,6 +13,26 @@
     },
     {
       "platform": "Button",
+      "object_id": "next_item",
+      "key": 2716192444,
+      "name": "Next Item",
+      "disabled_by_default": false,
+      "icon": "mdi:chevron-right",
+      "entity_category": "none",
+      "device_class": ""
+    },
+    {
+      "platform": "Button",
+      "object_id": "previous_item",
+      "key": 3967318784,
+      "name": "Previous Item",
+      "disabled_by_default": false,
+      "icon": "mdi:chevron-left",
+      "entity_category": "none",
+      "device_class": ""
+    },
+    {
+      "platform": "Button",
       "object_id": "send_notification",
       "key": 906594731,
       "name": "Send Notification",
@@ -78,6 +98,17 @@
       "device_class": ""
     },
     {
+      "platform": "Switch",
+      "object_id": "item_rotation",
+      "key": 3764638917,
+      "name": "Item Rotation",
+      "disabled_by_default": false,
+      "icon": "mdi:rotate-right",
+      "entity_category": "none",
+      "assumed_state": false,
+      "device_class": ""
+    },
+    {
       "platform": "Text",
       "object_id": "notification_text",
       "key": 3377017362,
@@ -112,6 +143,16 @@
     },
     {
       "platform": "TextSensor",
+      "object_id": "current_item",
+      "key": 3067361994,
+      "name": "Current Item",
+      "disabled_by_default": false,
+      "icon": "mdi:view-dashboard-variant",
+      "entity_category": "none",
+      "device_class": ""
+    },
+    {
+      "platform": "TextSensor",
       "object_id": "display_notification",
       "key": 3723333485,
       "name": "Display Notification",
@@ -132,6 +173,52 @@
     }
   ],
   "services": [
+    {
+      "name": "item",
+      "key": 1222624712,
+      "args": [
+        {
+          "name": "name",
+          "type": "string",
+          "description": "",
+          "example": "",
+          "optional": false,
+          "default_value": ""
+        }
+      ],
+      "supports_response": "none",
+      "description": ""
+    },
+    {
+      "name": "item_next",
+      "key": 2999608760,
+      "args": [],
+      "supports_response": "none",
+      "description": ""
+    },
+    {
+      "name": "item_prev",
+      "key": 3727031248,
+      "args": [],
+      "supports_response": "none",
+      "description": ""
+    },
+    {
+      "name": "item_rotation",
+      "key": 3764638917,
+      "args": [
+        {
+          "name": "on",
+          "type": "bool",
+          "description": "",
+          "example": "",
+          "optional": false,
+          "default_value": ""
+        }
+      ],
+      "supports_response": "none",
+      "description": ""
+    },
     {
       "name": "mode",
       "key": 3313201736,

@@ -46,6 +46,15 @@ zilloscope:
     name: Current Display Mode
   effect_sensor:
     name: Current Display Effect
+  # The tiles mode's item: shown, next, previous, and its rotation (off: the item shown stays)
+  item_sensor:
+    name: Current Item
+  item_next_button:
+    name: Next Item
+  item_prev_button:
+    name: Previous Item
+  item_rotation_switch:
+    name: Item Rotation
   display_state_sensor:
     name: Display State
   display_notification_sensor:

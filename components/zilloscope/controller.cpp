@@ -1082,8 +1082,113 @@ void Controller::render_mode_() {
   // From black at every step, whatever the mode drew before: a mirror that joins late draws the same.
   canvas_.clear();
   Rng rng = scene_rng_(mode->name().c_str(), step_);
-  const ModeContext ctx{now_ms, kStepMs, clock_, inputs_, rng};
+  const ModeContext ctx{now_ms, kStepMs, clock_, inputs_, rng, &item_choice_};
   mode->render(canvas_, ctx);
+  if (!mirror_)
+    publish_item_();
+}
+
+// ---- items (a mode shown item by item: decision 5 of the tiles mode)
+
+namespace {
+std::string service_arg(const ServiceArgs &args, const char *name);
+}  // namespace
+
+int Controller::shown_item_() {
+  Mode *mode = state_ == State::MAIN ? current_mode_() : nullptr;
+  return mode == nullptr ? -1 : mode->shown_item(step_ms_(), inputs_, item_choice_);
+}
+
+void Controller::publish_item_() {
+  Mode *mode = current_mode_();
+  const int shown = shown_item_();
+  std::string name;
+  if (mode != nullptr && shown >= 0) {
+    const std::vector<std::string> names = mode->item_names();
+    if (size_t(shown) < names.size())
+      name = names[size_t(shown)];
+  }
+  if (name != published_item_) {
+    published_item_ = name;
+    publish_("item", name);
+  }
+}
+
+void Controller::choose_item_(int item, bool rotate, bool entered) {
+  ItemChoice choice;
+  choice.from = entered ? -1 : shown_item_();  // a mode just entered: no transition from an item never shown
+  choice.item = item;
+  choice.since_step = change_step_();
+  choice.rotate = rotate;
+  if (choice != item_choice_) {
+    item_choice_ = choice;
+    changed_();
+  }
+}
+
+bool Controller::service_item_(const ServiceArgs &args) {
+  const std::string name = service_arg(args, "name");
+  // The current mode's item of that name, or the first mode's that has one: entered
+  int found_mode = -1, found_item = -1;
+  for (int pass = 0; pass < 2 && found_mode < 0; pass++)
+    for (size_t m = 0; m < modes_.size() && found_mode < 0; m++) {
+      if ((pass == 0) != (modes_[m]->name() == mode_))
+        continue;
+      const std::vector<std::string> names = modes_[m]->item_names();
+      for (size_t i = 0; i < names.size(); i++)
+        if (names[i] == name) {
+          found_mode = int(m);
+          found_item = int(i);
+          break;
+        }
+    }
+  if (found_mode < 0)
+    return false;
+  const bool enter = modes_[size_t(found_mode)]->name() != mode_;
+  if (enter)
+    enter_mode_(modes_[size_t(found_mode)]->name());
+  choose_item_(found_item, item_rotation_, enter);
+  return true;
+}
+
+bool Controller::step_item_(int step) {
+  Mode *mode = state_ == State::MAIN ? current_mode_() : nullptr;
+  if (mode == nullptr)
+    return false;
+  const int item = mode->step_item(shown_item_(), step, inputs_);
+  if (item < 0)
+    return false;
+  choose_item_(item, item_rotation_, false);
+  return true;
+}
+
+bool Controller::service_item_next_(const ServiceArgs &) { return step_item_(1); }
+bool Controller::service_item_prev_(const ServiceArgs &) { return step_item_(-1); }
+
+bool Controller::service_item_rotation_(const ServiceArgs &args) {
+  const std::string on = service_arg(args, "on");
+  item_rotation_ = !(on == "false" || on == "0");
+  if (published_rotation_ != int(item_rotation_)) {
+    published_rotation_ = int(item_rotation_);
+    publish_("item_rotation", item_rotation_ ? "true" : "false");  // at once: Home Assistant's switch follows
+  }
+  if (item_choice_.rotate == item_rotation_)
+    return true;
+  // The item shown now stays (rotation off), or starts the rotation again from now (on)
+  const int shown = shown_item_();
+  if (shown < 0) {
+    item_choice_.rotate = item_rotation_;
+    changed_();
+    return true;
+  }
+  ItemChoice choice;
+  choice.item = shown;
+  choice.from = shown;
+  choice.since_step = change_step_();
+  choice.rotate = item_rotation_;
+  item_choice_ = choice;
+  changed_();
+  return true;
 }
 
 bool Controller::render_notification_() {
@@ -1127,6 +1232,16 @@ void Controller::enter_mode_(const std::string &name) {
   // Entering the effects mode restarts the effect: its state never depends on what happened before.
   const bool restart = !effects_mode_() && (!effect_ || effect_since_ != change_step_());
   mode_ = name;
+  // A mode entered shows its items from the epoch; with the rotation off, the one it shows now stays
+  item_choice_ = ItemChoice();
+  if (!item_rotation_) {
+    const int shown = shown_item_();
+    if (shown >= 0) {
+      item_choice_.item = item_choice_.from = shown;
+      item_choice_.since_step = change_step_();
+    }
+    item_choice_.rotate = false;
+  }
   changed_();
   publish_("mode", mode_);
   emit_(EventKind::MODE, mode_);
@@ -1224,10 +1339,16 @@ std::string Controller::display_state() const {
   s.capabilities = present_;
   s.setup_extension = setup_extension_;
   s.setup_step = setup_step_;
+  s.item = item_choice_;
   return encode_display_state(s);
 }
 
 void Controller::publish_display_() {
+  // The item rotation switch's state from the start (Home Assistant shows it before it is ever set)
+  if (!mirror_ && published_rotation_ != int(item_rotation_)) {
+    published_rotation_ = int(item_rotation_);
+    publish_("item_rotation", item_rotation_ ? "true" : "false");
+  }
   const std::string display = display_state();
   if (display != published_display_) {
     published_display_ = display;
@@ -1311,6 +1432,7 @@ void Controller::apply_mirror_(const PendingState &p) {
   present_ = d.capabilities;
   setup_extension_ = d.setup_extension;
   setup_step_ = d.setup_step;
+  item_choice_ = d.item;
 
   State state = state_;
   for (int s = int(State::SPLASH); s <= int(State::SHUTDOWN); s++)
@@ -1394,6 +1516,10 @@ const Controller::ServiceHandler Controller::kServiceHandlers[] = {
     {"notify_timed", &Controller::service_notify_timed_},
     {"start_stream", &Controller::service_start_stream_},
     {"stop_stream", &Controller::service_stop_stream_},
+    {"item", &Controller::service_item_},
+    {"item_next", &Controller::service_item_next_},
+    {"item_prev", &Controller::service_item_prev_},
+    {"item_rotation", &Controller::service_item_rotation_},
 };
 
 bool Controller::handles(const std::string &service) {

@@ -24,6 +24,8 @@ bool CoreEntities::control(const std::string &key, const std::string &value) {
       hooks_.display(value == "true");
     return true;
   }
+  if (key == "item_rotation_switch")
+    return controller_.call("item_rotation", {{"on", value}});
   if (key == "notification_text") {
     notification_text_ = value;
     return true;
@@ -52,7 +54,9 @@ const char *CoreEntities::sensor_of(const char *state_key) {
   static const char *const kSensors[][2] = {{"mode", "mode_sensor"},
                                             {"effect", "effect_sensor"},
                                             {"display", "display_state_sensor"},
-                                            {"notification", "display_notification_sensor"}};
+                                            {"notification", "display_notification_sensor"},
+                                            {"item", "item_sensor"},
+                                            {"item_rotation", "item_rotation_switch"}};
   for (const auto &sensor : kSensors)
     if (std::strcmp(state_key, sensor[0]) == 0)
       return sensor[1];

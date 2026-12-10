@@ -5,14 +5,17 @@
 // which names the same fields:
 //
 //   "2;project;width;height;fingerprint;at;state;since;mode;effect;effect_since;ntype;nsince;ntimeout;brightness;
-//    seed;live;clock;shift;utc_offset;capabilities;setup"
+//    seed;live;clock;shift;utc_offset;capabilities;setup;item"
 //
 // at: the step from which it applies (every change applies from the start of a step); state: state_name(); ntype:
 // the shown notification's type, -1 without one; seed: hexadecimal; live: the stream has a live source; clock: the
 // device has the time (shown by the waiting screen); shift: the steps its time jumps skipped (Controller);
 // utc_offset: the offset from UTC of the time it shows, in minutes (WallClock::utc_offset_min), 0 without the time;
 // capabilities: those present, a CapabilityMask in hexadecimal (capabilities.h); setup: the setup assistant running
-// (setup.h), "<extension>:<step>" with its step from 0, empty without one.
+// (setup.h), "<extension>:<step>" with its step from 0, empty without one; item: Home Assistant's choice of an item
+// in the current mode (ItemChoice), "<item>:<from>:<since step>:<rotate 1|0>" in hexadecimal (from empty
+// for none), empty for none (the rotation from the
+// epoch).
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -30,6 +33,19 @@ constexpr char kEffectsModeType[] = "effects";
 
 // A mode's or an effect's name: 1 to kMaxItemName lowercase letters, digits and '_', not one of the reserved ones.
 bool valid_item_name(const std::string &name);
+
+// The item Home Assistant chose in a mode shown item by item (the tiles; decision 5 of the tiles mode), as the
+// display state carries it (display_state.h): the mirrors get the same and follow the same rotation.
+struct ItemChoice {
+  int item{-1};           // the item chosen (its index in the mode's list), -1: none, the rotation from the epoch
+  int from{-1};           // the item shown when it was chosen (the transition from it), -1: none
+  uint32_t since_step{0};  // the step it was chosen at
+  bool rotate{true};      // false: the item stays (the rotation switched off)
+  bool operator==(const ItemChoice &o) const {
+    return item == o.item && from == o.from && since_step == o.since_step && rotate == o.rotate;
+  }
+  bool operator!=(const ItemChoice &o) const { return !(*this == o); }
+};
 
 struct DisplayState {
   std::string project;
@@ -51,11 +67,13 @@ struct DisplayState {
   uint32_t capabilities{0};      // CapabilityMask; 0 from a device older than the field
   std::string setup_extension;   // the setup assistant running, empty without one (or from an older device)
   uint32_t setup_step{0};
+  ItemChoice item;               // in the current mode; none from an older device
 };
 
 std::string encode_display_state(const DisplayState &state);
 // False if the text is not a display state of this version. The fields after the seed may be missing (a device
-// older than them): live and clock are then true, shift 0, utc_offset unknown, no capability, no setup.
+// older than them): live and clock are then true, shift 0, utc_offset unknown, no capability, no setup, no item
+// chosen.
 bool decode_display_state(const std::string &text, DisplayState &state);
 
 }  // namespace zilloscope

@@ -434,6 +434,10 @@ void test_display_state() {
   s.capabilities = 0x5a;
   s.setup_extension = "light";
   s.setup_step = 2;
+  s.item.item = 3;
+  s.item.from = 1;
+  s.item.since_step = 4294967295u;
+  s.item.rotate = false;
   DisplayState d;
   const std::string text = encode_display_state(s);
   check(decode_display_state(text, d) && d.project == s.project && d.width == 192 && d.height == 64 &&
@@ -441,8 +445,14 @@ void test_display_state() {
             d.mode == "effects" && d.effect == "sparks" && d.effect_since == 456 && d.notification_type == 3 &&
             d.notification_since == 789 && d.notification_timeout_ms == 15000 && d.brightness == 200 &&
             d.seed == 0x4D5A4C4F && !d.live && !d.clock && d.shift == 100000 && d.utc_offset_known &&
-            d.utc_offset == -300 && d.capabilities == 0x5a && d.setup_extension == "light" && d.setup_step == 2,
+            d.utc_offset == -300 && d.capabilities == 0x5a && d.setup_extension == "light" && d.setup_step == 2 &&
+            d.item == s.item,
         "display state: every field back (" + text + ")");
+  DisplayState unchosen = s;
+  unchosen.item = ItemChoice();
+  check(decode_display_state(encode_display_state(unchosen), d) && d.item == ItemChoice() &&
+            encode_display_state(unchosen).back() == ';',
+        "display state: no item chosen, an empty field");
   DisplayState idle = s;
   idle.setup_extension.clear();
   check(decode_display_state(encode_display_state(idle), d) && d.setup_extension.empty() && d.setup_step == 0,
@@ -466,6 +476,8 @@ void test_display_state() {
   big.capabilities = kAllCapabilities;
   big.setup_extension = longest;
   big.setup_step = 4294967295u;
+  big.item.item = big.item.from = 15;  // the tiles mode's MAX_ITEMS (16) at most
+  big.item.since_step = 4294967295u;
   const size_t length = encode_display_state(big).size();
   check(length <= kMaxDisplayState, "display state: the longest is " + std::to_string(length) + " characters, under " +
                                         std::to_string(kMaxDisplayState));
@@ -474,7 +486,10 @@ void test_display_state() {
   const std::string old = text.substr(0, text.find(";0;0;100000"));
   check(decode_display_state(old, d) && d.live && d.clock && d.shift == 0 && !d.utc_offset_known,
         "display state: an older device's");
-  const std::string before_setup = text.substr(0, text.rfind(';'));
+  const std::string before_item = text.substr(0, text.rfind(';'));
+  check(decode_display_state(before_item, d) && d.setup_extension == "light" && d.item == ItemChoice(),
+        "display state: a device before the items, none chosen");
+  const std::string before_setup = before_item.substr(0, before_item.rfind(';'));
   check(decode_display_state(before_setup, d) && d.capabilities == 0x5a && d.setup_extension.empty(),
         "display state: a device before the setup assistants, none running");
   const std::string before_capabilities = before_setup.substr(0, before_setup.rfind(';'));
@@ -928,6 +943,97 @@ void test_events_and_sound() {
 // The core's entities (core_entities.h), as the device's binding and the simulator hand Home Assistant's commands to
 // them: brightness and power to the platform's hooks, the notification sent with its text and type, a button calling
 // its service, the text sensor of each published state.
+// A mode shown item by item, as simple as can be: three items of 1 s each from the epoch, or from the item chosen.
+class ItemsMode : public Mode {
+ public:
+  const char *type() const override { return "items"; }
+  void render(Canvas &canvas, const ModeContext &ctx) override {
+    canvas.clear(Rgb(uint8_t(10 + shown_item(ctx.now_ms, ctx.inputs, ctx.choice ? *ctx.choice : ItemChoice())), 0, 0));
+  }
+  std::vector<std::string> item_names() const override { return {"a", "b", "c"}; }
+  int shown_item(uint64_t now_ms, const Inputs &, const ItemChoice &choice) override {
+    const uint64_t since = uint64_t(choice.since_step) * kStepMs;
+    if (choice.item >= 0 && now_ms >= since)
+      return choice.rotate ? int((uint64_t(choice.item) + (now_ms - since) / 1000) % 3) : choice.item;
+    return int((now_ms / 1000) % 3);
+  }
+  int step_item(int from, int step, const Inputs &) override { return ((from + step) % 3 + 3) % 3; }
+};
+
+std::unique_ptr<Mode> make_items_mode(const Params &, Registry &) { return std::unique_ptr<Mode>(new ItemsMode()); }
+
+// The core's items (decision 5 of the tiles mode): the item service, next, previous, the rotation; the item sensor;
+// a mirror following the same items at every step.
+void test_items() {
+  Registry registry, mirror_registry;
+  for (Registry *r : {&registry, &mirror_registry}) {
+    register_all(*r);
+    r->modes().add("items", make_items_mode);
+  }
+  const ControllerConfig config = make_config();
+  Controller c(config, registry), m(config, mirror_registry);
+  for (Controller *each : {&c, &m}) {
+    configure(*each);
+    each->add_mode("list", "items", {});
+    each->set_time(noon());
+  }
+  std::string item = "?", rotation = "?";
+  c.set_state_listener([&](const char *key, const std::string &value) {
+    if (std::string(key) == "item")
+      item = value;
+    if (std::string(key) == "item_rotation")
+      rotation = value;
+  });
+  c.setup();
+  m.setup();
+  m.set_mirror_mode();
+  uint32_t step = kStart;
+  int differences = 0;
+  auto run = [&](uint32_t steps) {
+    for (uint32_t i = 0; i < steps; i++) {
+      c.tick(++step);
+      m.set_time(noon());
+      m.mirror(c.display_state(), c.notification_text());
+      m.tick(step);
+      if (frame_hash(m.frame()) != frame_hash(c.frame()))
+        differences++;
+    }
+  };
+  run(kStartSteps);
+  check(item.empty(), "items: none in a mode without items");
+  check(rotation == "true", "items: the rotation switch's state published from the start");
+  differences = 0;
+  check(c.call("item", {{"name", "b"}}) && c.mode() == "list", "items: the item service enters its mode");
+  run(2);
+  check(item == "b", "items: the item sensor says the item chosen");
+  run(1000 / kStepMs + 2);
+  check(item == "c", "items: then the rotation from it");
+  check(c.call("item_rotation", {{"on", "false"}}) && rotation == "false", "items: the rotation switched off");
+  run(3000 / kStepMs);
+  check(item == "c", "items: the item shown stays");
+  check(c.call("item_next", {}), "items: next");
+  run(2);
+  check(item == "a", "items: the next one, wrapping");
+  check(c.call("item_prev", {}), "items: previous");
+  run(3000 / kStepMs);
+  check(item == "c", "items: the previous one, and it stays");
+  check(c.call("item_rotation", {{"on", "true"}}) && rotation == "true", "items: the rotation on again");
+  run(1000 / kStepMs + 2);
+  check(item == "a", "items: the rotation from the item shown");
+  check(!c.call("item", {{"name", "nothing"}}), "items: an unknown name refused");
+  // Entering the mode with the rotation off: its item shown then stays
+  c.call("item_rotation", {{"on", "false"}});
+  c.call("mode", {{"name", "time"}});
+  run(5);
+  check(item.empty(), "items: none in the clock");
+  c.call("mode", {{"name", "list"}});
+  run(2);
+  const std::string entered = item;
+  run(3000 / kStepMs);
+  check(!entered.empty() && item == entered, "items: a mode entered with the rotation off keeps its first item");
+  check(differences == 0, "items: the mirror draws the same items (" + std::to_string(differences) + " steps differ)");
+}
+
 void test_core_entities() {
   Device device;
   device.tick(200);  // past the splash
@@ -946,6 +1052,10 @@ void test_core_entities() {
   const std::string mode = c.mode();
   check(core.control("mode_next_button", "press") && c.mode() != mode, "core entities: a button calls its service");
   check(!core.control("unknown", "x"), "core entities: none of them");
+  check(core.control("item_rotation_switch", "false"), "core entities: the item rotation switch calls its service");
+  check(std::string(zilloscope::CoreEntities::sensor_of("item")) == "item_sensor" &&
+            std::string(zilloscope::CoreEntities::sensor_of("item_rotation")) == "item_rotation_switch",
+        "core entities: the item sensor and the rotation switch show what the controller publishes");
   check(std::string(zilloscope::CoreEntities::sensor_of("display")) == "display_state_sensor" &&
             zilloscope::CoreEntities::sensor_of("brightness") == nullptr,
         "core entities: the text sensor of a published state");
@@ -1783,6 +1893,7 @@ int main() {
     test_corrected();
     test_setup_cache();
     test_core_entities();
+    test_items();
     test_live_mirror();
     test_extensions();
     test_setup();

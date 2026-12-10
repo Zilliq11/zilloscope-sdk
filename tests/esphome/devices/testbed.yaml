@@ -65,6 +65,13 @@ zilloscope:
   next_effect_button:
     name: Next effect
     entity_category: config
+  # The tiles mode's item (decision 5 of the tiles mode)
+  item_sensor:
+    name: Item
+  item_next_button:
+    name: Next item
+  item_rotation_switch:
+    name: Item rotation
 
 zilloscope_mode:
   - platform: zilloscope_mode_clock

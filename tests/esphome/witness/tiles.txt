@@ -1,6 +1,7 @@
 # Witness scenario of the test display (tests/esphome/devices/testbed.yaml): its tiles mode (tiles_mode.h, the test
 # project's TestTilesView), its rotation, transitions, change animations, show_if, an unavailable value and a
-# downloaded icon (nothing drawn until it arrives, a failed download keeps it).
+# downloaded icon (nothing drawn until it arrives, a failed download keeps it); an item chosen from Home Assistant, the
+# rotation off and on again (the core's item services).
 # tests/witness_test.cpp replays it and must give the image fingerprints of testbed-tiles.witness (commands:
 # projects/megazillo/tests/witness/scenario.txt). Inputs are named as the mode names them: <mode>.i<item>.r<row>.
 
@@ -38,3 +39,12 @@ input tiles.reload two
 run 2
 icon test_remote_16 -
 run 100
+section item_chosen
+call item name=USAGE
+run 120
+call item_rotation on=false
+run 150
+call item_next
+run 60
+call item_rotation on=true
+run 150

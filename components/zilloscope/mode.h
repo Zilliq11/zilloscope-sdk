@@ -11,6 +11,7 @@
 
 #include "../zilloscope_gfx/canvas.h"
 #include "../zilloscope_gfx/rng.h"
+#include "display_state.h"
 #include "inputs.h"
 #include "types.h"
 
@@ -23,6 +24,7 @@ struct ModeContext {
   const WallClock &clock;
   const Inputs &inputs;  // a mode reads its own under its name: "<name>.<field>"
   Rng &rng;              // seeded from (seed, mode name, step): the same draws at the same step everywhere
+  const ItemChoice *choice = nullptr;  // a mode shown item by item: Home Assistant's choice (nullptr: none)
 };
 
 // What a view receives besides its mode's data. A view keeps no state from one step to the next.
@@ -48,6 +50,14 @@ class Mode {
   // False for a mode drawn from data the mirrors do not receive (the paint mode's canvas, sent by the web page to the
   // device only): a mirror then cannot know the frame (Controller::frame_known) and shows a placeholder.
   virtual bool mirrored() const { return true; }
+
+  // A mode shown item by item (the tiles): the names of its items, in their order (none for the others), which Home
+  // Assistant chooses from (the core's item service, its Current Item sensor).
+  virtual std::vector<std::string> item_names() const { return {}; }
+  // The item it shows at `now_ms` with that choice (an index of item_names()), -1 for none.
+  virtual int shown_item(uint64_t now_ms, const Inputs &inputs, const ItemChoice &choice) { return -1; }
+  // The item `step` places after `from` (-1 before it), among those it would show: the next and previous buttons.
+  virtual int step_item(int from, int step, const Inputs &inputs) { return -1; }
   const std::string &name() const { return name_; }
   void set_name(const std::string &name) { name_ = name; }
 

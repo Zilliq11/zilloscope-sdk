@@ -32,6 +32,7 @@ enum Field : size_t {
   UTC_OFFSET,
   CAPABILITIES,
   SETUP,
+  ITEM,
   COUNT,
 };
 constexpr char kVersion[] = "2";
@@ -97,6 +98,18 @@ std::string encode_display_state(const DisplayState &s) {
   std::snprintf(capabilities, sizeof(capabilities), "%x", unsigned(s.capabilities));
   field(capabilities);
   field(s.setup_extension.empty() ? std::string() : s.setup_extension + ":" + std::to_string(s.setup_step));
+  // Hexadecimal: the longest display state stays within kMaxDisplayState
+  const ItemChoice none;
+  if (s.item == none) {
+    field("");
+  } else {
+    char item[40], from[12] = "";
+    if (s.item.from >= 0)
+      std::snprintf(from, sizeof(from), "%x", unsigned(s.item.from));
+    std::snprintf(item, sizeof(item), "%x:%s:%x:%c", unsigned(s.item.item < 0 ? 0 : s.item.item), from,
+                  unsigned(s.item.since_step), s.item.rotate ? '1' : '0');
+    field(item);
+  }
   return out;
 }
 
@@ -132,6 +145,16 @@ bool decode_display_state(const std::string &text, DisplayState &s) {
     if (colon != std::string::npos && colon > 0) {
       s.setup_extension = f[SETUP].substr(0, colon);
       s.setup_step = number(f[SETUP].substr(colon + 1));
+    }
+  }
+  s.item = ItemChoice();
+  if (f.size() > ITEM) {
+    const std::vector<std::string> parts = split(f[ITEM], ':');
+    if (parts.size() == 4) {
+      s.item.item = int(number(parts[0], 16));
+      s.item.from = parts[1].empty() ? -1 : int(number(parts[1], 16));
+      s.item.since_step = number(parts[2], 16);
+      s.item.rotate = parts[3] != "0";
     }
   }
   return true;

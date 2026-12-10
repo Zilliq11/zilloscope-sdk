@@ -36,7 +36,8 @@ namespace zilloscope {
 class Controller {
  public:
   // Published values: "state", "mode", "effect" on change, "display" (encoded display state) and
-  // "notification" (text of the shown notification) when they change.
+  // "notification" (text of the shown notification) when they change; "item" (the item a mode shown item by item
+  // shows, empty for none) and "item_rotation" ("true", "false") on change.
   using StateListener = std::function<void(const char *key, const std::string &value)>;
 
   // The registry must outlive the controller. The extensions the display compiles are created here (extension.h):
@@ -381,7 +382,16 @@ class Controller {
   bool service_notify_timed_(const ServiceArgs &args);
   bool service_start_stream_(const ServiceArgs &args);
   bool service_stop_stream_(const ServiceArgs &args);
+  bool service_item_(const ServiceArgs &args);
+  bool service_item_next_(const ServiceArgs &args);
+  bool service_item_prev_(const ServiceArgs &args);
+  bool service_item_rotation_(const ServiceArgs &args);
   bool step_mode_(int step);
+  bool step_item_(int step);
+  // The choice of `item` in the current mode from this step (Home Assistant's: decision 5 of the tiles mode).
+  void choose_item_(int item, bool rotate, bool entered);
+  int shown_item_();  // the item the current mode shows at this step with the choice, -1 for none
+  void publish_item_();
   bool step_effect_(int step);
   bool notify_(const ServiceArgs &args, uint32_t timeout_s);
 
@@ -488,6 +498,10 @@ class Controller {
   int effect_index_{-1};
   int last_effect_index_{0};
   uint32_t effect_since_{0};
+  ItemChoice item_choice_;    // in the current mode, published in the display state (a mirror takes the device's)
+  bool item_rotation_{true};  // the Item Rotation switch's, for the modes entered next
+  std::string published_item_{"\x01"};  // the item sensor's last value (none yet)
+  int published_rotation_{-1};
   std::unique_ptr<Effect> effect_;
   EffectCapabilities effect_capabilities_;  // the running effect's
   Rng effect_rng_;

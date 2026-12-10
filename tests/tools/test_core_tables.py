@@ -107,7 +107,7 @@ class Tables(unittest.TestCase):
         self.assertEqual(python_list("NOTIFICATION_TYPES"), cpp_strings("types.h", "kNotificationTypeNames"))
 
     def test_entities(self):
-        """The core's extension declares its 13 entities (CORE_ENTITIES), each button <service>_button but the
+        """The core's extension declares its 17 entities (CORE_ENTITIES), each button <service>_button but the
         notification's calling one of its declared services (button_service); the simulator copies none of them (it
         announces the core as an extension: sim/port/sim.cpp)"""
         init = (CORE / "__init__.py").read_text(encoding="utf-8")
@@ -119,7 +119,7 @@ class Tables(unittest.TestCase):
                     key = call.args[0]
                     key = constants[key.id] if isinstance(key, ast.Name) else ast.literal_eval(key)
                     entities.append((key, ast.literal_eval(call.args[1])))
-        self.assertEqual(len(entities), 13)
+        self.assertEqual(len(entities), 17)
         buttons = [key[:-len("_button")] for key, platform in entities if platform == "button"]
         self.assertEqual(set(buttons) - set(core_services()), {"notification"})
         self.assertNotIn("g_entities", (ROOT / "sim" / "port" / "sim.cpp").read_text(encoding="utf-8"))

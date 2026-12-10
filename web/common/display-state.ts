@@ -2,7 +2,7 @@
    components/zilloscope/display_state.h writes them. Only the mirror module (WebAssembly) decodes it whole; the web
    code reads a few fields through these names.
    "2;project;width;height;fingerprint;at;state;since;mode;effect;effect_since;ntype;nsince;ntimeout;brightness;
-    seed;live;clock;shift;utc_offset;capabilities;setup" */
+    seed;live;clock;shift;utc_offset;capabilities;setup;item" */
 
 export const DISPLAY_STATE_VERSION = '2';
 
@@ -29,6 +29,7 @@ export const Field = {
   UTC_OFFSET: 19,
   CAPABILITIES: 20,  // those present, a mask in hexadecimal (components/zilloscope/capabilities.h)
   SETUP: 21,  // the setup assistant running, "<extension>:<step>" (components/zilloscope/setup.h), empty without one
+  ITEM: 22,  // Home Assistant's choice of an item in the current mode, "<item>:<from>:<since>:<rotate>" (hexadecimal), empty for none
 } as const;
 
 /* The fields of a display state of this version, undefined for another or a truncated one */
