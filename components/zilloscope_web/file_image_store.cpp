@@ -10,6 +10,7 @@ namespace zilloscope {
 namespace {
 
 const char kMagic[4] = {'Z', 'S', 'I', '1'};
+const char kIconMagic[4] = {'Z', 'S', 'F', '1'};
 
 // Newest first, then by id (as MemoryImageStore and the device's store).
 bool newer(const StoredImageInfo &a, const StoredImageInfo &b) {
@@ -21,7 +22,8 @@ size_t file_size(const StoredImageInfo &info) { return 9 + info.name.size() + in
 }  // namespace
 
 std::vector<uint8_t> zsi_header(const StoredImageInfo &info) {
-  std::vector<uint8_t> head(kMagic, kMagic + 4);
+  const char *magic = info.icon ? kIconMagic : kMagic;
+  std::vector<uint8_t> head(magic, magic + 4);
   for (int i = 0; i < 4; i++)
     head.push_back(uint8_t(info.saved >> (8 * i)));
   const size_t name = std::min<size_t>(info.name.size(), 255);
@@ -32,7 +34,10 @@ std::vector<uint8_t> zsi_header(const StoredImageInfo &info) {
 
 bool read_zsi_header(FILE *file, StoredImageInfo &info) {
   uint8_t head[9];
-  if (std::fread(head, 1, sizeof(head), file) != sizeof(head) || std::memcmp(head, kMagic, 4) != 0)
+  if (std::fread(head, 1, sizeof(head), file) != sizeof(head))
+    return false;
+  info.icon = std::memcmp(head, kIconMagic, 4) == 0;
+  if (!info.icon && std::memcmp(head, kMagic, 4) != 0)
     return false;
   info.saved = uint32_t(head[4]) | uint32_t(head[5]) << 8 | uint32_t(head[6]) << 16 | uint32_t(head[7]) << 24;
   info.name.resize(head[8]);

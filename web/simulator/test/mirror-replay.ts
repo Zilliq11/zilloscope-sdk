@@ -17,6 +17,10 @@
    Exit code 1 if a step differs; the first ones are listed with the box of the differing pixels. */
 import { pathToFileURL } from 'node:url';
 
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { LiveCache } from '../../common/live-cache.js';
 import { Mirror } from '../../common/mirror.js';
 import { Firmware } from '../server/firmware.js';
@@ -27,7 +31,19 @@ const DELAY_MS = 250;  // the page's presentation delay
 const LATENCY_MS = 3;  // device event -> page
 const REPORTED = 8;    // differing steps listed per mode
 
-const SETTINGS = deviceSettings(projectConfig(), simulatorSettings());
+// Its storage empty, in folders of its own: the replay does not depend on the files sent to the simulator (the icons
+// a display keeps, storage_icons.h, which the device would show and the mirror, below, would not get)
+const SETTINGS = (() => {
+  const settings = deviceSettings(projectConfig(), simulatorSettings());
+  const empty = () => {
+    const folder = mkdtempSync(join(tmpdir(), 'zs-replay-'));
+    process.on('exit', () => rmSync(folder, { recursive: true, force: true }));
+    return folder;
+  };
+  if (settings.web_storage_dir !== undefined) settings.web_storage_dir = empty();
+  if (settings.web_sd_storage_dir !== undefined) settings.web_sd_storage_dir = empty();
+  return settings;
+})();
 
 /* FNV-1a, as the server and zsm_frame_hash() */
 function hash(frame: Uint8Array): number {
@@ -102,7 +118,8 @@ async function replay(mode: string, durationMs: number): Promise<Result> {
 
   // The page connects: a mirror with the device's display state of that moment.
   const mirror = await Mirror.load(pathToFileURL(WEB_MODULE).href, DELAY_MS);
-  // The icons a display downloads (remote_icons.h) are not fetched: neither the device nor the mirror gets one, both
+  // The icons a display downloads (remote_icons.h) are not fetched, and it keeps none (its storage is empty): neither
+  // the device nor the mirror gets one, both
   // draw without it (each shows one from when it arrives there; tests/controller_test.cpp and the contracts' icons.txt
   // check what they draw then).
   mirror.iconFetcher = async () => new Response(null, { status: 404 });

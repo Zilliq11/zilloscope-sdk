@@ -121,8 +121,11 @@ class Controller {
   // that show it, a call of the configuration as the others (registry.configuration). Params: "size", "mode" (that
   // shows it: entering it reloads it), "reload_key" (an input that reloads it when it changes; absent: none).
   bool add_remote_icon(const std::string &name, const std::string &url, const Params &params);
-  // What the platform downloads (each request given once), and what it hands back (remote_icons.h).
-  std::vector<IconRequest> icon_requests() { return remote_icons_.requests(); }
+  // What the platform fetches (each request given once: those of `where`, the others kept for whoever takes them), and
+  // what it hands back (remote_icons.h).
+  std::vector<IconRequest> icon_requests(IconWhere where = IconWhere::ANY);
+  // Fetches again the icons of that address (a file the display keeps, sent anew).
+  void reload_icon_url(const std::string &url) { remote_icons_.reload_url(url); }
   ImageResult icon_bytes(const std::string &name, uint32_t generation, const uint8_t *data, size_t size,
                          const std::string &etag = std::string()) {
     return remote_icons_.deliver(name, generation, data, size, etag);
@@ -403,6 +406,7 @@ class Controller {
   ControllerConfig config_;
   Registry &registry_;
   RemoteIcons remote_icons_{registry_.icons()};
+  std::vector<IconRequest> icon_requests_;  // asked, not taken yet (icon_requests)
   bool icons_started_{false};
   std::string icons_mode_;
   std::vector<std::pair<std::string, std::string>> icon_reload_keys_;  // input key, mode

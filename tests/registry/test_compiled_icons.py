@@ -156,6 +156,63 @@ class UsedIcons(Registered):
         self.assertEqual(registry.used_icons(full), [("test_blink_16", 16, "effect badge0: icon"),
                                                      ("test_square_16", 16, "mode tiles: items")])
 
+    def tiles(self, full, *icons, reload_key=""):
+        """A mode naming its icons as the tiles mode does: (name, spec) each"""
+        registry.register_mode_platform(
+            name("tiles"), "tiles", "zilloscope::tiles_register",
+            icons=lambda mode: [(f"{icon}_16", 16, "items", {**spec, "base": icon,
+                                                             **({"reload_key": reload_key} if reload_key else {})})
+                                for icon, spec in mode["icons"]])
+        full["zilloscope_mode"].append({"platform": name("tiles"), "name": "tiles", "icons": list(icons)})
+        return full
+
+    def test_the_sources_of_the_icons(self):
+        full = self.full({"icon": "test_blink"})
+        full["zilloscope"]["icons"] = {"source": "compiled", "base_url": "http://ha.local:8123/local/icons"}
+        self.tiles(full, ("test_square", {}), ("logo", {"source": "url"}),
+                   ("star", {"source": "url", "file": "https://x.org/s.png"}), ("mine", {"source": "storage"}),
+                   ("card", {"source": "sd", "file": "other"}), reload_key="tiles.reload")
+        self.assertEqual(registry.used_icons(full), [("test_blink_16", 16, "effect badge0: icon"),
+                                                     ("test_square_16", 16, "mode tiles: items")])
+        self.assertEqual(registry.remote_icon_calls(full), [
+            ("add_remote_icon", "logo_16", "http://ha.local:8123/local/icons/logo_16.gif",
+             {"size": "16", "mode": "tiles", "reload_key": "tiles.reload"}),
+            ("add_remote_icon", "star_16", "https://x.org/s.png",
+             {"size": "16", "mode": "tiles", "reload_key": "tiles.reload"}),
+            ("add_remote_icon", "mine_16", "storage:mine", {"size": "16", "mode": "tiles", "reload_key": "tiles.reload"}),
+            ("add_remote_icon", "card_16", "sd:other", {"size": "16", "mode": "tiles", "reload_key": "tiles.reload"}),
+        ])
+        calls = registry.configuration(full).calls
+        self.assertEqual([c[0] for c in calls if c[0] != "add_effect"], ["set_screen", *["add_remote_icon"] * 4,
+                                                                         "add_mode", "add_mode"])
+
+    def test_the_displays_source_by_default(self):
+        full = self.full()
+        full["zilloscope"]["icons"] = {"source": "storage"}
+        self.tiles(full, ("mine", {}))
+        self.assertEqual(registry.used_icons(full), [])
+        self.assertEqual(registry.remote_icon_calls(full)[0][2], "storage:mine")
+
+    def test_refused_icon_sources(self):
+        full = self.tiles(self.full(), ("logo", {"source": "url"}))
+        with self.assertRaisesRegex(cv.Invalid, "give its file as a whole URL, or zilloscope: icons: base_url"):
+            registry.remote_icon_calls(full)
+        full = self.tiles(self.full({"icon": "test_blink"}), ("test_blink", {"source": "storage"}))
+        with self.assertRaisesRegex(cv.Invalid, "comes from two places"):
+            registry.used_icons(full)
+
+    def test_a_kept_icon_needs_a_storage(self):
+        full = self.tiles(self.full(), ("mine", {"source": "storage"}))
+        with self.assertRaisesRegex(cv.Invalid, "mode tiles: items: icon mine_16 kept on the display .* zilloscope_web: with storage:"):
+            registry.check_kept_icons(full)
+        full["zilloscope_web"] = {"storage": 524288}
+        registry.check_kept_icons(full)
+        self.tiles(full, ("card", {"source": "sd"}))
+        with self.assertRaisesRegex(cv.Invalid, "icon card_16 on the memory card .* zilloscope_sd:"):
+            registry.check_kept_icons(full)
+        full["zilloscope_sd"] = {}
+        registry.check_kept_icons(full)
+
     def test_a_missing_file_says_where_it_is_named(self):
         with self.assertRaisesRegex(cv.Invalid, "effect badge0: icon: icon 'nothing_16': no file"):
             registry.loaded_icons(self.full({"icon": "nothing"}))

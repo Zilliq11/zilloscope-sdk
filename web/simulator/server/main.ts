@@ -20,6 +20,7 @@ import { deviceSettings, PROJECT, projectConfig, SERVED_FILES, simulatorSettings
   WEB_MODULE } from './project.js';
 import { originCheck } from './access.js';
 import { LiveCache, liveToText } from '../../common/live-cache.js';
+import { fetchKeptIcon, keptIconPlace } from '../../common/kept-icons.js';
 
 const config = projectConfig();
 const settings = simulatorSettings();
@@ -136,6 +137,15 @@ httpServer.on('request', (req, res) => {
   }
   if (req.url?.split('?')[0] === '/zilloscope/icon') {
     const url = new URL(req.url, 'http://localhost').searchParams.get('url') ?? '';
+    if (keptIconPlace(url)) {  // an icon the simulated device keeps: read from its storage, as the relay reads it
+      const etag = req.headers['if-none-match'];
+      void fetchKeptIcon(firmware.storageAsk(), url, (Array.isArray(etag) ? etag[0] : etag) ?? '').then((fetched) => {
+        if (fetched.status === 'ok') res.writeHead(200, { etag: fetched.etag, 'cache-control': 'no-store' }).end(Buffer.from(fetched.bytes));
+        else if (fetched.status === 'unchanged') res.writeHead(304).end();
+        else res.writeHead(404, { 'content-type': 'text/plain' }).end(fetched.reason);
+      });
+      return;
+    }
     if (!iconUrls.has(url)) {
       res.writeHead(403, { 'content-type': 'text/plain' }).end('not an icon of this display');
       return;

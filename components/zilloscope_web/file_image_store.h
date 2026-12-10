@@ -14,7 +14,8 @@
 namespace zilloscope {
 
 // The header of an image file. zsi_header: its bytes; read_zsi_header: reads it from `file`, sets the info's time,
-// name and length (that of the pixels after the header), and leaves the file at its pixels; false if not one.
+// name, length (that of the pixels after the header) and kind, and leaves the file at its pixels; false if not one.
+// An image's header starts "ZSI1", an icon's "ZSF1" (a file kept as sent: StoredImageInfo::icon); the rest is alike.
 std::vector<uint8_t> zsi_header(const StoredImageInfo &info);
 bool read_zsi_header(FILE *file, StoredImageInfo &info);
 

@@ -110,8 +110,11 @@ void ZilloscopeWebComponent::setup() {
   if (this->store_.mount("zsimages"))
     flash = &this->store_;
 #endif
-  if (flash != nullptr || this->other_volumes_)
-    this->storage_.attach(this->api_, flash, [] { return millis(); });
+  if (flash != nullptr || this->other_volumes_) {
+    this->storage_attached_ = this->storage_.attach(this->api_, flash, [] { return millis(); });
+    // The icons it keeps (storage_icons.h): one sent anew is shown again
+    ::zilloscope::watch_kept_icons(this->storage_, [this] { return this->parent_->controller(); });
+  }
 #endif
   this->base_->init();
   this->base_->add_handler(this);
@@ -155,6 +158,11 @@ void ZilloscopeWebComponent::enqueue_(Queued &&item) {
 }
 
 void ZilloscopeWebComponent::loop() {
+#if defined(USE_ZILLOSCOPE_WEB_STORAGE) || defined(USE_ZILLOSCOPE_SD)
+  if (this->storage_attached_)
+    if (::zilloscope::Controller *controller = this->parent_->controller())
+      ::zilloscope::serve_kept_icons(*controller, this->storage_);
+#endif
   this->home_.update();
   this->live_.update();
 #ifdef USE_ZILLOSCOPE_WEB_SETUP

@@ -857,6 +857,21 @@ bool Controller::add_remote_icon(const std::string &name, const std::string &url
   return true;
 }
 
+std::vector<IconRequest> Controller::icon_requests(IconWhere where) {
+  for (IconRequest &request : remote_icons_.requests())
+    icon_requests_.push_back(std::move(request));
+  std::vector<IconRequest> out, kept;
+  for (IconRequest &request : icon_requests_) {
+    const bool local = icon_kept(request.url);
+    if (where == IconWhere::ANY || (where == IconWhere::KEPT) == local)
+      out.push_back(std::move(request));
+    else
+      kept.push_back(std::move(request));
+  }
+  icon_requests_ = std::move(kept);
+  return out;
+}
+
 void Controller::advance_icons_() {
   if (remote_icons_.size() == 0)
     return;

@@ -5,6 +5,9 @@
    mirror draws only while the tab is shown (common/mirror-view.ts): not behind the paint tab. */
 import { LitElement, css, html, nothing } from 'lit';
 
+import { fetchKeptIcon, iconResponse, keptIconPlace, keptIcons, keptIconUrl, type StorageAsk } from '../../../../common/kept-icons.js';
+import { StorageType } from '../../../../common/protocol.js';
+import type { Channel } from '../../channel';
 import { Mirror } from '../../../../common/mirror.js';
 import { MirrorView } from '../../../../common/mirror-view.js';
 import { emit } from '../../events';
@@ -17,12 +20,20 @@ const MIRROR_URL = '/zilloscope/mirror.js';
 export class HomeScreen extends LitElement {
   static properties = {
     client: { attribute: false },
+    storage: { attribute: false },
+    channel: { attribute: false },
     failed: { state: true },
     blind: { state: true },
     loading: { state: true },
   };
 
   declare client: HomeClient;
+  /* The display's storage feature, when it has one: the icons it keeps, for the mirror (common/kept-icons.ts) */
+  declare storage?: StorageAsk;
+  /* Its channel, when it has the storage feature: an icon sent anew (its ITEMS) reloaded by the mirror at once */
+  declare channel?: Channel;
+  private kept?: Map<string, string>;  // the kept icons' url and id, from the last ITEMS
+  private stopItems?: () => void;
   declare failed: string;
   declare blind: boolean;
   declare loading: boolean;
@@ -41,6 +52,7 @@ export class HomeScreen extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
     this.stop = this.client.onChange(() => this.changed());
+    this.stopItems = this.channel?.on(StorageType.ITEMS, (payload) => this.items(payload));
     this.changed();
     this.view?.start();
   }
@@ -48,6 +60,7 @@ export class HomeScreen extends LitElement {
   disconnectedCallback(): void {
     super.disconnectedCallback();
     this.stop?.();
+    this.stopItems?.();
     this.view?.stop();
   }
 
@@ -61,6 +74,14 @@ export class HomeScreen extends LitElement {
     this.loading = true;
     try {
       const mirror = await Mirror.load(MIRROR_URL, 250);
+      // Its icons: those the display keeps read through the channel, the others fetched where they are
+      mirror.iconFetcher = async (input, init) => {
+        const url = String(input);
+        if (!keptIconPlace(url)) return fetch(input, init);
+        if (!this.storage) return new Response(null, { status: 404 });
+        const etag = (init?.headers as Record<string, string> | undefined)?.['If-None-Match'] ?? '';
+        return iconResponse(await fetchKeptIcon(this.storage, url, etag));
+      };
       await this.updateComplete;
       const canvas = this.renderRoot.querySelector('canvas');
       if (!canvas) throw new Error('no canvas');
@@ -74,6 +95,28 @@ export class HomeScreen extends LitElement {
     } finally {
       this.loading = false;
     }
+  }
+
+  /* The display's files (each list, and after each change): an icon it keeps sent anew or deleted, which it reloads
+     at once, reloaded by the mirror too (conditionally: the id it holds as the ETag). The first list is only kept:
+     the mirror asked for its icons at its start */
+  private items(payload: Uint8Array): void {
+    let icons;
+    try {
+      icons = keptIcons(payload);
+    } catch {
+      return;
+    }
+    const now = new Map<string, string>();
+    for (const icon of icons) {
+      const url = keptIconUrl(icon.volume, icon.name);
+      if (!now.has(url)) now.set(url, icon.id);  // newest first
+    }
+    const before = this.kept;
+    this.kept = now;
+    if (!before) return;
+    for (const url of new Set([...now.keys(), ...before.keys()]))
+      if (now.get(url) !== before.get(url)) this.mirror?.reloadIcon(url);
   }
 
   /* The state and the Home Assistant values, to the mirror */

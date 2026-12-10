@@ -5,7 +5,7 @@ import { beforeEach, mock, test } from 'node:test';
 import { readFileSync } from 'node:fs';
 
 import { FakeSocket } from './fake-socket';
-import { RelayLink, relayMismatch } from './relay';
+import { RelayLink, relayIconUrl, relayMismatch } from './relay';
 
 /* tests/relay-card/vectors.txt, shared with the relay's tests: a name, text (JSON) or binary (hexadecimal), the message */
 const VECTORS = new Map<string, string | Uint8Array>();
@@ -38,6 +38,15 @@ function link(size: number | null = SIZE) {
   relay.open();
   return { relay, socket: FakeSocket.all.at(-1)!, changes: () => changes, live };
 }
+
+test('the relay\'s address of a kept icon: its display from the option, or the hello, or none', () => {
+  assert.equal(relayIconUrl('ws://ha.local:8771/ws/megazillo', 'other', 'storage:my_logo'),
+    'http://ha.local:8771/icon/megazillo?url=storage%3Amy_logo');
+  assert.equal(relayIconUrl('ws://ha.local:8771/ws', 'Megazillo Sim', 'sd:x'),
+    'http://ha.local:8771/icon/Megazillo%20Sim?url=sd%3Ax');
+  assert.equal(relayIconUrl('wss://ha.example:8771/ws', undefined, 'sd:x'), 'https://ha.example:8771/icon?url=sd%3Ax');
+  assert.equal(relayIconUrl('not an address', 'x', 'sd:x'), undefined);
+});
 
 test('the hello and the stream frames', () => {
   const { relay, socket, changes } = link();

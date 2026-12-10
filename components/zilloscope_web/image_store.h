@@ -16,6 +16,9 @@ struct StoredImageInfo {
   std::string name;
   uint32_t saved = 0;  // when, in seconds since the epoch (the page's clock)
   size_t length = 0;   // its pixels' bytes: the display's size when it was saved, maybe not the current one
+  // An icon of the tiles mode (source storage or sd, remote_icons.h) rather than an image: the file as sent (a GIF or
+  // a PNG, decoded where it is shown), `length` its bytes, `name` the icon's name.
+  bool icon = false;
 };
 
 class ImageStore {

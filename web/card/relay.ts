@@ -24,6 +24,23 @@ export interface RelayEvents {
   live(message: Uint8Array): void;
 }
 
+/* Where the relay serves the icons a display keeps (sources storage and sd: addon/relay/src/icons.rs), from the
+   card's relay option (ws://<relay>:8771/ws or /ws/<display>): http://<relay>:8771/icon/<display>?url=<storage:name>,
+   or /icon?url= (the relay's display, as /ws) without a name (the option's path, or the relay's hello). undefined
+   for an option that is not an address. */
+export function relayIconUrl(relay: string, display: string | undefined, url: string): string | undefined {
+  let address: URL;
+  try {
+    address = new URL(relay);
+  } catch {
+    return undefined;
+  }
+  const named = /^\/ws\/([^/]+)/.exec(address.pathname)?.[1];
+  const name = named ? decodeURIComponent(named) : display;
+  const scheme = address.protocol === 'wss:' ? 'https:' : 'http:';
+  return `${scheme}//${address.host}/icon${name ? `/${encodeURIComponent(name)}` : ''}?url=${encodeURIComponent(url)}`;
+}
+
 const RETRY_MS = 3000;
 const FRESH_MS = 2000;
 const STREAM_FRAME = 0;

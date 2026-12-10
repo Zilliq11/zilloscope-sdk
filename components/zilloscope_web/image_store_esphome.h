@@ -1,6 +1,7 @@
 #pragma once
 // The device's image store (image_store.h) on a LittleFS partition (zilloscope_web storage:): one file per image,
-// <id>.zsi, a header ("ZSI1", saved u32, name: length u8 and bytes) then the RGB bytes; an image being written goes
+// <id>.zsi, a header ("ZSI1", or "ZSF1" for an icon; saved u32, name: length u8 and bytes: file_image_store.h) then
+// the RGB bytes (an icon: its file); an image being written goes
 // to .part, renamed once whole. The partition is mounted at /zs (esp_littlefs), formatted the first time.
 // The list of the images and the partition's use are read once, at the mount, then kept up to date by commit() and
 // remove(): LIST, ITEMS and SAVE do not read the flash in ESPHome's loop (only GET reads its image).

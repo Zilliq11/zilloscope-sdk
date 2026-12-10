@@ -29,6 +29,12 @@ struct IconRequest {
   uint32_t generation{0};
 };
 
+// Where a request's image is: on the network (an http or https URL: the device's downloader, the simulator's server),
+// or kept by the display (storage:<name> on its flash volume, sd:<name> on its memory card: zilloscope_web's storage
+// feature, storage_icons.h). A mirror is given both: it asks the relay for those the display keeps.
+enum class IconWhere : uint8_t { ANY, NETWORK, KEPT };
+bool icon_kept(const std::string &url);  // storage: or sd:
+
 // Requests as text, one a line: "name\tgeneration\turl\tetag" (the simulator's and the mirrors' modules give them so
 // to their JavaScript; neither field has a tab nor a line break: names are [a-z0-9_], URLs and ETags are encoded).
 std::string icon_requests_text(const std::vector<IconRequest> &requests);
@@ -44,6 +50,8 @@ class RemoteIcons {
 
   // Asks again for the icons a mode shows (empty: every icon).
   void reload(const std::string &mode);
+  // Asks again for the icons of that address (a file kept by the display, sent anew).
+  void reload_url(const std::string &url);
   // The inputs that reload icons, and the modes they reload.
   std::vector<std::pair<std::string, std::string>> reload_keys() const;
 

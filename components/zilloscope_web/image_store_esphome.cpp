@@ -7,13 +7,13 @@
 
 #include "esp_littlefs.h"
 #include "esphome/core/log.h"
+#include "file_image_store.h"
 
 namespace esphome {
 namespace zilloscope_web_esphome {
 
 static const char *const TAG = "zilloscope_web.storage";
 static const char *const BASE = "/zs";
-static const char MAGIC[4] = {'Z', 'S', 'I', '1'};
 
 bool LittleFsImageStore::mount(const char *label) {
   this->label_ = label;
@@ -50,26 +50,6 @@ void LittleFsImageStore::measure_() {
 
 std::string LittleFsImageStore::path_(const std::string &id) const { return std::string(BASE) + "/" + id + ".zsi"; }
 
-// The header of an image file: its time and name, and the length of its pixels (what follows the header). False if
-// not one; the file is left at its pixels.
-static bool read_header(FILE *file, ::zilloscope::StoredImageInfo &info) {
-  uint8_t head[9];
-  if (std::fread(head, 1, sizeof(head), file) != sizeof(head) || std::memcmp(head, MAGIC, 4) != 0)
-    return false;
-  info.saved = uint32_t(head[4]) | uint32_t(head[5]) << 8 | uint32_t(head[6]) << 16 | uint32_t(head[7]) << 24;
-  info.name.resize(head[8]);
-  if (head[8] != 0 && std::fread(&info.name[0], 1, head[8], file) != head[8])
-    return false;
-  const long start = std::ftell(file);
-  if (start < 0 || std::fseek(file, 0, SEEK_END) != 0)
-    return false;
-  const long end = std::ftell(file);
-  if (end < start || std::fseek(file, start, SEEK_SET) != 0)
-    return false;
-  info.length = size_t(end - start);
-  return true;
-}
-
 std::vector<::zilloscope::StoredImageInfo> LittleFsImageStore::list() { return this->index_; }
 
 // Every image's header, from the files (at the mount only).
@@ -87,7 +67,7 @@ std::vector<::zilloscope::StoredImageInfo> LittleFsImageStore::scan_() const {
     FILE *file = std::fopen(this->path_(info.id).c_str(), "rb");
     if (file == nullptr)
       continue;
-    if (read_header(file, info))
+    if (::zilloscope::read_zsi_header(file, info))
       out.push_back(std::move(info));
     std::fclose(file);
   }
@@ -109,13 +89,8 @@ bool LittleFsImageStore::begin(const ::zilloscope::StoredImageInfo &info, size_t
   this->writing_ = std::fopen((std::string(BASE) + "/.part").c_str(), "wb");
   if (this->writing_ == nullptr)
     return false;
-  uint8_t head[9];
-  std::memcpy(head, MAGIC, 4);
-  for (int i = 0; i < 4; i++)
-    head[4 + i] = uint8_t(info.saved >> (8 * i));
-  head[8] = uint8_t(info.name.size());
-  if (std::fwrite(head, 1, 9, this->writing_) != 9 ||
-      std::fwrite(info.name.data(), 1, info.name.size(), this->writing_) != info.name.size()) {
+  const std::vector<uint8_t> head = ::zilloscope::zsi_header(info);  // file_image_store.h: the same files
+  if (std::fwrite(head.data(), 1, head.size(), this->writing_) != head.size()) {
     this->abort();
     return false;
   }
@@ -165,7 +140,7 @@ bool LittleFsImageStore::read(const std::string &id, size_t length, std::vector<
   if (file == nullptr)
     return false;
   ::zilloscope::StoredImageInfo info;
-  bool ok = read_header(file, info) && info.length == length;
+  bool ok = ::zilloscope::read_zsi_header(file, info) && info.length == length;
   if (ok) {
     const size_t at = out.size();
     out.resize(at + length);

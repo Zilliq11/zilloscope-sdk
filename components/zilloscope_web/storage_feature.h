@@ -11,17 +11,21 @@
 //               "used","total","default"}]} (images newest first, of the volumes there; saved: seconds since the epoch,
 //               as SAVE gave it; used and total: bytes of the default volume, then of each volume there); an image
 //               saved for another size of the display (its YAML changed since) has "other_size":true, and GET
-//               refuses it. Sent to the other clients after a change (request 0), and to every client when a
-//               volume is taken out or put back
+//               refuses it. An icon of the tiles mode (a GIF or a PNG kept as sent, remote_icons.h) has
+//               "icon":true and "length" (its bytes). Sent to the other clients after a change (request 0), and to
+//               every client when a volume is taken out or put back
 //   SAVE    34  client -> device: saved u32 (seconds since the epoch), name (text, 64 bytes at most): an image of
 //               the display's size (width x height RGB bytes, rows from the top) follows in DATA messages; kept on
-//               the default volume, with an id no volume has
+//               the default volume, with an id no volume has. Or, after the name, an icon: kind u8 (1), length u32
+//               (its file's bytes, kMaxIconFile at most), volume (text; empty: the default one): its file follows
+//               in DATA messages, its name an icon's ([a-z0-9_]); kept beside the other icons of that name (the
+//               newest is the one shown)
 //   DATA    35  client -> device: offset u32, then bytes (in order, from 0)
 //   NEXT    36  device -> client: the offset u32 expected next, after SAVE and each DATA (the client sends one DATA at
 //               a time: the device queues few messages); the whole length once kept, then ITEMS to every client
 //   GET     37  client -> device: id (text), then its volume (text, optional: else the first volume that has the id);
 //               answered by IMAGE (from a memory card, once read: other messages may come before)
-//   IMAGE   38  device -> client: id (text), then the image's RGB bytes
+//   IMAGE   38  device -> client: id (text), then the image's RGB bytes (an icon: its file)
 //   DELETE  39  client -> device: id (text), then its volume (text, optional, as GET); answered by ITEMS, also sent
 //               to the other clients
 // A refused message (no room, an unknown id, a DATA out of order) is answered by ERROR REFUSED (protocol.h); a
@@ -47,6 +51,8 @@ class StorageFeature {
                            kImage = web_protocol::storage::kImage,
                            kDelete = web_protocol::storage::kDelete;  // protocol.json
   static constexpr size_t kMaxName = 64;
+  // An icon's file, at most: its IMAGE fits the HTTP fallback's frames (a length u16), as the relay reads it.
+  static constexpr size_t kMaxIconFile = 60000;
   static constexpr uint32_t kStaleMs = 10000;
 
   // `flash`: the "flash" volume, or none. `clock`: the platform's milliseconds, to drop an upload left without data
@@ -59,8 +65,20 @@ class StorageFeature {
   void volumes_changed();
   std::string items() const;
 
+  // The icons kept (source storage or sd, remote_icons.h): the newest of that name on that volume, its file given to
+  // `done` with its id (data nullptr: not read), at once or, from a store read in a task of its own, later. False,
+  // and `done` not called, for none.
+  bool read_icon(const std::string &volume, const std::string &name,
+                 std::function<void(const uint8_t *data, size_t size, const std::string &id)> done);
+  // Its id ("" for none): it changes with each file sent under that name.
+  std::string icon_id(const std::string &volume, const std::string &name) const;
+  // Told of an icon kept or deleted (its volume and name), for its display to show it again.
+  void set_icon_listener(std::function<void(const std::string &volume, const std::string &name)> listener) {
+    this->icon_listener_ = std::move(listener);
+  }
+
   // For the paint extension (zilloscope_paint): a number that changes with the images listed (one kept or deleted, a
-  // volume taken out or put back), and how many there are, of the volumes there.
+  // volume taken out or put back), and how many there are, of the volumes there (images only, not icons).
   uint32_t revision() const { return this->revision_; }
   size_t image_count() const;
   // The newest image of that name, of the volumes there, saved at the display's size: its pixels given to `done`
@@ -83,6 +101,9 @@ class StorageFeature {
   // The volume of an image: the one named, else the first there that has the id; -1 if none
   int find_(const std::string &id, const std::string &volume) const;
   bool taken_(const std::string &id) const;  // by an image of a volume there
+  // The newest icon of that name on that volume, and the volume's index; false for none
+  bool icon_(const std::string &volume, const std::string &name, StoredImageInfo &info, int &index) const;
+  size_t length_of_(int volume, const std::string &id) const;  // what GET sends: an icon's file, else an image
   uint32_t now_() const { return this->clock_ ? this->clock_() : 0; }
   size_t image_size_() const { return size_t(this->api_->width()) * this->api_->height() * 3; }
 
@@ -93,6 +114,9 @@ class StorageFeature {
   bool uploading_ = false;
   WebClient uploader_ = 0;
   uint32_t received_ = 0;
+  size_t expected_ = 0;          // the upload's bytes
+  StoredImageInfo upload_info_;  // what it keeps (an icon: told to the listener once kept)
+  std::function<void(const std::string &, const std::string &)> icon_listener_;
   uint32_t last_data_ms_ = 0;  // the upload's last SAVE or DATA
   uint32_t revision_ = 0;
 };

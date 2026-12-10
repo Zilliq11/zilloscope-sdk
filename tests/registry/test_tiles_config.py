@@ -82,7 +82,8 @@ class Options(unittest.TestCase):
         config = validated([{"entity_id": "sensor.a", "icon": "one"}, {"entity_id": "sensor.b"},
                             {"entity_id": "sensor.c", "icon": "two"}])
         self.assertEqual(tiles_config.used_icons(config, TRAITS),
-                         [("one_16", 16, "items[0]: icon", {}), ("two_16", 16, "items[2]: icon", {})])
+                         [("one_16", 16, "items[0]: icon", {"base": "one"}),
+                          ("two_16", 16, "items[2]: icon", {"base": "two"})])
         self.assertEqual(tiles_config.used_icons(config, {**TRAITS, "icon_size": 0}), [])
 
     def test_a_downloaded_icon_and_its_reloading_entity(self):
@@ -91,8 +92,8 @@ class Options(unittest.TestCase):
                            reload_entity_id="input_text.icons")
         config["name"] = "social"
         self.assertEqual(tiles_config.used_icons(config, TRAITS),
-                         [("one_16", 16, "items[0]: icon", {"source": "url", "reload_key": "social.reload"}),
-                          ("two_16", 16, "items[1]: icon", {"file": "https://x.org/two.gif",
+                         [("one_16", 16, "items[0]: icon", {"source": "url", "base": "one", "reload_key": "social.reload"}),
+                          ("two_16", 16, "items[1]: icon", {"file": "https://x.org/two.gif", "base": "two",
                                                             "reload_key": "social.reload"})])
         out = tiles_config.params(config, TRAITS)
         self.assertEqual((out["i0.icon"], out["reload.entity"]), ("one_16", "input_text.icons"))

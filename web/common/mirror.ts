@@ -82,6 +82,13 @@ export class Mirror {
   /* How the icons the display downloads are fetched (remote-icons.ts): fetch, or through a server (the simulator
      page's, CORS); and what each fetch gave, for the page */
   iconFetcher: typeof fetch = (input, init) => fetch(input, init);
+
+  /* The icons of `url` asked again (an icon the display keeps, sent anew: the display reloads it at once); a module
+     built before this call does nothing */
+  reloadIcon(url: string): void {
+    if (typeof (this.m as unknown as Record<string, unknown>)._zsm_icon_reload === 'function')
+      this.m.ccall('zsm_icon_reload', null, ['string'], [url]);
+  }
   onIcon?: (name: string, outcome: string) => void;
 
   /* delayMs: the mirror shows the device's past by this much, so that a state change always arrives before the

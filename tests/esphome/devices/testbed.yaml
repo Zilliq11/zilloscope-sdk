@@ -125,6 +125,11 @@ zilloscope_mode:
           name: test_remote
           source: url
           file: https://raw.githubusercontent.com/docteurzoidberg/zilloscope-sdk/main/tests/esphome/assets/icons/test_blink_16.gif
+      # An icon the display keeps (source storage: sent from the Home tab of its page, storage_icons.h); the mirrors
+      # ask the add-on's relay for it.
+      - entity_id: sensor.test_kept
+        label: KEPT
+        icon: { name: test_kept, source: storage }
 
 # The paint extension: the paint mode above, the Paint tab of the display's page (draw from a browser, keep images),
 # and Home Assistant's entities and services (paint_clear, paint_show: an image the display keeps, by its name).

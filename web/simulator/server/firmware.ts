@@ -7,6 +7,8 @@ import { firmwareCrypto } from './crypto.js';
 import { parseEvents } from './events.js';
 import { SIM_MODULE } from './project.js';
 import { serveIcons, type IconRequest } from '../../common/remote-icons.js';
+import type { StorageAsk } from '../../common/kept-icons.js';
+import { Client, HEADER, Type, VERSION } from '../../common/protocol.js';
 
 export { ROOT } from './project.js';
 
@@ -209,6 +211,22 @@ export class Firmware {
     this.wasm.HEAPU8.set(data, pointer);
     this.wasm.ccall('zs_web', null, ['number', 'number'], [client, data.length]);
     return this.webPending();
+  }
+
+  /* A request of its storage feature over its HTTP fallback, as the add-on's relay makes it to the device (the icons
+     it keeps: common/kept-icons.ts) */
+  storageAsk(): StorageAsk {
+    return async (type, payload, answer) => {
+      const message = new Uint8Array(HEADER + payload.length);
+      message.set([VERSION, type, 1]);
+      message.set(payload, HEADER);
+      for (const reply of this.web(Client.HTTP, message)) {
+        if (reply.to !== Client.HTTP) continue;
+        if (reply.data[1] === answer) return reply.data.slice(HEADER);
+        if (reply.data[1] === Type.ERROR) throw new Error(`the display refused (error ${reply.data[HEADER]})`);
+      }
+      throw new Error('the display did not answer');
+    };
   }
 
   /* A client has left: the features forget it (an upload in progress), as on the device */

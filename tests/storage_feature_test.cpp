@@ -1,13 +1,15 @@
 // Native tests of the web channel's storage feature (components/zilloscope_web/storage_feature.h) on the memory store:
 // an image sent in DATA pieces paced by NEXT, ITEMS to every client once kept, read back by GET, deleted; answers
 // with their request's number; refused messages (an upload out of order, another client's DATA, no room, unknown ids);
-// another client's upload (BUSY, dropped once left without data); images of another size of the display.
+// another client's upload (BUSY, dropped once left without data); images of another size of the display; the icons
+// of the tiles mode kept beside the images (storage_icons.h: served to the controller, fetched again once sent anew).
 #include <cstdio>
 #include <functional>
 #include <string>
 #include <vector>
 
 #include "../components/zilloscope_web/storage_feature.h"
+#include "../components/zilloscope_web/storage_icons.h"
 #include "web_vectors.h"
 
 using zilloscope::MemoryImageStore;
@@ -336,6 +338,90 @@ void test_volumes() {
         "volumes: a new id no volume has");
 }
 
+// Sends an icon's file as the page does: SAVE with kind 1, its length and volume, then DATA after each NEXT.
+bool upload_icon(Device &d, WebClient client, uint32_t saved, const std::string &name, const Bytes &file,
+                 const std::string &volume = "") {
+  d.receive(client, StorageFeature::kSave, cat(cat(cat(cat(u32(saved), text(name)), Bytes{1}), u32(uint32_t(file.size()))), text(volume)));
+  for (int guard = 0; guard < 200; guard++) {
+    const auto *s = d.last();
+    if (s == nullptr || s->to != client || s->type != StorageFeature::kNext)
+      return s != nullptr && s->type == StorageFeature::kItems;
+    const uint32_t offset = next_offset(d);
+    if (offset == file.size())
+      return true;
+    const size_t count = std::min<size_t>(1000, file.size() - offset);
+    d.receive(client, StorageFeature::kData, cat(u32(offset), Bytes(file.begin() + offset, file.begin() + offset + count)));
+  }
+  return false;
+}
+
+const Bytes kWhiteGif = {'G', 'I', 'F', '8', '9', 'a', 1, 0, 1, 0, 0x80, 0, 0, 0xFF, 0xFF, 0xFF, 0, 0, 0,
+                         ',', 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, 'D', 1, 0, ';'};
+
+void test_icons() {
+  Device d;
+  Card card(10 * kSize);
+  d.storage.add_volume("sd", &card, true);
+  std::vector<std::string> told;
+  d.storage.set_icon_listener([&told](const std::string &volume, const std::string &name) { told.push_back(volume + "/" + name); });
+  Bytes big(3000, 7);
+  check(upload_icon(d, 1, 2000, "my_logo", big, "flash"), "icons: kept on the volume asked");
+  check(d.store.list().size() == 1 && d.store.list()[0].icon && d.store.list()[0].length == 3000 && card.list().empty(),
+        "icons: an icon of its file's length, not on the default volume");
+  check(told == std::vector<std::string>{"flash/my_logo"}, "icons: the listener told once kept");
+  const std::string items = str(d.last()->payload);
+  check(items.find("\"name\":\"my_logo\",\"saved\":2000,\"volume\":\"flash\",\"icon\":true,\"length\":3000}") !=
+            std::string::npos && items.find("other_size") == std::string::npos,
+        "icons: ITEMS says it is an icon, with its length");
+  check(d.storage.image_count() == 0, "icons: not counted among the images (paint)");
+  check(!d.storage.read_named("my_logo", [](const uint8_t *) {}), "icons: not an image to show (paint_show)");
+
+  d.receive(2, StorageFeature::kGet, text("7d0"));
+  check(d.last()->type == StorageFeature::kImage && d.last()->payload.size() == 1 + 3 + 3000 && d.last()->payload.back() == 7,
+        "icons: GET gives the file");
+  check(upload_icon(d, 1, 2001, "my_logo", kWhiteGif, "flash"), "icons: sent again under its name");
+  check(d.storage.icon_id("flash", "my_logo") == "7d1" && d.storage.icon_id("sd", "my_logo").empty(),
+        "icons: the newest one of that name and volume");
+  Bytes read;
+  std::string id;
+  check(d.storage.read_icon("flash", "my_logo", [&](const uint8_t *data, size_t size, const std::string &file) {
+          read.assign(data, data + size);
+          id = file;
+        }) && read == kWhiteGif && id == "7d1",
+        "icons: read by name");
+  check(!d.storage.read_icon("flash", "nothing", [](const uint8_t *, size_t, const std::string &) {}), "icons: none of that name");
+
+  check(!upload_icon(d, 1, 2002, "My Logo", kWhiteGif), "icons: an icon's name only ([a-z0-9_])");
+  check(!upload_icon(d, 1, 2003, "big", Bytes(StorageFeature::kMaxIconFile + 1, 1)), "icons: a file too large refused");
+  check(!upload_icon(d, 1, 2004, "usb", kWhiteGif, "usb"), "icons: an unknown volume refused");
+  check(upload_icon(d, 1, 2005, "on_card", kWhiteGif) && card.list().size() == 1 && card.list()[0].icon,
+        "icons: the default volume without one asked (the card)");
+
+  // Served to the controller (storage_icons.h): storage:<name> on flash, sd:<name> on the card, the id as the ETag
+  zilloscope::ControllerConfig config;
+  config.width = W;
+  config.height = H;
+  zilloscope::Registry registry;
+  zilloscope::Controller c(config, registry);
+  check(c.add_remote_icon("my_logo_8", "storage:my_logo", {{"size", "8"}}) &&
+            c.add_remote_icon("on_card_8", "sd:on_card", {{"size", "8"}}) &&
+            c.add_remote_icon("gone_8", "storage:gone", {{"size", "8"}}) &&
+            c.add_remote_icon("web_8", "https://example.org/web.gif", {{"size", "8"}}),
+        "icons: declared");
+  c.setup();
+  zilloscope::watch_kept_icons(d.storage, [&c] { return &c; });
+  zilloscope::serve_kept_icons(c, d.storage);
+  check(c.remote_icons().loaded("my_logo_8") && c.remote_icons().loaded("on_card_8") && !c.remote_icons().loaded("gone_8"),
+        "icons: the kept ones served, a missing one not");
+  const auto network = c.icon_requests(zilloscope::IconWhere::NETWORK);
+  check(network.size() == 1 && network[0].name == "web_8" && c.icon_requests().empty(),
+        "icons: the network's left for the downloader, the kept ones taken");
+  check(upload_icon(d, 1, 2006, "my_logo", kWhiteGif, "flash"), "icons: sent anew");
+  const auto again = c.icon_requests(zilloscope::IconWhere::KEPT);
+  check(again.size() == 1 && again[0].name == "my_logo_8" && again[0].etag == "7d1" && again[0].generation == 2,
+        "icons: one sent anew asked again, conditionally (the id held as the ETag)");
+}
+
 // A card read in its own task: IMAGE once read, with its request number; a failed read refused then; over HTTP, read
 // at once (its answer is due on return).
 void test_read_later() {
@@ -387,6 +473,10 @@ void test_vectors(const zilloscope_test::WebVectors &v) {
   check(answer != nullptr && answer->to == 3 && answer->type == StorageFeature::kNext && answer->request == 9 &&
             answer->payload == u32(0),
         "vectors: save answered by NEXT 0");
+  d.api.handle(3, v["save_icon"].data(), v["save_icon"].size());
+  answer = d.last();
+  check(answer != nullptr && answer->type == StorageFeature::kNext && answer->request == 14 && answer->payload == u32(0),
+        "vectors: save_icon answered by NEXT 0");
 
   // The whole exchange on a 2 x 1 display and a store of 60 bytes: what it writes is the file's.
   WebApi api{2, 1};
@@ -431,6 +521,7 @@ int main(int argc, char **argv) {
   test_volumes();
   test_card_out_while_saving();
   test_read_later();
+  test_icons();
   test_vectors(vectors);
   std::printf("storage feature: %s\n", g_failures ? "FAILED" : "OK");
   return g_failures ? 1 : 0;

@@ -769,16 +769,17 @@ class IconUse:
     name: str        # "<name>_<size>", its name in the C++ table
     size: int
     where: str
-    source: str      # "compiled" or "url"
-    url: str = ""    # url: where the device and the mirrors download it
+    source: str      # "compiled", "url", "storage" or "sd"
+    url: str = ""    # where the device and the mirrors fetch it: an http(s) URL, storage:<file> or sd:<file>
     mode: str = ""   # the mode that shows it (entering it reloads it); "" for a type's option
     reload_key: str = ""  # the input that reloads it (the mode's reload_entity_id), "" for none
 
 
 def icon_uses(full):
     """Every IconUse of the display, in the YAML's order: a compiled icon once, a downloaded one once per mode. A
-    platform's icons(config) gives (name, size, where) or (name, size, where, spec), spec a dict of "source", "file"
-    and "reload_key"; without a source, the display's (zilloscope: icons: source:). cv.Invalid for a downloaded icon
+    platform's icons(config) gives (name, size, where) or (name, size, where, spec), spec a dict of "source", "file",
+    "base" (the name without its size) and "reload_key"; without a source, the display's (zilloscope: icons:
+    source:). A file the display keeps (storage, sd) is named as the icon by default, without its size. cv.Invalid for a downloaded icon
     without an address, or a name both compiled and downloaded."""
     block = full["zilloscope"]
     defaults = block.get("icons", {})
@@ -787,7 +788,9 @@ def icon_uses(full):
     def add(name, size, where, spec, mode=""):
         source = spec.get("source") or defaults.get("source", "compiled")
         url = ""
-        if source == "url":
+        if source in ("storage", "sd"):
+            url = f"{source}:{spec.get('file') or spec.get('base') or name}"
+        elif source == "url":
             file = spec.get("file") or f"{name}.gif"
             if "://" in file:
                 url = file
@@ -803,7 +806,8 @@ def icon_uses(full):
         use = IconUse(name, size, where, source, url, mode, spec.get("reload_key", ""))
         if source == "compiled" and any(u.name == name for u in out):
             return
-        if source == "url" and any(u.name == name and u.mode == mode and u.reload_key == use.reload_key for u in out):
+        if source != "compiled" and any(u.name == name and u.mode == mode and u.reload_key == use.reload_key
+                                        for u in out):
             return
         out.append(use)
 
@@ -834,7 +838,7 @@ def remote_icon_calls(full):
     """The controller's add_remote_icon calls of the icons the display downloads: (method, name, url, params)."""
     calls = []
     for use in icon_uses(full):
-        if use.source != "url":
+        if use.source == "compiled":
             continue
         params = {"size": str(use.size)}
         if use.mode:
@@ -843,6 +847,18 @@ def remote_icon_calls(full):
             params["reload_key"] = use.reload_key
         calls.append(("add_remote_icon", use.name, use.url, params))
     return calls
+
+
+def check_kept_icons(full):
+    """cv.Invalid for an icon kept on the display (source storage or sd, storage_icons.h) where nothing keeps it: the
+    storage of its page (zilloscope_web: storage:), and for sd the memory card (zilloscope_sd:)."""
+    kept = (full.get("zilloscope_web") or {}).get("storage") is not None
+    for use in icon_uses(full):
+        if use.source in ("storage", "sd") and not kept:
+            raise cv.Invalid(f"{use.where}: icon {use.name} kept on the display (source: {use.source}): it needs "
+                             "zilloscope_web: with storage:")
+        if use.source == "sd" and "zilloscope_sd" not in full:
+            raise cv.Invalid(f"{use.where}: icon {use.name} on the memory card (source: sd): it needs zilloscope_sd:")
 
 
 def loaded_icons(full):

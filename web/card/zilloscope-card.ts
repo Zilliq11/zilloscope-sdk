@@ -31,7 +31,8 @@ import { NO_CLOCK_SHIFT, type Catalog } from '../simulator/shared/messages.js';
 import { Controls } from './controls.js';
 import { currentEntity, notificationEntity, offlineSince, readHeader, stubConfig, writeHeader, type CardConfig,
   type Hass } from './entities.js';
-import { RelayLink, StreamFrames, relayMismatch } from './relay.js';
+import { RelayLink, StreamFrames, relayIconUrl, relayMismatch } from './relay.js';
+import { keptIconPlace } from '../common/kept-icons.js';
 import { SimulatorLink } from './simulator-link.js';
 import { LiveCache } from '../common/live-cache.js';
 import { StreamTimeline } from '../common/stream-timeline.js';
@@ -263,6 +264,15 @@ class ZilloscopeCard extends HTMLElement {
       this.holdShared(key);
       this.failed = undefined;
       this.mirror = mirror;
+      // The icons the display keeps (sources storage and sd): from the relay, which reads them on the display; the
+      // others where they are
+      mirror.iconFetcher = (input, init) => {
+        const url = String(input);
+        if (!keptIconPlace(url)) return fetch(input, init);
+        const relay = this.config?.relay;
+        const address = relay ? relayIconUrl(relay, this.relay?.hello?.name, url) : undefined;
+        return address ? fetch(address, init) : Promise.resolve(new Response('no relay: option relay', { status: 404 }));
+      };
       this.sources = mirror.inputs();
       this.screen!.classList.remove('empty');
       this.view!.show(mirror, { ...mirror.led, ...this.config!.led });

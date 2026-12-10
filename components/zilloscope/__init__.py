@@ -221,11 +221,13 @@ CONFIG_SCHEMA = cv.All(
             # project's assets/icons/.
             cv.Optional("icons_dir"): cv.string_strict,
             # Where an icon comes from when its option does not say (icons.py, the tiles mode's decision 26):
-            # compiled (from icons_dir, into the firmware and the mirrors) or url (downloaded from base_url + its
-            # file, <name>_<size>.gif by default, by the device and by each mirror).
+            # compiled (from icons_dir, into the firmware and the mirrors), url (downloaded from base_url + its
+            # file, <name>_<size>.gif by default, by the device and by each mirror), storage or sd (a file the
+            # display keeps, sent from its page: zilloscope_web storage:, the sd capability; the mirrors ask the
+            # add-on's relay for it).
             cv.Optional("icons", default={}): cv.Schema(
                 {
-                    cv.Optional("source", default="compiled"): cv.one_of("compiled", "url", lower=True),
+                    cv.Optional("source", default="compiled"): cv.one_of("compiled", "url", "storage", "sd", lower=True),
                     cv.Optional("base_url"): cv.url,
                 }
             ),
@@ -295,6 +297,7 @@ def _final_validate(config):
     for slot, ref in config[CONF_SCREENS].items():
         registry.check_size(ref, width, height, f"screens: {slot}")
     registry.loaded_icons(full)  # every icon named: its file there, at its type's size, within the limits
+    registry.check_kept_icons(full)  # an icon kept on the display: a storage that keeps it
 
     compiled = registry.compiled_extensions(full)
     registry.check_dependencies(compiled)

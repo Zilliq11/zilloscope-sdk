@@ -2,6 +2,7 @@
    partition (zilloscope_web storage:, the channel's storage feature); the add-on's gallery of the display when the
    display names it (zilloscope_web gallery, told by /zilloscope/info). The last two are shared by every browser.
    The same calls for all: list, save the pixels, delete, read the pixels back. */
+import { encodeIconSave, encodeGet, keptIcons, type KeptIcon, type StorageAsk } from '../../../common/kept-icons';
 import { ErrorCode, StorageType } from '../../../common/protocol';
 import type { Channel } from '../channel';
 import { Gallery, toPixels, toPng } from './gallery';
@@ -239,13 +240,14 @@ export class DeviceStore implements ImageStore {
 
   private images(items: Uint8Array): StoredImage[] {
     const parsed = JSON.parse(new TextDecoder().decode(items)) as {
-      images: { id: string; name: string; saved: number; volume?: string; other_size?: boolean }[];
+      images: { id: string; name: string; saved: number; volume?: string; other_size?: boolean; icon?: boolean }[];
       used: number; total: number; volumes?: DeviceVolume[];
     };
     this.room = { used: parsed.used, total: parsed.total };
     this.volumes = parsed.volumes ?? [];  // none from a display before the volumes
     const several = this.volumes.length > 1;
-    return parsed.images.map((image) => {
+    // The tiles mode's icons kept beside the images: the home tab's (icons())
+    return parsed.images.filter((image) => !image.icon).map((image) => {
       const saved = image.saved * 1000;
       const out: StoredImage = { id: image.id, name: image.name, saved, png: '' };
       if (several && image.volume) out.volume = image.volume;
@@ -253,6 +255,40 @@ export class DeviceStore implements ImageStore {
       const png = this.drawn.get(key(out));
       return png ? { ...out, png } : { ...out, lazy: true };
     });
+  }
+
+  /* The icons of the tiles mode it keeps (storage_icons.h), newest first; the volumes there with it */
+  icons(): Promise<KeptIcon[]> {
+    return this.exclusive(async () => {
+      const items = await this.ask(StorageType.LIST, new Uint8Array(), StorageType.ITEMS);
+      this.images(items);  // the room and the volumes
+      return keptIcons(items);
+    });
+  }
+
+  /* Sends an icon's file (a GIF or a PNG, as it is): kept on `volume` ('': the default one), the newest of its name */
+  saveIcon(name: string, file: Uint8Array, volume: string): Promise<void> {
+    return this.exclusive(async () => {
+      const save = encodeIconSave(Math.floor(Date.now() / 1000), name, file.length, volume);
+      let next = this.offset(await this.ask(StorageType.SAVE, save, StorageType.NEXT));
+      while (next < file.length) {
+        const piece = new Uint8Array(4 + Math.min(CHUNK, file.length - next));
+        new DataView(piece.buffer).setUint32(0, next, true);
+        piece.set(file.subarray(next, next + piece.length - 4), 4);
+        next = this.offset(await this.ask(StorageType.DATA, piece, StorageType.NEXT));
+      }
+    });
+  }
+
+  removeIcon(icon: KeptIcon): Promise<void> {
+    return this.exclusive(async () => {
+      await this.ask(StorageType.DELETE, encodeGet(icon.id, icon.volume), StorageType.ITEMS);
+    });
+  }
+
+  /* Its requests one at a time, for common/kept-icons.ts (a mirror's icons) */
+  asker(): StorageAsk {
+    return (type, payload, answer) => this.exclusive(() => this.ask(type, payload, answer));
   }
 
   /* GET's and DELETE's payload: the id, then its volume when the display has more than one (the same id may be on

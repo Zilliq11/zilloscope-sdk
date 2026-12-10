@@ -7,6 +7,15 @@ namespace zilloscope {
 
 namespace {
 
+bool valid_icon_name(const std::string &name) {
+  if (name.empty() || name.size() > StorageFeature::kMaxName)
+    return false;
+  for (char c : name)
+    if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || c == '_'))
+      return false;
+  return true;
+}
+
 bool valid_id(const std::string &id) {
   if (id.empty() || id.size() > 16)
     return false;
@@ -92,7 +101,9 @@ std::string StorageFeature::items() const {
     json += std::string(first ? "" : ",") + "{\"id\":" + web_json_string(image.info.id) +
             ",\"name\":" + web_json_string(image.info.name) + ",\"saved\":" + std::to_string(image.info.saved) +
             ",\"volume\":" + web_json_string(*image.volume) +
-            (image.info.length != size ? ",\"other_size\":true}" : "}");
+            (image.info.icon ? ",\"icon\":true,\"length\":" + std::to_string(image.info.length) + "}"
+             : image.info.length != size ? ",\"other_size\":true}"
+                                         : "}");
     first = false;
   }
   const int chosen = this->default_volume_();
@@ -127,6 +138,17 @@ void StorageFeature::end_upload_() {
 ErrorCode StorageFeature::save_(const WebRequest &request, ByteReader &in) {
   const uint32_t saved = in.u32();
   const std::string name = in.text();
+  // An icon: kind 1, its file's length, its volume (empty: the default one)
+  bool icon = false;
+  size_t length = this->image_size_();
+  std::string volume_name;
+  if (in.ok() && !in.done()) {
+    icon = in.u8() == 1;
+    length = in.u32();
+    volume_name = in.text();
+    if (!icon || !valid_icon_name(name) || length == 0 || length > kMaxIconFile)
+      return ErrorCode::REFUSED;
+  }
   if (!in.done() || name.size() > kMaxName)
     return ErrorCode::REFUSED;
   // Another page is sending its image. The HTTP fallback's clients all have one number (kWebHttpClient): one of them
@@ -141,14 +163,23 @@ ErrorCode StorageFeature::save_(const WebRequest &request, ByteReader &in) {
   std::string id = text;
   for (char suffix = 'a'; this->taken_(id) && suffix <= 'z'; suffix++)
     id = std::string(text) + suffix;
-  const int volume = this->default_volume_();
-  if (volume < 0 || this->taken_(id) ||
-      !this->volumes_[volume].store->begin(StoredImageInfo{id, name, saved}, this->image_size_()))
+  int volume = this->default_volume_();
+  if (!volume_name.empty()) {
+    volume = -1;
+    for (size_t i = 0; i < this->volumes_.size(); i++)
+      if (this->volumes_[i].name == volume_name && this->volumes_[i].store->available())
+        volume = int(i);
+  }
+  StoredImageInfo info{id, name, saved};
+  info.icon = icon;
+  if (volume < 0 || this->taken_(id) || !this->volumes_[volume].store->begin(info, length))
     return ErrorCode::REFUSED;
   this->uploading_ = true;
   this->upload_volume_ = volume;
   this->uploader_ = request.client;
   this->received_ = 0;
+  this->expected_ = length;
+  this->upload_info_ = info;
   this->last_data_ms_ = this->now_();
   this->send_next_(request, 0);
   return ErrorCode::NONE;
@@ -159,7 +190,7 @@ ErrorCode StorageFeature::data_(const WebRequest &request, ByteReader &in) {
     return ErrorCode::REFUSED;
   const uint32_t offset = in.u32();
   const size_t count = in.left();
-  const size_t image_size = this->image_size_();
+  const size_t image_size = this->expected_;
   ImageStore *store = this->volumes_[this->upload_volume_].store;
   if (!in.ok() || offset != this->received_ || this->received_ + count > image_size || !store->append(in.rest(), count)) {
     this->end_upload_();
@@ -179,14 +210,65 @@ ErrorCode StorageFeature::data_(const WebRequest &request, ByteReader &in) {
   this->revision_++;
   this->send_next_(request, this->received_);
   this->api_->broadcast(WebApi::message(kItems, this->items()));
+  if (this->upload_info_.icon && this->icon_listener_)
+    this->icon_listener_(this->volumes_[this->upload_volume_].name, this->upload_info_.name);
   return ErrorCode::NONE;
+}
+
+bool StorageFeature::icon_(const std::string &volume, const std::string &name, StoredImageInfo &info,
+                           int &index) const {
+  bool found = false;
+  for (size_t i = 0; i < this->volumes_.size(); i++) {
+    const Volume &v = this->volumes_[i];
+    if (v.name != volume || !v.store->available())
+      continue;
+    for (const StoredImageInfo &entry : v.store->list())
+      if (entry.icon && entry.name == name &&
+          (!found || entry.saved > info.saved || (entry.saved == info.saved && entry.id > info.id))) {
+        info = entry;
+        index = int(i);
+        found = true;
+      }
+  }
+  return found;
+}
+
+std::string StorageFeature::icon_id(const std::string &volume, const std::string &name) const {
+  StoredImageInfo info;
+  int index = -1;
+  return this->icon_(volume, name, info, index) ? info.id : std::string();
+}
+
+bool StorageFeature::read_icon(const std::string &volume, const std::string &name,
+                               std::function<void(const uint8_t *data, size_t size, const std::string &id)> done) {
+  StoredImageInfo info;
+  int index = -1;
+  if (!this->icon_(volume, name, info, index))
+    return false;
+  ImageStore *store = this->volumes_[index].store;
+  const std::string id = info.id;
+  const size_t size = info.length;
+  if (store->reads_later())
+    return store->read_later(id, size, [done, id, size](const uint8_t *data) { done(data, size, id); });
+  std::vector<uint8_t> bytes;
+  const bool read = store->read(id, size, bytes);
+  done(read ? bytes.data() : nullptr, size, id);
+  return true;
+}
+
+size_t StorageFeature::length_of_(int volume, const std::string &id) const {
+  for (const StoredImageInfo &info : this->volumes_[volume].store->list())
+    if (info.id == id)
+      return info.icon ? info.length : this->image_size_();
+  return this->image_size_();
 }
 
 size_t StorageFeature::image_count() const {
   size_t count = 0;
   for (const Volume &v : this->volumes_)
     if (v.store->available())
-      count += v.store->list().size();
+      for (const StoredImageInfo &info : v.store->list())
+        count += info.icon ? 0 : 1;
   return count;
 }
 
@@ -200,7 +282,8 @@ bool StorageFeature::read_named(const std::string &name, std::function<void(cons
     if (!v.store->available())
       continue;
     for (const StoredImageInfo &info : v.store->list())
-      if (info.name == name && info.length == size && (store == nullptr || info.saved > newest.saved)) {
+      if (!info.icon && info.name == name && info.length == size &&
+          (store == nullptr || info.saved > newest.saved)) {
         store = v.store;
         newest = info;
       }
@@ -231,7 +314,7 @@ ErrorCode StorageFeature::handle_(const WebRequest &request, const uint8_t *payl
       if (found < 0)
         return ErrorCode::REFUSED;
       // Built in place: the pixels read from the store straight after the id
-      const size_t size = this->image_size_();
+      const size_t size = this->length_of_(found, id);
       ImageStore *store = this->volumes_[found].store;
       // A store read in a task of its own: answered once read (not over HTTP, whose answer is due on return)
       if (store->reads_later() && request.client != kWebHttpClient) {
@@ -259,8 +342,15 @@ ErrorCode StorageFeature::handle_(const WebRequest &request, const uint8_t *payl
       const std::string id = in.text();
       const std::string volume = in.done() ? std::string() : in.text();
       const int found = in.done() && valid_id(id) ? this->find_(id, volume) : -1;
+      StoredImageInfo removed;
+      if (found >= 0)
+        for (const StoredImageInfo &info : this->volumes_[found].store->list())
+          if (info.id == id)
+            removed = info;
       if (found < 0 || !this->volumes_[found].store->remove(id))
         return ErrorCode::REFUSED;
+      if (removed.icon && this->icon_listener_)
+        this->icon_listener_(this->volumes_[found].name, removed.name);
       this->revision_++;
       const std::string json = this->items();
       this->api_->reply(request, WebApi::message(kItems, json));

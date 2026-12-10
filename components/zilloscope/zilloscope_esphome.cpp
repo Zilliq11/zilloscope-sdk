@@ -351,7 +351,7 @@ void ZilloscopeComponent::loop() {
 
 #ifdef USE_ZILLOSCOPE_REMOTE_ICONS
 void ZilloscopeComponent::serve_icons_() {
-  for (const ::zilloscope::IconRequest &request : this->controller_->icon_requests()) {
+  for (const ::zilloscope::IconRequest &request : this->controller_->icon_requests(::zilloscope::IconWhere::NETWORK)) {
     ESP_LOGD(TAG, "Icon %s: fetching %s", request.name.c_str(), request.url.c_str());
     this->icon_downloader_.submit(request);
   }

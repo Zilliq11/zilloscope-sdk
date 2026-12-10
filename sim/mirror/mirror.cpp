@@ -147,6 +147,9 @@ EMSCRIPTEN_KEEPALIVE int zsm_icon_bytes(const char *name, uint32_t generation, c
 EMSCRIPTEN_KEEPALIVE void zsm_icon_failed(const char *name, uint32_t generation) {
   g_controller->icon_failed(name, generation);
 }
+// The icons of an address asked again, conditionally: one the display keeps (storage:, sd:) sent anew, which the
+// display reloads at once (storage_icons.h) and the page learns from its ITEMS.
+EMSCRIPTEN_KEEPALIVE void zsm_icon_reload(const char *url) { g_controller->reload_icon_url(url); }
 
 // The project's default LED look (JSON, <project>.simulator.json "led"), for the card.
 EMSCRIPTEN_KEEPALIVE const char *zsm_led() { return zilloscope_config::kLedLook; }

@@ -377,7 +377,7 @@ fn image_name(name: &str) -> String {
 }
 
 /// A parameter of a query string, percent-decoded ('+' is a space).
-fn parameter(query: &str, wanted: &str) -> Option<String> {
+pub(crate) fn parameter(query: &str, wanted: &str) -> Option<String> {
     query.split('&').find_map(|pair| {
         let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
         (key == wanted).then(|| decode(value))

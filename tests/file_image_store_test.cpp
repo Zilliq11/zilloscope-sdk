@@ -163,6 +163,26 @@ void test_capacity(const std::string &folder) {
 
 }  // namespace
 
+// An icon of the tiles mode (storage_icons.h): its header "ZSF1", told apart from an image's after a reopen.
+void test_icon(const std::string &folder) {
+  {
+    FileImageStore store(folder, 100000);
+    StoredImageInfo icon = info("i1", 30, "my_logo");
+    icon.icon = true;
+    check(store.open() && save(store, icon, 250, 9) && save(store, info("p1", 31, "picture"), 300, 4), "icon: kept");
+  }
+  const Bytes head = file_bytes(folder + "/i1.zsi");
+  check(head.size() == 9 + 7 + 250 && std::string(head.begin(), head.begin() + 4) == "ZSF1", "icon: its header ZSF1");
+  const Bytes picture = file_bytes(folder + "/p1.zsi");
+  check(picture.size() > 4 && std::string(picture.begin(), picture.begin() + 4) == "ZSI1", "icon: an image's still ZSI1");
+  FileImageStore store(folder, 100000);
+  check(store.open() && store.list().size() == 2, "icon: reopened");
+  for (const StoredImageInfo &entry : store.list())
+    check(entry.icon == (entry.id == "i1") && entry.length == (entry.icon ? 250u : 300u), "icon: its kind and length read back");
+  Bytes out;
+  check(store.read("i1", 250, out) && out.size() == 250 && out[0] == 9, "icon: its file read back");
+}
+
 int main() {
   char pattern[] = "/tmp/zs_file_store_XXXXXX";
   const char *made = mkdtemp(pattern);
@@ -181,6 +201,9 @@ int main() {
   remove_folder(folder);
   mkdir(folder.c_str(), 0700);
   test_capacity(folder);
+  remove_folder(folder);
+  mkdir(folder.c_str(), 0700);
+  test_icon(folder);
   remove_folder(folder);
   rmdir(base.c_str());
 

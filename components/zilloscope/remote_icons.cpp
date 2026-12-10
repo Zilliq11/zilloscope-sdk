@@ -4,6 +4,8 @@
 
 namespace zilloscope {
 
+bool icon_kept(const std::string &url) { return url.rfind("storage:", 0) == 0 || url.rfind("sd:", 0) == 0; }
+
 std::string icon_requests_text(const std::vector<IconRequest> &requests) {
   std::string out;
   for (const IconRequest &request : requests)
@@ -50,6 +52,12 @@ void RemoteIcons::reload(const std::string &mode) {
     if (mode.empty() || std::find(entry->modes.begin(), entry->modes.end(), mode) != entry->modes.end())
       if (entry->wanted <= entry->asked)
         entry->wanted = entry->asked + 1;
+}
+
+void RemoteIcons::reload_url(const std::string &url) {
+  for (const auto &entry : icons_)
+    if (entry->url == url && entry->wanted <= entry->asked)
+      entry->wanted = entry->asked + 1;
 }
 
 std::vector<std::pair<std::string, std::string>> RemoteIcons::reload_keys() const {

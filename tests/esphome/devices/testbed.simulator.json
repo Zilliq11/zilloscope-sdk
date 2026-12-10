@@ -11,6 +11,7 @@
     "tiles.i1.r0.unit": "%",
     "tiles.i1.r1": "16.4",
     "tiles.i1.r0.detail": "2027-01-01T00:00:00Z",
-    "tiles.i3.r0": "321"
+    "tiles.i3.r0": "321",
+    "tiles.i4.r0": "7"
   }
 }

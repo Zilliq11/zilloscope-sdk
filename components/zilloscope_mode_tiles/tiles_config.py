@@ -119,13 +119,14 @@ def icon_name(value):
     return _icons.icon_name(value)
 
 
-ICON_SOURCES = ("compiled", "url")
+ICON_SOURCES = ("compiled", "url", "storage", "sd")
 
 
 def icon(value):
-    """An item's icon: its name, or {name:, source:, file:} (decision 26): source compiled or url (by default the
-    display's, zilloscope: icons: source:), file the image to download (a whole URL, or a file of zilloscope: icons:
-    base_url:; by default <name>_<the view's size>.gif). Always {"name": ...} and the keys given."""
+    """An item's icon: its name, or {name:, source:, file:} (decision 26): source compiled, url, storage or sd (by
+    default the display's, zilloscope: icons: source:), file the image to fetch (url: a whole URL, or a file of
+    zilloscope: icons: base_url:, by default <name>_<the view's size>.gif; storage, sd: the name it was sent under
+    from the display's page, by default the icon's). Always {"name": ...} and the keys given."""
     if isinstance(value, dict):
         return cv.Schema(
             {
@@ -299,6 +300,7 @@ def used_icons(config, traits):
         if CONF_ICON not in item:
             continue
         spec = {key: item[CONF_ICON][key] for key in ("source", "file") if key in item[CONF_ICON]}
+        spec["base"] = item[CONF_ICON]["name"]
         if CONF_RELOAD_ENTITY_ID in config:
             spec["reload_key"] = f"{config.get('name', '')}.reload"
         out.append((f"{item[CONF_ICON]['name']}_{size}", size, f"items[{index}]: icon", spec))

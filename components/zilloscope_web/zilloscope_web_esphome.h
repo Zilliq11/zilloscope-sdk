@@ -34,6 +34,7 @@
 #endif
 #include "image_store_esphome.h"
 #include "storage_feature.h"
+#include "storage_icons.h"
 #include "protocol.h"
 
 namespace esphome::zilloscope_web_esphome {
@@ -119,6 +120,7 @@ class ZilloscopeWebComponent : public Component, public AsyncWebHandler {
 #endif
 #if defined(USE_ZILLOSCOPE_WEB_STORAGE) || defined(USE_ZILLOSCOPE_SD)
   ::zilloscope::StorageFeature storage_;
+  bool storage_attached_{false};  // it has a volume: its kept icons are served (storage_icons.h)
   bool other_volumes_{false};
 #endif
   std::string project_;

@@ -15,6 +15,7 @@ import { HomeClient, encodeCall, parseInfo, parseState } from './home/client';
 import { PaintSession } from './paint/session';
 import { encodeCommand, encodeText, parseProcedure, parseSetupState } from './setup/client';
 import { DeviceStore, encodeSave, type StorageChannel } from './paint/stores';
+import { encodeIconSave } from '../../common/kept-icons';
 
 const VECTORS = new Map<string, Uint8Array>();
 for (const line of readFileSync(new URL('../../../tests/web-channel/vectors.txt', import.meta.url), 'utf8').split('\n')) {
@@ -54,6 +55,7 @@ test('what the page writes: the shared bytes', () => {
   assert.deepEqual(frame(PaintType.CANVAS_REQUEST, new Uint8Array(), 7), vector('canvas_request'));
   assert.deepEqual(frame(HomeType.CALL, encodeCall('notify', { type: 1, content: 'Hello' }), 5), vector('call_notify'));
   assert.deepEqual(frame(StorageType.SAVE, encodeSave(300, 'left'), 9), vector('save'));
+  assert.deepEqual(frame(StorageType.SAVE, encodeIconSave(300, 'logo', 6, 'flash'), 14), vector('save_icon'));
 });
 
 /* A channel that reads what it is given, as from the display */

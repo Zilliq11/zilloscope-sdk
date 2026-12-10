@@ -6,11 +6,14 @@ import { LitElement, css, html, nothing } from 'lit';
 import { displayFields, Field } from '../../../../common/display-state.js';
 import type { Channel } from '../../channel';
 import { HomeClient } from '../../home/client';
+import { DeviceStore } from '../../paint/stores';
 import { icons, type IconName } from '../../icons';
 import { theme } from '../../style';
+import './home-icons';
 import './home-screen';
 
-const MODE_ICONS: Record<string, IconName> = { clock: 'clock', weather: 'weather', effects: 'effects', paint: 'pencil' };
+const MODE_ICONS: Record<string, IconName> = { clock: 'clock', weather: 'weather', effects: 'effects', paint: 'pencil',
+  tiles: 'list' };
 const BRIGHTNESS_STEP = 10;
 const OPEN_KEY = 'zilloscope-home-open';  // the sections left open, kept in the browser
 
@@ -25,6 +28,8 @@ export class HomeView extends LitElement {
   declare open: Set<string>;
   declare draft: { text: string; type: number };
   private client?: HomeClient;
+  /* The display's storage feature, when it has one: the icons it keeps (home-icons.ts, and the mirror's) */
+  private store?: DeviceStore;
   private stop?: () => void;
   private brightnessTimer = 0;
   private pendingBrightness: number | null = null;
@@ -42,6 +47,8 @@ export class HomeView extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
     this.client ??= new HomeClient(this.channel);
+    if (!this.store && this.channel.info.features.includes('storage'))
+      this.store = new DeviceStore(this.channel, this.channel.info.width, this.channel.info.height);
     this.stop = this.client.onChange(() => this.requestUpdate());
   }
 
@@ -94,7 +101,7 @@ export class HomeView extends LitElement {
     return html`<div class="home">
       <section class="panel display">
         <span class="title">Display</span>
-        <zs-home-screen .client=${client}></zs-home-screen>
+        <zs-home-screen .client=${client} .storage=${this.store?.asker()} .channel=${this.store ? this.channel : undefined}></zs-home-screen>
       </section>
 
       <div class="quick">
@@ -139,6 +146,9 @@ export class HomeView extends LitElement {
           @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter') this.notify(); }}>
           <button class="btn on" ?disabled=${!this.draft.text.trim()} @click=${this.notify}>Send</button></div>
         ${state.text ? html`<p class="shown">shown: ${state.text}</p>` : nothing}`)}
+
+      ${this.store ? this.section('icons', 'list', 'Icons', html`<zs-home-icons .store=${this.store}></zs-home-icons>`)
+        : nothing}
 
       ${this.section('device', 'chip', 'Device', html`<dl class="facts">
         <dt>name</dt><dd>${this.channel.info.name}</dd>

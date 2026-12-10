@@ -32,6 +32,7 @@
 mod arbiter;
 mod config;
 mod gallery;
+mod icons;
 mod live;
 mod paint;
 mod protocol;
@@ -320,6 +321,8 @@ fn app(shared: Arc<Shared>) -> Router {
         .route("/ws/{display}", get(display_websocket))
         .route("/gallery/{display}", any(gallery::images).layer(DefaultBodyLimit::max(gallery::MAX_PNG + 1024)))
         .route("/gallery/{display}/{id}", any(gallery::image))
+        .route("/icon", any(icons::first))
+        .route("/icon/{display}", any(icons::named))
         .fallback(|| async { "Zilloscope relay: E1.31 proxy. WebSocket /ws/<display> (frames), GET /status.\n" })
         .with_state(shared)
 }

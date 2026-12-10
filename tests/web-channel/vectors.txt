@@ -10,13 +10,13 @@
 #   tests/paint_mode_test.cpp        the display: canvas, ack, drawn (writes); canvas_request, ops (reads)
 #   tests/home_feature_test.cpp      the display: info, state (writes); call_notify, home_request, power_off,
 #                                    brightness_40 (reads)
-#   tests/storage_feature_test.cpp   the display: next_0, next_6, items, image, items_empty (writes); save, data,
-#                                    list, get, delete (reads)
+#   tests/storage_feature_test.cpp   the display: next_0, next_6, items, image, items_empty (writes); save,
+#                                    save_icon, data, list, get, delete (reads)
 #   tests/live_feature_test.cpp      the display: live_sensed (writes); live_subscribe (reads)
 #   tests/setup_feature_test.cpp     the display: setup_procedure, setup_state (payloads.txt, writes); setup_request,
 #                                    setup_begin, setup_command, setup_next, setup_cancel, setup_reset (reads)
 #   web/embed/src/vectors.test.ts    the page: hello_request, ping, canvas_request, ops, call_notify, home_request,
-#                                    power_off, brightness_40, save, data, list, get, delete, setup_request,
+#                                    power_off, brightness_40, save, save_icon, data, list, get, delete, setup_request,
 #                                    setup_begin, setup_command, setup_next, setup_cancel, setup_reset (writes); hello,
 #                                    pong, error_version, canvas, ack, drawn, http_pong_hello, info, state, next_0,
 #                                    next_6, items, image, items_empty, web_info, setup_procedure, setup_state (reads)
@@ -41,6 +41,9 @@ canvas           02 13 07  0200 0100  000000 000000
 call_notify      02 1b 05  06 6e6f74696679 02  04 74797065 0100 31  07 636f6e74656e74 0500 48656c6c6f
 # SAVE number 9: saved at 300 s (u32), the name "left" (length u8)
 save             02 22 09  2c010000 04 6c656674
+# SAVE number 14 of an icon of the tiles mode (storage_icons.h): saved at 300 s, the name "logo", kind 1, its file's
+# length 6 (u32), its volume "flash" (length u8); answered by NEXT 0
+save_icon        02 22 0e  2c010000 04 6c6f676f 01 06000000 05 666c617368
 # The HTTP fallback's answer holding pong then hello: each message after its length u16
 http_pong_hello  0700 02040001020304  1700 0201002300190002 04686f6d65181d 057061696e741014
 # OPS: seq u16 (1), then a batch (zilloscope_paint/paint.h): a red pixel at 0,0. The display answers its sender
