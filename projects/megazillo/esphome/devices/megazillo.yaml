@@ -86,17 +86,22 @@ zilloscope_mode:
         icon: youtube_views
         unit: views
         format: { thousands: true, locale: fr }
+        on_change: celebrate  # the characters that change roll; confetti past each million
+        milestone: 1000000
       - entity_id: sensor.github_stars
         label: GitHub
         icon: github_stars
         unit: stars
         format: { thousands: true, locale: fr }
+        on_change: celebrate
+        milestone: 100
       - label: Claude
         icon: claude_usage
         rows:
           - label: Session
             entity_id: sensor.claude_usage_session
             format: { decimals: 0, suffix: "%" }
+            on_change: count
             style: gauge
             min: 0
             max: 100
@@ -105,6 +110,7 @@ zilloscope_mode:
           - label: Week
             entity_id: sensor.claude_usage_semaine
             format: { decimals: 0, suffix: "%" }
+            on_change: count
             style: gauge
             min: 0
             max: 100
@@ -121,9 +127,12 @@ zilloscope_mode:
             min: 0
             max: 100
             color: 0x00aaff
+            on_change: celebrate  # confetti when the print reaches 100 %
+            milestone: 100
             detail: { entity_id: sensor.u1_time_left, format: { duration: units } }
           - label: Layer
             entity_id: sensor.u1_layer
+            on_change: bounce  # the icon jumps at each new layer
 
 # The paint extension: the paint mode above, the Paint tab of the display's page (draw from a browser, keep images),
 # and Home Assistant's entities and services (paint_clear, paint_show: an image the display keeps, by its name).

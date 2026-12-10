@@ -54,7 +54,49 @@ ValueFormat format_of(const Params &params, const std::string &prefix) {
   return format;
 }
 
+// A decimal's text: "-12.05" (mantissa -1205, exponent -2), "1200" (12, 2).
+std::string decimal_string(int64_t mantissa, int exponent) {
+  const bool negative = mantissa < 0;
+  std::string digits = std::to_string(negative ? -mantissa : mantissa);
+  if (exponent >= 0) {
+    if (mantissa != 0)
+      digits.append(size_t(exponent), '0');
+  } else {
+    const size_t decimals = size_t(-exponent);
+    if (digits.size() <= decimals)
+      digits.insert(0, decimals + 1 - digits.size(), '0');
+    digits.insert(digits.size() - decimals, ".");
+  }
+  return negative && mantissa != 0 ? "-" + digits : digits;
+}
+
 }  // namespace
+
+std::string count_between(const std::string &before, const std::string &after, uint32_t age_ms, uint32_t duration_ms) {
+  Decimal from, to;
+  if (!parse_decimal(before, from) || !parse_decimal(after, to))
+    return std::string();
+  if (age_ms >= duration_ms)
+    return after;
+  // On the smaller exponent, both mantissas within 10^15: their difference times 1000 stays in 64 bits.
+  constexpr int64_t kLimit = 1000000000000000LL;
+  const int exponent = from.exponent < to.exponent ? from.exponent : to.exponent;
+  auto align = [&](Decimal &d) {
+    for (int e = d.exponent; e > exponent; e--) {
+      if (d.mantissa > kLimit || d.mantissa < -kLimit)
+        return false;
+      d.mantissa *= 10;
+    }
+    d.exponent = exponent;
+    return d.mantissa <= kLimit && d.mantissa >= -kLimit;
+  };
+  if (!align(from) || !align(to))
+    return std::string();
+  const int64_t left = int64_t(duration_ms - age_ms), whole = int64_t(duration_ms);
+  // 1 - (1 - p)^2 in thousandths, p = age / duration.
+  const int64_t eased = 1000 - (1000 * left * left + whole * whole / 2) / (whole * whole);
+  return decimal_string(from.mantissa + (to.mantissa - from.mantissa) * eased / 1000, exponent);
+}
 
 TilesMode::TilesMode(std::unique_ptr<TilesView> view, const Params &params, const IconTable &icons)
     : view_(std::move(view)),
@@ -252,7 +294,16 @@ void TilesMode::fill_(TileItem &out, int index, uint64_t shown_ms, uint8_t posit
     tile.change_age_ms = TileRow::kNoChange;
     if (previous != nullptr && inputs.changed_ms(row.value.key, changed))
       tile.change_age_ms = now_ms >= changed ? now_ms - changed : 0;
-    const float number = inputs.number(row.value.key);
+    float number = inputs.number(row.value.key);
+    if (row.on_change == "count" && value != nullptr && previous != nullptr && !row.value.format.countdown &&
+        tile.change_age_ms < change_ms_) {
+      // The gauge and the thresholds' colour follow the value counted.
+      const std::string counted = count_between(*previous, *value, uint32_t(tile.change_age_ms), change_ms_);
+      if (!counted.empty()) {
+        tile.text = format_value(counted, row.value.format, wall_ms);
+        number = float_of(counted);
+      }
+    }
     if (row.unit_auto) {
       const std::string *unit = inputs.usable(row.unit_key);
       tile.unit = unit != nullptr ? *unit : std::string();

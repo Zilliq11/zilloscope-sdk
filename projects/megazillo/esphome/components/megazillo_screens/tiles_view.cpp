@@ -19,6 +19,9 @@ constexpr Rgb kGaugeEmpty = Rgb::hex(0x26301a);
 constexpr Rgb kGreen = Rgb::hex(0x40d860);
 constexpr Rgb kWhite = Rgb::hex(0xffffff);
 constexpr int kIconSize = 48, kIconLeft = (64 - kIconSize) / 2, kIconTop = 6;
+constexpr Rgb kConfetti[] = {Rgb::hex(0xff4040), Rgb::hex(0xffd000), Rgb::hex(0x40d860),
+                             Rgb::hex(0x40a0ff), Rgb::hex(0xff60d0), Rgb::hex(0xffffff)};
+constexpr int kConfettiCount = 40;
 
 struct Fit {
   const Font *font;
@@ -55,8 +58,49 @@ Rgb flashed(Rgb color, uint64_t age) {
   return Rgb(channel(color.r), channel(color.g), channel(color.b));
 }
 
+// A change the row animates: a value before it, and its age below `ms`.
+bool animating(const TileRow &row, const char *on_change, uint32_t ms) {
+  return row.available && !row.previous_text.empty() && row.change_age_ms < ms && row.on_change == on_change;
+}
+
+// How high the icon is while a row bounces: two hops, 6 then 2 pixels (parabolas), over kBounceMs.
+int bounce_height(const TileItem &item) {
+  for (const TileRow &row : item.rows) {
+    if (!animating(row, "bounce", TilesView::kBounceMs))
+      continue;
+    const int64_t t = int64_t(row.change_age_ms);
+    const int64_t first = 400, second = int64_t(TilesView::kBounceMs) - first;
+    if (t < first)
+      return int(6 * 4 * t * (first - t) / (first * first));
+    return int(2 * 4 * (t - first) * (TilesView::kBounceMs - t) / (second * second));
+  }
+  return 0;
+}
+
+// Confetti burst from (cx, cy) when the row's change went up past its milestone: each piece thrown up and aside,
+// then falling, its speed and colour from a hash of the time of the change (the same on the device and the
+// mirrors); a piece in four twinkles.
+void draw_confetti(Canvas &canvas, int cx, int cy, const TileRow &row, uint64_t now_ms) {
+  if (!row.milestone_crossed || !animating(row, "celebrate", TilesView::kCelebrateMs))
+    return;
+  const int64_t age = int64_t(row.change_age_ms);
+  const uint64_t changed = now_ms - row.change_age_ms;
+  const uint32_t seed = transition_hash(uint32_t(changed) ^ transition_hash(uint32_t(changed >> 32)));
+  for (int i = 0; i < kConfettiCount; i++) {
+    const uint32_t h = transition_hash(seed ^ (uint32_t(i) * 0x9E3779B9u));
+    const int64_t vx = (int64_t(h & 0xff) - 128) * 80 / 128;  // pixels per second
+    const int64_t vy = -15 - int64_t((h >> 8) & 0x1f);
+    const int x = cx + int(vx * age / 1000);
+    const int y = cy + int(vy * age / 1000 + 25 * age * age / 1000000);  // gravity 50 px/s²: they fall on screen
+    if (((age / 66) + i) % 4 == 0)
+      continue;
+    canvas.fill_rect(x, y, 1 + int((h >> 20) & 1), 1, kConfetti[(h >> 16) % 6]);
+  }
+}
+
 // The value at (x, y) as Canvas::text would draw it, animated by its change: roll (the characters that differ,
-// aligned on the right with the previous text, roll up in their line, easing out) or flash.
+// aligned on the right with the previous text, roll up in their line, easing out; celebrate too) or flash. A count
+// is the mode's: its text already counts.
 void draw_value(Canvas &canvas, int x, int y, const Font &font, int scale, Align align, const TileRow &row,
                 const std::string &text, Rgb color) {
   const bool changing = row.available && !row.previous_text.empty() && row.change_age_ms != TileRow::kNoChange;
@@ -64,7 +108,8 @@ void draw_value(Canvas &canvas, int x, int y, const Font &font, int scale, Align
     canvas.text(x, y, font, text.c_str(), flashed(color, row.change_age_ms), scale, align);
     return;
   }
-  if (!changing || row.on_change != "roll" || row.change_age_ms >= TilesView::kRollMs) {
+  if (!changing || (row.on_change != "roll" && row.on_change != "celebrate") ||
+      row.change_age_ms >= TilesView::kRollMs) {
     canvas.text(x, y, font, text.c_str(), color, scale, align);
     return;
   }
@@ -107,7 +152,7 @@ void draw_dots(Canvas &canvas, int cx, int y, int count, int current) {
 
 void TilesView::render(Canvas &canvas, const TileItem &item, const ViewContext &ctx) {
   if (item.icon != nullptr)
-    draw_icon(canvas, kIconLeft, kIconTop, *item.icon, item.shown_ms);
+    draw_icon(canvas, kIconLeft, kIconTop - bounce_height(item), *item.icon, item.shown_ms);
   draw_dots(canvas, 32, std::min(59, kIconTop + kIconSize + 2), item.count, item.index);
   if (item.rows.size() == 1) {
     // One row: the value as large as it fits, centred on the right; its label (or its unit), the item's label.
@@ -116,11 +161,12 @@ void TilesView::render(Canvas &canvas, const TileItem &item, const ViewContext &
     const std::string text = value_text(row, !unit_below);
     const Fit size = fit(text, 124);
     const Rgb color = !row.available ? kDimKhaki : row.has_color ? row.color : kAmber;
-    draw_value(canvas, 128, size.scale == 3 ? 6 : size.scale == 2 ? 10 : 14, *size.font, size.scale, Align::CENTER,
-               row, text, color);
+    const int y = size.scale == 3 ? 6 : size.scale == 2 ? 10 : 14;
+    draw_value(canvas, 128, y, *size.font, size.scale, Align::CENTER, row, text, color);
     const std::string below = unit_below ? row.unit : row.label;
     canvas.text(128, 36, fonts::PIXELMIX_8, upper(below).c_str(), kKhaki, 1, Align::CENTER);
     canvas.text(128, 48, fonts::PIXELMIX_8, upper(item.label).c_str(), kDimKhaki, 1, Align::CENTER);
+    draw_confetti(canvas, 128, y + size.font->line_height * size.scale / 2, row, ctx.now_ms);
   } else {
     // Rows: columns sized on the content, the longest label, then the values (at least "100%"), then the gauge to
     // the edge; the detail under the gauge.
@@ -137,12 +183,14 @@ void TilesView::render(Canvas &canvas, const TileItem &item, const ViewContext &
       canvas.text(66, y, fonts::PIXELMIX_8, row.label.c_str(), kKhaki);
       const bool gauge = row.style == "gauge";
       const Rgb color = !row.available ? kDimKhaki : row.has_color && !gauge ? row.color : kAmber;
-      draw_value(canvas, value_right, y, fonts::PRESS_START_8, 1, Align::RIGHT, row, value_text(row, true), color);
+      const std::string text = value_text(row, true);
+      draw_value(canvas, value_right, y, fonts::PRESS_START_8, 1, Align::RIGHT, row, text, color);
       if (gauge && value_right + 4 < 190)
         draw_gauge(canvas, value_right + 4, y + 1, 190 - value_right - 4, 6, row.fraction_permille,
                    row.has_color ? row.color : kGreen);
       if (!row.detail.empty())
         canvas.text(190, y + 9, fonts::HUD_5, row.detail.c_str(), kDimKhaki, 1, Align::RIGHT);
+      draw_confetti(canvas, value_right - text_width(fonts::PRESS_START_8, text.c_str()) / 2, y + 4, row, ctx.now_ms);
     }
   }
   draw_color_line(canvas, canvas.height() - 2, 2, ctx.now_ms);

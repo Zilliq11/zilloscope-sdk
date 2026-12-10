@@ -16,7 +16,8 @@ on its own by tests/registry/test_tiles_config.py.
             icon: youtube_views                    # assets/icons/youtube_views_<the view's icon size>.gif
             unit: views                            # or auto: the entity's unit_of_measurement
             format: { compact: true, decimals: 2, locale: fr }
-            on_change: roll                        # among the view's animations
+            on_change: celebrate                   # among the view's animations
+            milestone: 1000000                     # celebrate: when the value goes up past a multiple of it
           - label: Claude
             icon: claude_usage
             rows:                                  # several rows, as many as the view shows at most
@@ -33,7 +34,12 @@ A view declares what it can draw (registry.register_view("tiles", name, register
 
     icon_size   the size of its icons (0: none)        rows       the rows of an item it shows at most
     styles      its styles, "value" among them         on_change  its change animations, "none" among them
-    change_ms   how long its change animations last (show_on_change brings an item on screen for that long)
+    change_ms   how long its change animations last at most (show_on_change brings an item on screen for that
+                long; "count" counts for that long)
+
+The animations' names (a view plays those it declares): none, roll (the characters that change roll), count (the
+value counts from the one before, computed by the mode), flash, bounce (the icon jumps), celebrate (with a
+milestone: sparkles when the value goes up past a multiple of it).
 """
 import re
 
@@ -256,6 +262,8 @@ def check(config, traits, view):
             if on_change is not None and on_change not in traits["on_change"]:
                 raise cv.Invalid(f"{at}: on_change {on_change}, view '{view}' plays "
                                  f"{', '.join(traits['on_change'])}")
+            if on_change == "celebrate" and CONF_MILESTONE not in row:
+                raise cv.Invalid(f"{at}: on_change celebrate needs a milestone (the multiples it celebrates)")
 
 
 def used_icons(config, traits):

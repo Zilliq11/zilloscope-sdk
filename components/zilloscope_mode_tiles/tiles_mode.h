@@ -27,11 +27,12 @@ struct TileRow {
 
   std::string label;
   bool available{false};       // the value is usable (else text is empty)
-  std::string text;            // the value written by its format
+  std::string text;            // the value written by its format; while a "count" animates, the value it counts at
   std::string previous_text;   // the value before its last change, written the same way; empty without one
   uint64_t change_age_ms{kNoChange};  // since that change (kNoChange: none, the first value received)
   std::string on_change;       // the change animation, one of those the view declares ("none", "roll"...)
-  bool milestone_crossed{false};  // the change went up past a multiple of the row's milestone
+                               // "count" is the mode's: text counts from the value before to the new one
+  bool milestone_crossed{false};  // the change went up past a multiple of the row's milestone ("celebrate")
   std::string unit;            // the unit, empty without one
   std::string style;           // one of the view's styles ("value", "gauge"...)
   int fraction_permille{-1};   // gauge and bar: the value between min and max, 0 to 1000; -1 unknown
@@ -126,6 +127,12 @@ class TilesMode : public Mode {
   TileItem tile_;
   std::unique_ptr<Canvas> from_, to_;  // the two items of a transition
 };
+
+// The "count" animation: the state between `before` and `after` (two numbers, parse_decimal) at `age_ms` of
+// `duration_ms`, easing out (1 - (1 - p)^2), with the decimals of the more precise of the two; `after` itself from
+// `duration_ms` on. Empty when one is not a number, or the two are too far apart in size (more than 15 digits).
+// Integer arithmetic: the same text everywhere.
+std::string count_between(const std::string &before, const std::string &after, uint32_t age_ms, uint32_t duration_ms);
 
 void zilloscope_mode_tiles_register(Registry &registry);
 

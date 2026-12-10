@@ -179,6 +179,52 @@ void test_show_on_change() {
   check(f.mode->shown(495 + 1000, f.inputs).item == 0, "show_on_change: then the rotation again");
 }
 
+// count_between: from the value before to the new one, easing out, with the decimals of the more precise.
+void test_count_between() {
+  check(count_between("1229870", "1230412", 0, 1000) == "1229870", "count: the value before at 0");
+  check(count_between("1229870", "1230412", 500, 1000) == "1230276", "count: 3/4 of the way at half the time (ease out): " +
+                                                                        count_between("1229870", "1230412", 500, 1000));
+  check(count_between("1229870", "1230412", 1000, 1000) == "1230412", "count: the new value at the end");
+  check(count_between("1229870", "1230412", 5000, 1000) == "1230412", "count: and after it");
+  check(count_between("10", "2.5", 500, 1000) == "4.4", "count: down, on the finer decimals: " +
+                                                           count_between("10", "2.5", 500, 1000));
+  check(count_between("-1", "1", 500, 1000) == "0", "count: across zero: " + count_between("-1", "1", 500, 1000));
+  check(count_between("-0.05", "0", 500, 1000) == "-0.02", "count: below zero, the leading zero: " +
+                                                             count_between("-0.05", "0", 500, 1000));
+  check(count_between("on", "12", 500, 1000).empty() && count_between("12", "", 500, 1000).empty(),
+        "count: not between two numbers");
+  check(count_between("1e20", "1e-5", 500, 1000).empty(), "count: too far apart in size");
+  check(count_between("1200", "1e3", 500, 1000) == "1050", "count: an exponent: " +
+                                                             count_between("1200", "1e3", 500, 1000));
+}
+
+// A row whose on_change is count: its text counts while the view's change_ms lasts, written by its format.
+void test_count_drawn() {
+  Params params = testbed_params();
+  params["i1.r1.on_change"] = "count";
+  Fixture f(params);
+  f.set("tiles.i1.r1", "10", 3000);
+  f.set("tiles.i1.r1", "50", 3300);
+  check(f.render(3300 + 500).rows[1].text == "40%", "count: the row's text, formatted: " +
+                                                        f.render(3300 + 500).rows[1].text);
+  check(f.render(3300 + 1000).rows[1].text == "50%", "count: the value after change_ms");
+  // The gauge's row: its fraction and its threshold's colour follow the value counted.
+  Params gauge = testbed_params();
+  gauge["i1.r0.on_change"] = "count";
+  Fixture g(gauge);
+  g.set("tiles.i1.r0", "20", 3000);
+  g.set("tiles.i1.r0", "100", 3300);
+  const TileItem &half = g.render(3300 + 250);  // eased to 0.437, truncated: 20 + 34
+  check(half.rows[0].text == "54" && half.rows[0].fraction_permille == 540 && !half.rows[0].has_color,
+        "count: the gauge follows the value counted: " + half.rows[0].text);
+  const TileItem &late = g.render(3300 + 600);  // 20 + 80 x 0.84
+  check(late.rows[0].text == "87" && late.rows[0].color == Rgb::hex(0xff9000),
+        "count: and the thresholds' colour: " + late.rows[0].text);
+  f.set("tiles.i1.r1", "unavailable", 3333);
+  f.set("tiles.i1.r1", "60", 3366);
+  check(f.render(3366 + 100).rows[1].text == "60%", "count: from unavailable, nothing to count from");
+}
+
 void test_transition_drawn() {
   Fixture f;
   f.set("tiles.i0.r0", "5", 0);
@@ -216,6 +262,8 @@ int main() {
   test_rotation();
   test_view_data();
   test_show_on_change();
+  test_count_between();
+  test_count_drawn();
   test_transition_drawn();
   test_inputs();
   std::printf("tiles: %d failure(s)\n", g_failures);

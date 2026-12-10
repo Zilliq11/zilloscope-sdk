@@ -113,6 +113,8 @@ class Refusals(unittest.TestCase):
                      [{"entity_id": "sensor.a", "style": "bar", "min": 0, "max": 1}])
         self.refused(r"items\[0\].rows\[1\]: on_change bounce, view 'test_tiles' plays none, roll, flash",
                      [{"rows": [{"entity_id": "sensor.a"}, {"entity_id": "sensor.b", "on_change": "bounce"}]}])
+        self.refused(r"items\[0\]: on_change celebrate needs a milestone",
+                     [{"entity_id": "sensor.a", "on_change": "celebrate"}], {**TRAITS, "on_change": ("none", "celebrate")})
         self.refused(r"items\[0\]: an icon, view 'test_tiles' draws none", [{"entity_id": "sensor.a", "icon": "x"}],
                      {**TRAITS, "icon_size": 0})
         self.refused(r"items\[1\]: transition_ms \(400 ms\) must be shorter than its dwell \(400 ms\)",

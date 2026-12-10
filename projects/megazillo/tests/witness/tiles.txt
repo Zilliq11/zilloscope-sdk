@@ -1,6 +1,6 @@
 # Megazillo's tiles mode (its view megazillo_tiles, the items of esphome/devices/megazillo.yaml): YouTube, GitHub and
-# Claude in turn, then the print while the U1 prints, changes rolling and the thresholds' colours, an unavailable
-# value. tests/witness_test.cpp replays it and must give the image fingerprints of megazillo-tiles.witness (commands:
+# Claude in turn, then the print while the U1 prints, changes rolling, counting, bouncing and celebrating (the
+# million of views, the print's 100 %), the thresholds' colours, an unavailable value. tests/witness_test.cpp replays it and must give the image fingerprints of megazillo-tiles.witness (commands:
 # scenario.txt). Inputs are named as the mode names them: tiles.i<item>.r<row>, .detail, .if.
 
 section boot
@@ -27,6 +27,19 @@ input tiles.i3.r0 42
 input tiles.i3.r0.detail 4980
 input tiles.i3.r1 23
 run 760
+section print_layer
+input tiles.i3.r1 24
+run 60
+section milestone_views
+input tiles.i0.r0 999990
+run 120
+input tiles.i0.r0 1000020
+run 300
+section print_done
+input tiles.i3.r0 99
+run 90
+input tiles.i3.r0 100
+run 300
 section unavailable
 input tiles.i1.r0 unavailable
 input tiles.i3.if complete
