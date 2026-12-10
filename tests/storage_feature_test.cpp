@@ -3,6 +3,7 @@
 // with their request's number; refused messages (an upload out of order, another client's DATA, no room, unknown ids);
 // another client's upload (BUSY, dropped once left without data); images of another size of the display; the icons
 // of the tiles mode kept beside the images (storage_icons.h: served to the controller, fetched again once sent anew).
+#include <algorithm>
 #include <cstdio>
 #include <functional>
 #include <string>
@@ -410,9 +411,16 @@ void test_icons() {
         "icons: declared");
   c.setup();
   zilloscope::watch_kept_icons(d.storage, [&c] { return &c; });
-  zilloscope::serve_kept_icons(c, d.storage);
+  std::vector<std::string> outcomes;
+  zilloscope::serve_kept_icons(c, d.storage, [&outcomes](const std::string &icon, const std::string &what, bool problem) {
+    outcomes.push_back(icon + ": " + what + (problem ? " !" : ""));
+  });
   check(c.remote_icons().loaded("my_logo_8") && c.remote_icons().loaded("on_card_8") && !c.remote_icons().loaded("gone_8"),
         "icons: the kept ones served, a missing one not");
+  const auto said = [&outcomes](const std::string &line) { return std::find(outcomes.begin(), outcomes.end(), line) != outcomes.end(); };
+  check(said("my_logo_8: " + std::to_string(kWhiteGif.size()) + " bytes shown") &&
+            said("gone_8: no gone on flash (send it from the page's Home tab) !"),
+        "icons: each request's outcome told, for the device's log");
   const auto network = c.icon_requests(zilloscope::IconWhere::NETWORK);
   check(network.size() == 1 && network[0].name == "web_8" && c.icon_requests().empty(),
         "icons: the network's left for the downloader, the kept ones taken");

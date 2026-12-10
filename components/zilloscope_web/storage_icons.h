@@ -16,8 +16,12 @@ bool kept_icon_place(const std::string &url, std::string &volume, std::string &n
 // The address of the icon of that name on that volume.
 std::string kept_icon_url(const std::string &volume, const std::string &name);
 
+// What became of a request, for the device's log: the icon, what happened ("5480 bytes shown", "unchanged", "none
+// on flash", the decoder's refusal), and whether it is a problem.
+using KeptIconReport = std::function<void(const std::string &icon, const std::string &what, bool problem)>;
+
 // The controller's requests for kept icons, answered (a memory card's maybe later, on the caller's thread).
-void serve_kept_icons(Controller &controller, StorageFeature &storage);
+void serve_kept_icons(Controller &controller, StorageFeature &storage, const KeptIconReport &report = nullptr);
 // An icon sent or deleted: the controller (nullptr: none yet) fetches it again.
 void watch_kept_icons(StorageFeature &storage, std::function<Controller *()> controller);
 

@@ -161,7 +161,15 @@ void ZilloscopeWebComponent::loop() {
 #if defined(USE_ZILLOSCOPE_WEB_STORAGE) || defined(USE_ZILLOSCOPE_SD)
   if (this->storage_attached_)
     if (::zilloscope::Controller *controller = this->parent_->controller())
-      ::zilloscope::serve_kept_icons(*controller, this->storage_);
+      ::zilloscope::serve_kept_icons(*controller, this->storage_,
+                                     [](const std::string &icon, const std::string &what, bool problem) {
+                                       if (problem)
+                                         ESP_LOGW(TAG, "Icon %s: %s", icon.c_str(), what.c_str());
+                                       else if (what == "unchanged")
+                                         ESP_LOGD(TAG, "Icon %s: unchanged", icon.c_str());
+                                       else
+                                         ESP_LOGI(TAG, "Icon %s: %s", icon.c_str(), what.c_str());
+                                     });
 #endif
   this->home_.update();
   this->live_.update();
