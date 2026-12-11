@@ -1,5 +1,7 @@
 #include "e131.h"
 
+#include "bytes.h"
+
 #include <cstring>
 
 namespace zilloscope {
@@ -12,20 +14,18 @@ constexpr size_t kAcnIdAt = 4, kRootVectorAt = 18, kCidAt = 22, kFrameVectorAt =
                  kCountAt = 123, kValuesAt = 125;
 constexpr int kMaxValues = 513;  // start code included
 
-uint32_t be32(const uint8_t *p) { return uint32_t(p[0]) << 24 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 8 | p[3]; }
-uint16_t be16(const uint8_t *p) { return uint16_t(p[0] << 8 | p[1]); }
 }  // namespace
 
 bool parse_e131(const uint8_t *packet, size_t length, E131Data &out) {
   if (length < kValuesAt + 2)  // at least the start code and one value
     return false;
-  if (std::memcmp(packet + kAcnIdAt, kAcnId, sizeof(kAcnId)) != 0 || be32(packet + kRootVectorAt) != 4 ||
-      be32(packet + kFrameVectorAt) != 2 || packet[kDmpVectorAt] != 2 || packet[kValuesAt] != 0)
+  if (std::memcmp(packet + kAcnIdAt, kAcnId, sizeof(kAcnId)) != 0 || load_be32(packet + kRootVectorAt) != 4 ||
+      load_be32(packet + kFrameVectorAt) != 2 || packet[kDmpVectorAt] != 2 || packet[kValuesAt] != 0)
     return false;
-  const int count = be16(packet + kCountAt);  // start code included
+  const int count = load_be16(packet + kCountAt);  // start code included
   if (count < 1 || count > kMaxValues || size_t(kValuesAt + count) > length)
     return false;
-  out.universe = be16(packet + kUniverseAt);
+  out.universe = load_be16(packet + kUniverseAt);
   out.values = packet + kValuesAt + 1;
   out.count = uint16_t(count - 1);
   out.cid = packet + kCidAt;

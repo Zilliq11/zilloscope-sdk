@@ -31,6 +31,9 @@ void *operator new(size_t size) {
     g_peak = g_held;
   return reinterpret_cast<char *>(block) + sizeof(max_align_t);
 }
+// The decoders' own allocations (new (std::nothrow)) counted too, and freed by the delete below: the sanitizers
+// would otherwise give them their own allocator.
+void *operator new(size_t size, const std::nothrow_t &) noexcept { return operator new(size); }
 void operator delete(void *pointer) noexcept {
   if (pointer == nullptr)
     return;
@@ -102,14 +105,14 @@ class ChunkReader : public ByteStream {
   size_t size_, at_{0}, step_;
 };
 
-// A JPEG decoded as it arrives (JpegSource over a reader, a small buffer) gives what the whole bytes give.
+// A JPEG decoded as it arrives (ByteReader over a reader, a small buffer) gives what the whole bytes give.
 bool same_streamed(const uint8_t *data, size_t size, uint16_t width, uint16_t height, ImageCrop crop, size_t step) {
   if (!is_jpeg(data, size))
     return true;  // decode_image would not take it for a JPEG; a download is streamed once its signature is seen
   Sink whole, streamed;
   const ImageResult expected = decode_image(data, size, width, height, whole, crop);
   ChunkReader reader(data, size, step);
-  JpegSource source(reader, 64);
+  ByteReader source(reader, 64);
   const ImageResult result = decode_jpeg_image(source, width, height, streamed, crop);
   const bool same = result == expected && streamed.rows == whole.rows && streamed.sum == whole.sum && streamed.ordered;
   if (!same)

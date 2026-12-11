@@ -384,13 +384,13 @@ class RollEffect : public Effect {
                Rgb::hex(0xffffff));
   }
   bool saves_state() const override { return true; }
-  void save_state(StateWriter &out) const override {
+  void save_state(ByteWriter &out) const override {
     out.f32(x_);
     out.f32(v_);
     out.u32(taps_);
     out.u8(seen_ ? 1 : 0);
   }
-  bool load_state(StateReader &in) override {
+  bool load_state(ByteReader &in) override {
     x_ = in.f32();
     v_ = in.f32();
     taps_ = in.u32();

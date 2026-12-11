@@ -1690,9 +1690,9 @@ void test_live_mirror() {
   c.set_live_recorder([&](uint32_t step, const Sensed &sensed, CapabilityMask live) {
     // through the bytes the web channel will carry
     std::vector<uint8_t> bytes;
-    StateWriter w(bytes);
+    ByteWriter w(bytes);
     write_sensed(w, sensed, live);
-    StateReader r(bytes.data(), bytes.size());
+    ByteReader r(bytes.data(), bytes.size());
     recorded.emplace_back(step, read_sensed(r));
     wrong_mask += live != motion;
   });

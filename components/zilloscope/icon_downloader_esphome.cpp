@@ -218,7 +218,7 @@ class ResponseReader : public ::zilloscope::ByteStream {
 void IconDownloader::stream_picture_(esp_http_client_handle_t client, const uint8_t *head, size_t count,
                                      Result &result) {
   ResponseReader reader(client, head, count);
-  ::zilloscope::JpegSource source(reader, 1024);
+  ::zilloscope::ByteReader source(reader, 1024);
   const uint32_t start = micros();
   result.decoded = ::zilloscope::picture_from_jpeg(source, result.request.picture_size, result.picture);
   result.decode_us = micros() - start;

@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "../zilloscope/bytes.h"
 #include "image_decoder.h"
 
 namespace zilloscope {
@@ -36,55 +37,6 @@ class JpegRows {
   virtual bool row(const uint8_t *rgb) = 0;
 };
 
-// Bytes read as they come (a download): read() puts up to `max` bytes in `buffer` and returns how many, 0 at the end
-// (or on an error).
-class ByteStream {
- public:
-  virtual ~ByteStream() = default;
-  virtual size_t read(uint8_t *buffer, size_t max) = 0;
-};
-
-// A JPEG's bytes as the decoder reads them, each once, in order: all held (a file in memory), or read from a
-// ByteStream as the decoding goes, a few kilobytes held (a download decoded as it arrives, on a microcontroller without
-// the memory for the whole file). The same bytes give the same pixels and the same result either way.
-class JpegSource {
- public:
-  JpegSource(const uint8_t *data, size_t size) : at_(data), end_(data + (data != nullptr ? size : 0)) {}
-  explicit JpegSource(ByteStream &reader, size_t chunk = 1024) : reader_(&reader), chunk_(chunk) {}
-  JpegSource(const JpegSource &) = delete;
-  JpegSource &operator=(const JpegSource &) = delete;
-
-  // The byte `k` ahead, -1 past the end.
-  int peek(size_t k) {
-    if (size_t(end_ - at_) <= k && !fetch(k + 1))
-      return -1;
-    return at_[k];
-  }
-  // Passes `n` bytes; false if they end first.
-  bool skip(size_t n);
-  // `n` bytes held together, then passed (valid until the next read); nullptr if they end first.
-  const uint8_t *take(size_t n) {
-    if (size_t(end_ - at_) < n && !fetch(n))
-      return nullptr;
-    const uint8_t *p = at_;
-    at_ += n;
-    return p;
-  }
-  // The decoder's fast path: the bytes held, [at, end).
-  const uint8_t *at() const { return at_; }
-  const uint8_t *end() const { return end_; }
-  void advance(size_t n) { at_ += n; }
-  // At least `want` bytes held from at(), reading more; false if the bytes end first.
-  bool fetch(size_t want);
-
- private:
-  const uint8_t *at_{nullptr}, *end_{nullptr};
-  ByteStream *reader_{nullptr};
-  size_t chunk_{1024};
-  std::vector<uint8_t> buffer_;
-  bool done_{false};
-};
-
 // A JPEG's signature: FF D8 FF.
 bool is_jpeg(const uint8_t *data, size_t size);
 // The JPEG's size, from its frame header (OK); TRUNCATED, CORRUPT, UNSUPPORTED or TOO_LARGE otherwise.
@@ -92,6 +44,6 @@ ImageResult jpeg_size(const uint8_t *data, size_t size, uint16_t &width, uint16_
 // Decodes `data` at 1/`scale` of its size (1, 2, 4 or 8): ceil(width / scale) x ceil(height / scale).
 ImageResult decode_jpeg(const uint8_t *data, size_t size, int scale, JpegRows &rows);
 // Decodes the JPEG of `source` in one pass, at the scale `rows` chooses once it knows the size.
-ImageResult decode_jpeg(JpegSource &source, JpegRows &rows);
+ImageResult decode_jpeg(ByteReader &source, JpegRows &rows);
 
 }  // namespace zilloscope

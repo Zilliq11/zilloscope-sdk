@@ -55,8 +55,8 @@ class Effect {
   // the values sensed (the controller keeps those), bit for bit. load_state() reads what save_state() wrote, on an
   // effect of the same type and options started the same way; false if it cannot (nothing changed then).
   virtual bool saves_state() const { return false; }
-  virtual void save_state(StateWriter &out) const {}
-  virtual bool load_state(StateReader &in) { return false; }
+  virtual void save_state(ByteWriter &out) const {}
+  virtual bool load_state(ByteReader &in) { return false; }
   // Draws a step while required capabilities are missing; by default the core's screen (unavailable.h). An effect
   // may draw its own, with the same rules as draw_step().
   virtual void render_unavailable(Canvas &canvas, const EffectContext &ctx, CapabilityMask missing);

@@ -49,12 +49,12 @@ void follows(const std::string &name, int width, int height, Make make, uint32_t
     device->draw_step(device_canvas, context(device_rng, step));
   }
   std::vector<uint8_t> state;
-  StateWriter writer(state);
+  ByteWriter writer(state);
   device->save_state(writer);
   Rng mirror_rng(1);
   mirror->start(mirror_canvas, mirror_rng);
-  StateReader reader(state.data(), state.size());
-  check(mirror->load_state(reader) && reader.ok() && reader.at_end(), name + ": its snapshot read back");
+  ByteReader reader(state.data(), state.size());
+  check(mirror->load_state(reader) && reader.done(), name + ": its snapshot read back");
   mirror_rng.seed(device_rng.state());
   int different = 0;
   for (uint32_t end = step + after; step < end; step++) {
@@ -81,10 +81,10 @@ int main() {
   big.start(canvas, rng);
   small.start(canvas, rng);
   std::vector<uint8_t> state, before, after;
-  StateWriter writer(state), w1(before), w2(after);
+  ByteWriter writer(state), w1(before), w2(after);
   big.save_state(writer);
   small.save_state(w1);
-  StateReader reader(state.data(), state.size());
+  ByteReader reader(state.data(), state.size());
   check(!small.load_state(reader), "marbles: a snapshot of another count refused");
   small.save_state(w2);
   check(before == after, "marbles: a refused snapshot changes nothing");
@@ -92,7 +92,7 @@ int main() {
   std::vector<uint8_t> broken = before;
   const float nan = std::numeric_limits<float>::quiet_NaN();
   std::memcpy(broken.data() + 2, &nan, sizeof nan);
-  StateReader bad(broken.data(), broken.size());
+  ByteReader bad(broken.data(), broken.size());
   check(!small.load_state(bad), "marbles: a snapshot with a value that is not a number refused");
   std::printf("live effects: %d failure(s)\n", g_failures);
   return g_failures ? 1 : 0;

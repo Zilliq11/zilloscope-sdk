@@ -46,7 +46,7 @@ void MarblesEffect::start(Canvas &canvas, Rng &rng) {
 }
 
 // 16 bytes a marble (its colour is its rank's), and the taps: ~550 bytes for 34, ~1.3 KB for 80.
-void MarblesEffect::save_state(StateWriter &out) const {
+void MarblesEffect::save_state(ByteWriter &out) const {
   out.u16(uint16_t(marbles_.size()));
   for (const Marble &m : marbles_) {
     out.f32(m.x);
@@ -58,7 +58,7 @@ void MarblesEffect::save_state(StateWriter &out) const {
   out.u8(taps_known_ ? 1 : 0);
 }
 
-bool MarblesEffect::load_state(StateReader &in) {
+bool MarblesEffect::load_state(ByteReader &in) {
   if (in.u16() != marbles_.size())
     return false;  // another count: another configuration
   std::vector<Marble> loaded = marbles_;
@@ -70,7 +70,7 @@ bool MarblesEffect::load_state(StateReader &in) {
   }
   const uint32_t taps = in.u32();
   const bool known = in.u8() != 0;
-  if (!in.ok() || !in.at_end())
+  if (!in.done())
     return false;
   for (const Marble &m : loaded)  // nothing that is not a number reaches an int (the drawing's pixel coordinates)
     if (!std::isfinite(m.x) || !std::isfinite(m.y) || !std::isfinite(m.vx) || !std::isfinite(m.vy))

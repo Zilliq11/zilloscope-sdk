@@ -85,9 +85,9 @@ void test_live() {
   sensed.loudness = 0.4f;
   const Sensed q = quantize(sensed);
   std::vector<uint8_t> bytes;
-  StateWriter w(bytes);
+  ByteWriter w(bytes);
   write_sensed(w, q, capability_bit(Capability::MIC));
-  StateReader r(bytes.data(), bytes.size());
+  ByteReader r(bytes.data(), bytes.size());
   const Sensed back = read_sensed(r);
   check(back.sound_level == q.sound_level && back.loudness == q.loudness && same(back.loudness, 102.0f / 255),
         "live: the loudness carried to the mirrors, as the controller keeps it");

@@ -3,13 +3,12 @@
 #include <algorithm>
 #include <cstdlib>
 
+#include "../zilloscope/bytes.h"
 #include "../zilloscope_gfx/raster.h"
 
 namespace zilloscope::paint {
 
 namespace {
-
-int16_t read_i16(const uint8_t *p) { return int16_t(uint16_t(p[0] | (p[1] << 8))); }
 
 Rgb read_rgb(const uint8_t *p) { return Rgb(p[0], p[1], p[2]); }
 
@@ -44,7 +43,7 @@ int32_t walk(Canvas *canvas, const uint8_t *ops, size_t length) {
         if (size == 0 || size > kMaxBrush || n == 0 || left < 9 + size_t(n - 1) * 2)
           return -1;
         const Rgb color = read_rgb(p + 1);
-        int x = read_i16(p + 4), y = read_i16(p + 6);
+        int x = int16_t(load_le16(p + 4)), y = int16_t(load_le16(p + 6));
         const uint32_t stamp_work = uint32_t(size) * size;
         if (n == 1) {
           work += stamp_work;
@@ -72,7 +71,7 @@ int32_t walk(Canvas *canvas, const uint8_t *ops, size_t length) {
           return -1;
         work += n;
         if (canvas != nullptr) {
-          const int x = read_i16(p), y = read_i16(p + 2);
+          const int x = int16_t(load_le16(p)), y = int16_t(load_le16(p + 2));
           for (uint8_t i = 0; i < n; i++)
             canvas->set(x + i, y, read_rgb(p + 5 + i * 3));
         }
@@ -118,8 +117,7 @@ void line(Canvas &canvas, int x0, int y0, int x1, int y1, uint8_t size, Rgb colo
 }
 
 void Writer::i16_(int value) {
-  this->bytes_.push_back(uint8_t(value & 0xFF));
-  this->bytes_.push_back(uint8_t((value >> 8) & 0xFF));
+  ByteWriter(this->bytes_).u16(uint16_t(value));
 }
 
 void Writer::rgb_(Rgb color) {

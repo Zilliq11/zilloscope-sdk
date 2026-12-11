@@ -299,7 +299,7 @@ const uint8_t kStdAcValues[2][162] = {
 // libjpeg does). Using those zeros is an overrun: the data ended (TRUNCATED) or a marker came too soon (CORRUPT).
 class Bits {
  public:
-  explicit Bits(JpegSource &source) : src_(source) {}
+  explicit Bits(ByteReader &source) : src_(source) {}
 
   // Holds at least 25 bits.
   inline void fill() {
@@ -402,7 +402,7 @@ class Bits {
   bool ended() const { return ended_; }
 
  private:
-  JpegSource &src_;
+  ByteReader &src_;
   U bits_{0};
   int held_{0}, fake_{0};
   bool stopped_{false}, ended_{false}, overrun_{false};
@@ -410,7 +410,6 @@ class Bits {
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The decoder.
-uint16_t be16(const uint8_t *p) { return uint16_t(p[0] << 8 | p[1]); }
 
 enum class Upsample : uint8_t { FULL, BOX, H2V1, H1V2, H2V2 };
 
@@ -431,7 +430,7 @@ struct Component {
 
 class Decoder {
  public:
-  explicit Decoder(JpegSource &source) : src_(source) {}
+  explicit Decoder(ByteReader &source) : src_(source) {}
 
   // The markers up to the first scan's header (`frame_only`: up to the frame's).
   ImageResult headers(bool frame_only);
@@ -450,7 +449,7 @@ class Decoder {
   const uint8_t *upsampled_(Component &c, uint32_t y, uint32_t decoded);
   bool emit_(uint32_t mcu_row, uint32_t decoded, JpegRows &rows);
 
-  JpegSource &src_;
+  ByteReader &src_;
   bool frame_seen_{false}, jfif_{false}, adobe_{false};
   uint8_t adobe_transform_{0};
   uint16_t width_{0}, height_{0}, restart_interval_{0};
@@ -510,7 +509,7 @@ ImageResult Decoder::headers(bool frame_only) {
     switch (code) {
       case 0xC0:
       case 0xC1:
-        if ((body = src_.take(n)) == nullptr)
+        if ((body = src_.bytes(n)) == nullptr)
           return ImageResult::TRUNCATED;
         result = frame_(body, n);
         if (result == ImageResult::OK && frame_only)
@@ -527,12 +526,12 @@ ImageResult Decoder::headers(bool frame_only) {
       case 0xCD:
       case 0xCE:
       case 0xCF:
-        if ((body = src_.take(n)) == nullptr)
+        if ((body = src_.bytes(n)) == nullptr)
           return ImageResult::TRUNCATED;
         if (frame_only && n >= 5) {
           // Its size still known.
-          height_ = be16(body + 1);
-          width_ = be16(body + 3);
+          height_ = load_be16(body + 1);
+          width_ = load_be16(body + 3);
           if (width_ == 0)
             return ImageResult::CORRUPT;
           if (height_ == 0)
@@ -543,24 +542,24 @@ ImageResult Decoder::headers(bool frame_only) {
         }
         return ImageResult::UNSUPPORTED;
       case 0xC4:
-        if ((body = src_.take(n)) == nullptr)
+        if ((body = src_.bytes(n)) == nullptr)
           return ImageResult::TRUNCATED;
         result = huffman_(body, n);
         break;
       case 0xDB:
-        if ((body = src_.take(n)) == nullptr)
+        if ((body = src_.bytes(n)) == nullptr)
           return ImageResult::TRUNCATED;
         result = quant_(body, n);
         break;
       case 0xDD:
-        if ((body = src_.take(n)) == nullptr)
+        if ((body = src_.bytes(n)) == nullptr)
           return ImageResult::TRUNCATED;
         if (n != 2)
           return ImageResult::CORRUPT;
-        restart_interval_ = be16(body);
+        restart_interval_ = load_be16(body);
         break;
       case 0xDA:
-        if ((body = src_.take(n)) == nullptr)
+        if ((body = src_.bytes(n)) == nullptr)
           return ImageResult::TRUNCATED;
         if (!frame_seen_)
           return ImageResult::CORRUPT;
@@ -571,7 +570,7 @@ ImageResult Decoder::headers(bool frame_only) {
       case 0xE0:    // APP0: JFIF (jdmarker.c's examine_app0)
       case 0xEE: {  // APP14: Adobe, and its colour transform (examine_app14)
         const size_t head = n < 16 ? n : 16;
-        if ((body = src_.take(head)) == nullptr)
+        if ((body = src_.bytes(head)) == nullptr)
           return ImageResult::TRUNCATED;
         if (code == 0xE0 && n >= 14 && std::memcmp(body, "JFIF", 5) == 0)
           jfif_ = true;
@@ -601,8 +600,8 @@ ImageResult Decoder::frame_(const uint8_t *body, size_t n) {
     return ImageResult::CORRUPT;
   if (body[0] != 8)
     return ImageResult::UNSUPPORTED;  // 12 bits
-  height_ = be16(body + 1);
-  width_ = be16(body + 3);
+  height_ = load_be16(body + 1);
+  width_ = load_be16(body + 3);
   count_ = body[5];
   if (width_ == 0 || count_ == 0 || n < size_t(6 + 3 * count_))
     return ImageResult::CORRUPT;
@@ -636,7 +635,7 @@ ImageResult Decoder::quant_(const uint8_t *body, size_t n) {
     if (n < 1 + bytes)
       return ImageResult::CORRUPT;
     for (int k = 0; k < 64; k++)
-      quant_tables_[index][kNatural[k]] = precision == 0 ? body[1 + k] : be16(body + 1 + 2 * k);
+      quant_tables_[index][kNatural[k]] = precision == 0 ? body[1 + k] : load_be16(body + 1 + 2 * k);
     quant_defined_[index] = true;
     body += 1 + bytes;
     n -= 1 + bytes;
@@ -1017,42 +1016,6 @@ bool is_jpeg(const uint8_t *data, size_t size) {
   return data != nullptr && size >= 3 && data[0] == 0xFF && data[1] == 0xD8 && data[2] == 0xFF;
 }
 
-bool JpegSource::skip(size_t n) {
-  while (n > 0) {
-    if (at_ == end_ && !fetch(1))
-      return false;
-    const size_t step = size_t(end_ - at_) < n ? size_t(end_ - at_) : n;
-    at_ += step;
-    n -= step;
-  }
-  return true;
-}
-
-bool JpegSource::fetch(size_t want) {
-  size_t held = size_t(end_ - at_);
-  if (held >= want)
-    return true;
-  if (reader_ == nullptr || done_)
-    return false;
-  // What is held moved to the buffer's start, the buffer grown to `want` if need be, then filled.
-  const size_t capacity = want > chunk_ ? want : chunk_;
-  if (held > 0 && at_ != buffer_.data())
-    std::memmove(buffer_.data(), at_, held);
-  if (buffer_.size() < capacity)
-    buffer_.resize(capacity);
-  while (held < want) {
-    const size_t got = reader_->read(buffer_.data() + held, buffer_.size() - held);
-    if (got == 0) {
-      done_ = true;
-      break;
-    }
-    held += got;
-  }
-  at_ = buffer_.data();
-  end_ = at_ + held;
-  return held >= want;
-}
-
 namespace {
 // A scale given beforehand.
 class FixedScale : public JpegRows {
@@ -1070,7 +1033,7 @@ class FixedScale : public JpegRows {
 
 // On the heap: its tables are some 6 KB, too much for a microcontroller's task stack (ESPHome's loop has 8 KB).
 ImageResult jpeg_size(const uint8_t *data, size_t size, uint16_t &width, uint16_t &height) {
-  JpegSource source(data, size);
+  ByteReader source(data, size);
   std::unique_ptr<Decoder> decoder(new (std::nothrow) Decoder(source));
   if (!decoder)
     return ImageResult::TOO_LARGE;
@@ -1082,7 +1045,7 @@ ImageResult jpeg_size(const uint8_t *data, size_t size, uint16_t &width, uint16_
   return result;
 }
 
-ImageResult decode_jpeg(JpegSource &source, JpegRows &rows) {
+ImageResult decode_jpeg(ByteReader &source, JpegRows &rows) {
   std::unique_ptr<Decoder> decoder(new (std::nothrow) Decoder(source));
   if (!decoder)
     return ImageResult::TOO_LARGE;
@@ -1090,7 +1053,7 @@ ImageResult decode_jpeg(JpegSource &source, JpegRows &rows) {
 }
 
 ImageResult decode_jpeg(const uint8_t *data, size_t size, int scale, JpegRows &rows) {
-  JpegSource source(data, size);
+  ByteReader source(data, size);
   FixedScale fixed(scale, rows);
   return decode_jpeg(source, fixed);
 }

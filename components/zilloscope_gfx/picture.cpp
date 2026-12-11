@@ -47,7 +47,7 @@ ImageResult picture_from_image(const uint8_t *data, size_t size, uint16_t side, 
   return result;
 }
 
-ImageResult picture_from_jpeg(JpegSource &source, uint16_t side, Picture &out) {
+ImageResult picture_from_jpeg(ByteReader &source, uint16_t side, Picture &out) {
   Picture decoded;
   PictureSink sink(decoded);
   const ImageResult result = decode_jpeg_image(source, side, side, sink, ImageCrop::CENTER_SQUARE);

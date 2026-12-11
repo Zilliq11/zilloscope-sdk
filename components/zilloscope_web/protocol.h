@@ -29,6 +29,8 @@
 #include <string>
 #include <vector>
 
+#include "../zilloscope/bytes.h"
+
 #include "protocol_types.h"
 
 namespace zilloscope {
@@ -76,88 +78,6 @@ struct WebRequest {
   WebClient client;
   uint8_t type;
   uint8_t id;
-};
-
-// Reads a payload: little-endian numbers, texts (their length u8 or u16, then their bytes). A read past the end fails
-// once and for all: it gives 0 or an empty text, and ok() is false from then on, so that a handler reads every field
-// and checks once.
-class ByteReader {
- public:
-  ByteReader(const uint8_t *data, size_t length) : at_(data), end_(data + length) {}
-  uint8_t u8() { return this->take_(1) ? this->at_[-1] : 0; }
-  uint16_t u16() { return this->take_(2) ? uint16_t(this->at_[-2] | this->at_[-1] << 8) : 0; }
-  uint32_t u32() {
-    if (!this->take_(4))
-      return 0;
-    const uint8_t *p = this->at_ - 4;
-    return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24;
-  }
-  std::string text() { return this->text_(this->u8()); }       // length u8
-  std::string long_text() { return this->text_(this->u16()); }  // length u16
-  // `count` bytes, nullptr past the end.
-  const uint8_t *bytes(size_t count) { return this->take_(count) ? this->at_ - count : nullptr; }
-  // What is left, not read.
-  const uint8_t *rest() const { return this->at_; }
-  size_t left() const { return size_t(this->end_ - this->at_); }
-  bool ok() const { return this->ok_; }
-  // Every byte read, none past the end.
-  bool done() const { return this->ok_ && this->at_ == this->end_; }
-
- private:
-  bool take_(size_t count) {
-    if (!this->ok_ || this->left() < count) {
-      this->ok_ = false;
-      return false;
-    }
-    this->at_ += count;
-    return true;
-  }
-  std::string text_(size_t length) {
-    if (!this->ok_ || !this->take_(length))
-      return {};
-    return std::string(reinterpret_cast<const char *>(this->at_ - length), length);
-  }
-
-  const uint8_t *at_;
-  const uint8_t *end_;
-  bool ok_ = true;
-};
-
-// Appends a payload to a message (WebApi::begin_message), as ByteReader reads it.
-class ByteWriter {
- public:
-  explicit ByteWriter(std::vector<uint8_t> &out) : out_(out) {}
-  ByteWriter &u8(uint8_t v) {
-    this->out_.push_back(v);
-    return *this;
-  }
-  ByteWriter &u16(uint16_t v) {
-    this->out_.push_back(uint8_t(v));
-    this->out_.push_back(uint8_t(v >> 8));
-    return *this;
-  }
-  ByteWriter &u32(uint32_t v) {
-    for (int i = 0; i < 4; i++)
-      this->out_.push_back(uint8_t(v >> (8 * i)));
-    return *this;
-  }
-  // Its first 255 bytes (long_text: 65535), after their length.
-  ByteWriter &text(const std::string &s) {
-    const size_t length = s.size() < 0xFF ? s.size() : 0xFF;
-    return this->u8(uint8_t(length)).bytes(s.data(), length);
-  }
-  ByteWriter &long_text(const std::string &s) {
-    const size_t length = s.size() < 0xFFFF ? s.size() : 0xFFFF;
-    return this->u16(uint16_t(length)).bytes(s.data(), length);
-  }
-  ByteWriter &bytes(const void *data, size_t length) {
-    const auto *p = static_cast<const uint8_t *>(data);
-    this->out_.insert(this->out_.end(), p, p + length);
-    return *this;
-  }
-
- private:
-  std::vector<uint8_t> &out_;
 };
 
 class WebApi {

@@ -32,8 +32,6 @@ namespace {
 
 const uint8_t kPngSignature[8] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
 
-uint32_t be32(const uint8_t *p) { return uint32_t(p[0]) << 24 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 8 | p[3]; }
-uint16_t le16(const uint8_t *p) { return uint16_t(p[0] | p[1] << 8); }
 
 // The CRC-32 of PNG's chunks (zlib's polynomial), its table computed by the compiler (in flash, not in RAM).
 struct CrcTable {
@@ -609,8 +607,8 @@ class PngRows {
 bool png_header(const uint8_t *data, size_t size, PngHeader &h) {
   if (size < 33 || std::memcmp(data, kPngSignature, 8) != 0 || std::memcmp(data + 12, "IHDR", 4) != 0)
     return false;
-  h.width = be32(data + 16);
-  h.height = be32(data + 20);
+  h.width = load_be32(data + 16);
+  h.height = load_be32(data + 20);
   h.depth = data[24];
   h.type = data[25];
   h.interlace = data[28];
@@ -635,11 +633,11 @@ ImageResult decode_png(const uint8_t *data, size_t size, uint16_t width, uint16_
   while (!ended) {
     if (size - at < 12)
       return ImageResult::TRUNCATED;
-    const uint32_t length = be32(data + at);
+    const uint32_t length = load_be32(data + at);
     const uint8_t *type = data + at + 4, *body = data + at + 8;
     if (length > size - at - 12)
       return ImageResult::TRUNCATED;
-    if (crc32(type, length + 4) != be32(body + length))
+    if (crc32(type, length + 4) != load_be32(body + length))
       return ImageResult::CORRUPT;
     if (first != (std::memcmp(type, "IHDR", 4) == 0))
       return ImageResult::CORRUPT;
@@ -716,8 +714,8 @@ class GifDecoder {
   ImageResult run(uint16_t width, uint16_t height, ImageCrop crop, ImageSink &sink) {
     if (size_ < 13)
       return ImageResult::TRUNCATED;
-    screen_w_ = le16(data_ + 6);
-    screen_h_ = le16(data_ + 8);
+    screen_w_ = load_le16(data_ + 6);
+    screen_h_ = load_le16(data_ + 8);
     const uint8_t packed = data_[10];
     at_ = 13;
     if (screen_w_ == 0 || screen_h_ == 0)
@@ -804,7 +802,7 @@ class GifDecoder {
       if (!pieces.empty() && pieces[0].size >= 4) {
         const uint8_t *p = pieces[0].data;
         disposal_ = uint8_t(p[0] >> 2 & 7);
-        delay_ = le16(p + 1);
+        delay_ = load_le16(p + 1);
         transparent_ = p[0] & 1 ? p[3] : -1;
       }
       return ImageResult::OK;
@@ -815,8 +813,8 @@ class GifDecoder {
   ImageResult image_() {
     if (size_ - at_ < 10)
       return ImageResult::TRUNCATED;
-    const uint32_t left = le16(data_ + at_), top = le16(data_ + at_ + 2), w = le16(data_ + at_ + 4),
-                   h = le16(data_ + at_ + 6);
+    const uint32_t left = load_le16(data_ + at_), top = load_le16(data_ + at_ + 2), w = load_le16(data_ + at_ + 4),
+                   h = load_le16(data_ + at_ + 6);
     const uint8_t packed = data_[at_ + 8];
     at_ += 9;
     const uint8_t *table = global_;
@@ -1017,13 +1015,13 @@ class JpegToResampler : public JpegRows {
 
 ImageResult decode_jpeg_bytes(const uint8_t *data, size_t size, uint16_t width, uint16_t height, ImageCrop crop,
                               ImageSink &sink) {
-  JpegSource source(data, size);
+  ByteReader source(data, size);
   return decode_jpeg_image(source, width, height, sink, crop);
 }
 
 }  // namespace
 
-ImageResult decode_jpeg_image(JpegSource &source, uint16_t width, uint16_t height, ImageSink &sink, ImageCrop crop) {
+ImageResult decode_jpeg_image(ByteReader &source, uint16_t width, uint16_t height, ImageSink &sink, ImageCrop crop) {
   JpegToResampler rows(width, height, crop, sink);
   return decode_jpeg(source, rows);
 }
@@ -1053,8 +1051,8 @@ bool image_size(const uint8_t *data, size_t size, uint16_t &width, uint16_t &hei
     return true;
   }
   if (data != nullptr && is_gif(data, size) && size >= 10) {
-    width = le16(data + 6);
-    height = le16(data + 8);
+    width = load_le16(data + 6);
+    height = load_le16(data + 8);
     return true;
   }
   return false;

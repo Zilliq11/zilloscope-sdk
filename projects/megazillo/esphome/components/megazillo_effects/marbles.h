@@ -21,8 +21,8 @@ class MarblesEffect : public zilloscope::Effect {
   void draw_step(zilloscope::Canvas &canvas, const zilloscope::EffectContext &ctx) override;
   // A mirror follows it from a snapshot (zilloscope/live_state.h): each marble's place and speed, the taps seen.
   bool saves_state() const override { return true; }
-  void save_state(zilloscope::StateWriter &out) const override;
-  bool load_state(zilloscope::StateReader &in) override;
+  void save_state(zilloscope::ByteWriter &out) const override;
+  bool load_state(zilloscope::ByteReader &in) override;
 
  private:
   struct Marble {

@@ -10,86 +10,10 @@
 #include <string>
 #include <vector>
 
+#include "bytes.h"
 #include "capabilities.h"
 
 namespace zilloscope {
-
-// Appends values to a byte buffer.
-class StateWriter {
- public:
-  explicit StateWriter(std::vector<uint8_t> &out) : out_(out) {}
-  void u8(uint8_t value) { out_.push_back(value); }
-  void u16(uint16_t value) {
-    u8(uint8_t(value));
-    u8(uint8_t(value >> 8));
-  }
-  void u32(uint32_t value) {
-    u16(uint16_t(value));
-    u16(uint16_t(value >> 16));
-  }
-  void i16(int16_t value) { u16(uint16_t(value)); }
-  void f32(float value) {
-    uint32_t bits;
-    std::memcpy(&bits, &value, sizeof bits);
-    u32(bits);
-  }
-  void text(const std::string &value) {  // up to 255 bytes, cut beyond
-    const size_t length = value.size() < 255 ? value.size() : 255;
-    u8(uint8_t(length));
-    out_.insert(out_.end(), value.begin(), value.begin() + long(length));
-  }
-
- private:
-  std::vector<uint8_t> &out_;
-};
-
-// Reads them back. Past the end, every read gives 0 and ok() turns false: a reader checks ok() once at the end.
-class StateReader {
- public:
-  StateReader(const uint8_t *data, size_t size) : data_(data), size_(size) {}
-  uint8_t u8() {
-    if (at_ >= size_) {
-      ok_ = false;
-      return 0;
-    }
-    return data_[at_++];
-  }
-  uint16_t u16() {
-    const uint16_t low = u8();
-    return uint16_t(low | uint16_t(u8()) << 8);
-  }
-  uint32_t u32() {
-    const uint32_t low = u16();
-    return low | uint32_t(u16()) << 16;
-  }
-  int16_t i16() { return int16_t(u16()); }
-  float f32() {
-    const uint32_t bits = u32();
-    float value;
-    std::memcpy(&value, &bits, sizeof value);
-    return value;
-  }
-  std::string text() {
-    const size_t length = u8();
-    if (at_ + length > size_) {
-      ok_ = false;
-      at_ = size_;
-      return std::string();
-    }
-    std::string value(reinterpret_cast<const char *>(data_ + at_), length);
-    at_ += length;
-    return value;
-  }
-  bool ok() const { return ok_; }
-  bool at_end() const { return at_ == size_; }
-  size_t remaining() const { return size_ - at_; }
-
- private:
-  const uint8_t *data_;
-  size_t size_;
-  size_t at_{0};
-  bool ok_{true};
-};
 
 namespace detail {
 // A quantized value (capabilities.h, quantize: a whole number of steps, divided by `steps`) as that whole number:
@@ -102,7 +26,7 @@ inline long whole_steps(float value, float steps, long low, long high) {
 
 // The values of one step, only those of the capabilities in `mask` (the live ones of the running effect), as the
 // controller keeps them (quantized), so written as whole numbers of their steps. The mask first.
-inline void write_sensed(StateWriter &w, const Sensed &s, CapabilityMask mask) {
+inline void write_sensed(ByteWriter &w, const Sensed &s, CapabilityMask mask) {
   w.u8(uint8_t(mask));
   if (mask & capability_bit(Capability::LIGHT))
     w.u32(uint32_t(detail::whole_steps(s.lux, 1, 0, 2147483647L)));
@@ -120,7 +44,7 @@ inline void write_sensed(StateWriter &w, const Sensed &s, CapabilityMask mask) {
 }
 
 // Reads what write_sensed wrote: the values it carries, the others at their default.
-inline Sensed read_sensed(StateReader &r, CapabilityMask *mask = nullptr) {
+inline Sensed read_sensed(ByteReader &r, CapabilityMask *mask = nullptr) {
   const CapabilityMask m = r.u8();
   Sensed s;
   if (m & capability_bit(Capability::LIGHT))

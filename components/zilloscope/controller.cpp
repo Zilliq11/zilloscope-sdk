@@ -504,7 +504,7 @@ bool Controller::live_snapshot(std::vector<uint8_t> &out) const {
   if (!live_followable())
     return false;
   out.clear();
-  StateWriter w(out);
+  ByteWriter w(out);
   w.u8(1);  // the snapshot's version
   w.u32(step_);
   w.u32(effect_since_);
@@ -515,7 +515,7 @@ bool Controller::live_snapshot(std::vector<uint8_t> &out) const {
 }
 
 bool Controller::live_state(const uint8_t *data, size_t size) {
-  StateReader r(data, size);
+  ByteReader r(data, size);
   LiveSnapshot snapshot;
   const uint8_t version = r.u8();
   snapshot.step = r.u32();
@@ -524,7 +524,7 @@ bool Controller::live_state(const uint8_t *data, size_t size) {
   snapshot.rng = r.u32();
   if (!r.ok() || version != 1)
     return false;
-  snapshot.state.assign(data + (size - r.remaining()), data + size);
+  snapshot.state.assign(data + (size - r.left()), data + size);
   if (live_snapshots_.size() >= 4)
     live_snapshots_.pop_front();
   live_snapshots_.push_back(std::move(snapshot));
@@ -553,7 +553,7 @@ bool Controller::apply_live_snapshot_(uint32_t s) {
                       snapshot.step - effect_since_ < 0x80000000u;
     bool loaded = false;
     if (same) {
-      StateReader r(snapshot.state.data(), snapshot.state.size());
+      ByteReader r(snapshot.state.data(), snapshot.state.size());
       loaded = effect_->load_state(r) && r.ok();
       if (loaded) {
         effect_rng_.seed(snapshot.rng);

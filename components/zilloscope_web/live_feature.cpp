@@ -124,7 +124,7 @@ void LiveFeature::flush_() {
     const size_t count = std::min(kStepsPerMessage, this->pending_.size() - at);
     std::vector<uint8_t> message = WebApi::begin_message(kSensed, 1 + count * 24);
     message.push_back(uint8_t(count));
-    StateWriter out(message);
+    ByteWriter out(message);
     for (size_t i = at; i < at + count; i++) {
       out.u32(this->pending_[i].step);
       write_sensed(out, this->pending_[i].sensed, this->pending_[i].live);
@@ -174,7 +174,7 @@ bool LiveReader::read(Controller &mirror, const uint8_t *message, size_t length)
   if (type != LiveFeature::kSensed)
     return false;
   const size_t count = in.u8();
-  StateReader values(in.rest(), in.left());
+  ByteReader values(in.rest(), in.left());
   if (!in.ok() || count == 0 || count > LiveFeature::kStepsPerMessage)
     return false;
   for (size_t i = 0; i < count; i++) {
@@ -184,7 +184,7 @@ bool LiveReader::read(Controller &mirror, const uint8_t *message, size_t length)
       return false;
     mirror.live_sensed(step, sensed);
   }
-  return values.at_end();
+  return values.done();
 }
 
 }  // namespace zilloscope
