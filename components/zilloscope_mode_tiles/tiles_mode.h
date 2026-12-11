@@ -2,8 +2,8 @@
 // The "tiles" mode: a list of Home Assistant values shown in turn. Each item has a label, an icon (icon.h) and one
 // or more rows; a row has a value written by its format (value_format.h), and may have a unit, a colour or colours by
 // thresholds, a style, an animation when it changes and a detail (a second value, smaller). Drawn by a view of the
-// project (TilesView), one item at a time; the transition from one item to the next is the core's (transition.h).
-// Its configuration and its options: tiles_config.py.
+// project (TilesView), one item at a time; the rotation, Home Assistant's choice and the transition from one item to
+// the next are the core's (item_rotation.h). Its configuration and its options: tiles_config.py.
 //
 // Without state: the item shown is a function of the time (each item for its dwell, in turn, from the epoch), of the
 // items that can be shown (an item whose values are all unavailable, or whose show_if is false, is skipped) and of
@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "../zilloscope/item_rotation.h"
 #include "../zilloscope/mode.h"
 #include "../zilloscope/registry.h"
 #include "../zilloscope/value_format.h"
@@ -70,17 +71,9 @@ class TilesMode : public Mode {
   int step_item(int from, int step, const Inputs &inputs) override;
 
   // What render() shows at `now_ms`: the item (index in the YAML's list), and during a transition the one before it
-  // and the transition's elapsed time. For the tests.
-  struct Shown {
-    int item{-1};  // -1: nothing to show
-    uint64_t since_ms{0};
-    int previous{-1};  // -1: no transition
-    uint32_t elapsed_ms{0};
-    Transition transition{Transition::CUT};
-  };
-  // With Home Assistant's choice (decision 5): the item chosen from its step, the transition from the one shown then;
-  // held while the rotation is off (even an item show_if hides), otherwise for its dwell, then the others in turn
-  // from the one after it.
+  // and the transition's elapsed time (ItemRotation::shown, with Home Assistant's choice; a value that just changed
+  // brings its item on screen with show_on_change). For the tests.
+  using Shown = RotationShown;
   Shown shown(uint64_t now_ms, const Inputs &inputs, const ItemChoice &choice = ItemChoice());
 
  private:
@@ -103,12 +96,10 @@ class TilesMode : public Mode {
     bool has_detail{false};
     Value detail;
   };
+  // An item's own options; its name, dwell and transition are the rotation's.
   struct Item {
-    std::string name;  // what Home Assistant chooses it by (tiles_config.item_name)
     std::string label;
     const Icon *icon{nullptr};
-    uint32_t dwell_ms{0};
-    Transition transition{Transition::CUT};
     bool has_condition{false};
     std::string if_entity, if_attribute;
     mutable std::string if_key;
@@ -118,6 +109,8 @@ class TilesMode : public Mode {
     std::vector<Row> rows;
   };
 
+  // Each item's name when the options give none: its label, else "item <its number from 1>".
+  static std::vector<std::string> default_names_(const Params &params);
   void build_keys_() const;
   bool showable_(const Item &item, const Inputs &inputs) const;
   bool condition_(const Item &item, const Inputs &inputs) const;
@@ -128,13 +121,13 @@ class TilesMode : public Mode {
 
   std::unique_ptr<TilesView> view_;
   std::vector<Item> items_;
-  uint32_t transition_ms_{0}, change_ms_{0};
+  ItemRotation rotation_;
+  uint32_t change_ms_{0};
   bool show_on_change_{false};
   std::string reload_entity_;  // its downloaded icons' reloading entity ("<name>.reload", remote_icons.h)
   mutable std::string keys_name_;
   std::vector<int> showable_items_;  // reused at every step
   TileItem tile_;
-  std::unique_ptr<Canvas> from_, to_;  // the two items of a transition
 };
 
 // The "count" animation: the state between `before` and `after` (two numbers, parse_decimal) at `age_ms` of

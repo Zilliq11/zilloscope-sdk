@@ -98,32 +98,30 @@ std::string count_between(const std::string &before, const std::string &after, u
   return decimal_string(from.mantissa + (to.mantissa - from.mantissa) * eased / 1000, exponent);
 }
 
+std::vector<std::string> TilesMode::default_names_(const Params &params) {
+  std::vector<std::string> names;
+  const long count = param_int(params, "items", 0);
+  for (long i = 0; i < count; i++) {
+    const std::string label = param_text(params, ("i" + std::to_string(i) + ".label").c_str());
+    names.push_back(label.empty() ? "item " + std::to_string(i + 1) : label);
+  }
+  return names;
+}
+
 TilesMode::TilesMode(std::unique_ptr<TilesView> view, const Params &params, const IconTable &icons)
     : view_(std::move(view)),
-      transition_ms_(uint32_t(param_int(params, "transition_ms", 400))),
+      rotation_(params, default_names_(params)),
       change_ms_(uint32_t(param_int(params, "change_ms", 0))),
       show_on_change_(param_bool(params, "show_on_change", false)),
       reload_entity_(param_text(params, "reload.entity")) {
-  const uint32_t dwell_ms = uint32_t(param_int(params, "dwell_ms", 8000));
-  Transition transition = Transition::SLIDE_LEFT;
-  transition_from_name(param_text(params, "transition", "slide_left"), transition);
-  const long count = param_int(params, "items", 0);
+  const long count = long(rotation_.size());
   for (long i = 0; i < count; i++) {
     const std::string at = "i" + std::to_string(i) + ".";
     auto text = [&](const std::string &key) { return param_text(params, (at + key).c_str()); };
     Item item;
     item.label = text("label");
-    item.name = text("name");
-    if (item.name.empty())
-      item.name = item.label.empty() ? "item " + std::to_string(i + 1) : item.label;
     if (!text("icon").empty())
       item.icon = icons.find(text("icon"));
-    item.dwell_ms = uint32_t(param_int(params, (at + "dwell_ms").c_str(), dwell_ms));
-    if (item.dwell_ms == 0)
-      item.dwell_ms = 1;
-    item.transition = transition;
-    if (!text("transition").empty())
-      transition_from_name(text("transition"), item.transition);
     item.if_entity = text("if.entity");
     item.has_condition = !item.if_entity.empty();
     item.if_attribute = text("if.attribute");
@@ -226,87 +224,25 @@ void TilesMode::showable_list_(const Inputs &inputs) {
 
 TilesMode::Shown TilesMode::shown(uint64_t now_ms, const Inputs &inputs, const ItemChoice &choice) {
   showable_list_(inputs);
-  Shown shown;
-  // Home Assistant's choice: the item from its step (the transition from the one shown then), for its dwell, or for
-  // as long as the rotation is off.
-  const bool chosen = choice.item >= 0 && size_t(choice.item) < items_.size() &&
-                      now_ms >= uint64_t(choice.since_step) * kStepMs;
-  const uint64_t chosen_ms = uint64_t(choice.since_step) * kStepMs;
-  if (chosen && (!choice.rotate || now_ms - chosen_ms < items_[size_t(choice.item)].dwell_ms)) {
-    const Item &item = items_[size_t(choice.item)];
-    shown.item = choice.item;
-    shown.since_ms = chosen_ms;
-    const uint64_t elapsed = now_ms - chosen_ms;
-    if (choice.from >= 0 && size_t(choice.from) < items_.size() && choice.from != choice.item &&
-        item.transition != Transition::CUT && elapsed < transition_ms_) {
-      shown.previous = choice.from;
-      shown.elapsed_ms = uint32_t(elapsed);
-      shown.transition = item.transition;
-    }
-    return shown;
-  }
-  if (showable_items_.empty())
-    return shown;
   // A value that just changed brings its item on screen while its change animates (the latest change wins).
+  RotationForced forced;
   if (show_on_change_ && change_ms_ > 0) {
     uint64_t latest = 0;
     for (int index : showable_items_)
       for (const Row &row : items_[size_t(index)].rows) {
         uint64_t changed = 0;
         if (inputs.previous(row.value.key) != nullptr && inputs.changed_ms(row.value.key, changed) &&
-            changed <= now_ms && now_ms - changed < change_ms_ && (shown.item < 0 || changed > latest)) {
-          shown.item = index;
+            changed <= now_ms && now_ms - changed < change_ms_ && (forced.item < 0 || changed > latest)) {
+          forced.item = index;
           latest = changed;
         }
       }
-    if (shown.item >= 0) {
-      shown.since_ms = latest;
-      return shown;
-    }
+    forced.since_ms = latest;
   }
-  // In turn, each for its dwell: from the epoch; after a chosen item, from the end of its dwell and from the item
-  // after it in the list.
-  const size_t count = showable_items_.size();
-  size_t first = 0;
-  uint64_t origin = 0;
-  if (chosen) {
-    origin = chosen_ms + items_[size_t(choice.item)].dwell_ms;
-    while (first < count && showable_items_[first] <= choice.item)
-      first++;
-    first %= count;
-  }
-  auto ordered = [&](size_t k) { return showable_items_[(first + k) % count]; };
-  uint64_t cycle = 0;
-  for (int index : showable_items_)
-    cycle += items_[size_t(index)].dwell_ms;
-  const uint64_t since_origin = now_ms - origin;
-  uint64_t at = since_origin % cycle, start = 0;
-  size_t position = 0;
-  while (at >= start + items_[size_t(ordered(position))].dwell_ms) {
-    start += items_[size_t(ordered(position))].dwell_ms;
-    position++;
-  }
-  const Item &item = items_[size_t(ordered(position))];
-  shown.item = ordered(position);
-  shown.since_ms = now_ms - (at - start);
-  const uint64_t elapsed = now_ms - shown.since_ms;
-  // Before the first of the first turn after a choice: the chosen item; otherwise the one before in the turn.
-  const int previous = chosen && position == 0 && since_origin < cycle ? choice.item
-                                                                        : ordered((position + count - 1) % count);
-  if (previous != shown.item && item.transition != Transition::CUT && elapsed < transition_ms_) {
-    shown.previous = previous;
-    shown.elapsed_ms = uint32_t(elapsed);
-    shown.transition = item.transition;
-  }
-  return shown;
+  return rotation_.shown(now_ms, showable_items_, choice, forced);
 }
 
-std::vector<std::string> TilesMode::item_names() const {
-  std::vector<std::string> names;
-  for (const Item &item : items_)
-    names.push_back(item.name);
-  return names;
-}
+std::vector<std::string> TilesMode::item_names() const { return rotation_.names(); }
 
 int TilesMode::shown_item(uint64_t now_ms, const Inputs &inputs, const ItemChoice &choice) {
   return shown(now_ms, inputs, choice).item;
@@ -314,27 +250,7 @@ int TilesMode::shown_item(uint64_t now_ms, const Inputs &inputs, const ItemChoic
 
 int TilesMode::step_item(int from, int step, const Inputs &inputs) {
   showable_list_(inputs);
-  std::vector<int> order = showable_items_;
-  if (order.empty())
-    for (size_t i = 0; i < items_.size(); i++)
-      order.push_back(int(i));
-  if (order.empty())
-    return -1;
-  const int count = int(order.size());
-  for (int k = 0; k < count; k++)
-    if (order[size_t(k)] == from)
-      return order[size_t(((k + step) % count + count) % count)];
-  // From an item it would not show (or none): the next one after it in the list, or the one before it
-  if (step >= 0) {
-    for (int index : order)
-      if (index > from)
-        return index;
-    return order.front();
-  }
-  for (int k = count - 1; k >= 0; k--)
-    if (order[size_t(k)] < from)
-      return order[size_t(k)];
-  return order.back();
+  return rotation_.step(from, step, showable_items_);
 }
 
 void TilesMode::fill_(TileItem &out, int index, uint64_t shown_ms, uint8_t position, uint8_t count, uint64_t now_ms,
@@ -419,31 +335,10 @@ void TilesMode::draw_(Canvas &canvas, int index, uint64_t since_ms, uint8_t posi
 
 void TilesMode::render(Canvas &canvas, const ModeContext &ctx) {
   const Shown shown = this->shown(ctx.now_ms, ctx.inputs, ctx.choice != nullptr ? *ctx.choice : ItemChoice());
-  if (shown.item < 0)
-    return;
   const uint8_t count = uint8_t(showable_items_.size());
-  auto position_of = [&](int index) {
-    for (size_t k = 0; k < showable_items_.size(); k++)
-      if (showable_items_[k] == index)
-        return uint8_t(k);
-    return uint8_t(0);
-  };
-  if (shown.previous < 0) {
-    draw_(canvas, shown.item, shown.since_ms, position_of(shown.item), count, ctx);
-    return;
-  }
-  if (!from_ || from_->width() != canvas.width() || from_->height() != canvas.height()) {
-    from_.reset(new Canvas(canvas.width(), canvas.height()));
-    to_.reset(new Canvas(canvas.width(), canvas.height()));
-  }
-  const uint64_t previous_since = shown.since_ms - items_[size_t(shown.previous)].dwell_ms;
-  from_->clear();
-  draw_(*from_, shown.previous, previous_since, position_of(shown.previous), count, ctx);
-  to_->clear();
-  draw_(*to_, shown.item, shown.since_ms, position_of(shown.item), count, ctx);
-  // The dissolve's order: drawn from the time the item came on screen, the same everywhere.
-  const uint32_t seed = transition_hash(uint32_t(shown.since_ms) ^ transition_hash(uint32_t(shown.since_ms >> 32)));
-  compose_transition(canvas, *from_, *to_, shown.transition, shown.elapsed_ms, transition_ms_, seed);
+  rotation_.render(canvas, shown, [&](Canvas &target, int index, uint64_t since_ms) {
+    draw_(target, index, since_ms, ItemRotation::position(index, showable_items_), count, ctx);
+  });
 }
 
 std::vector<InputSpec> TilesMode::inputs() const {

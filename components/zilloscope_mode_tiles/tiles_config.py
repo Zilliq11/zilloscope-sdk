@@ -30,6 +30,9 @@ on its own by tests/registry/test_tiles_config.py.
                 detail: { entity_id: sensor.claude_reset_session, format: { countdown: true, duration: units } }
             show_if: { entity_id: binary_sensor.claude_active, state: "on" }
 
+The rotation's options (dwell, transition, transition_ms, an item's name, dwell and transition) are the core's
+(components/zilloscope/item_rotation.py), shared with the other modes shown item by item.
+
 A view declares what it can draw (registry.register_view("tiles", name, register, traits={...})):
 
     icon_size   the size of its icons (0: none)        rows       the rows of an item it shows at most
@@ -48,11 +51,13 @@ from esphome.const import CONF_ENTITY_ID
 
 try:
     from esphome.components.zilloscope import icons as _icons
+    from esphome.components.zilloscope import item_rotation as _rotation
 except ImportError:  # the tests import this module on its own, with components/zilloscope on the path
     import icons as _icons
+    import item_rotation as _rotation
 
-TRANSITIONS = ("cut", "slide_left", "slide_up", "fade", "wipe", "dissolve")
-DEFAULT_TRANSITION = "slide_left"  # the tiles study's decision 25
+TRANSITIONS = _rotation.TRANSITIONS
+DEFAULT_TRANSITION = _rotation.DEFAULT_TRANSITION
 DEFAULT_ON_CHANGE = "roll"         # decision 25, when the view has it ("none" otherwise)
 MAX_ITEMS = 16
 MAX_ROWS = 8
@@ -60,8 +65,8 @@ TRAITS = ("icon_size", "rows", "styles", "on_change", "change_ms")
 
 CONF_ATTRIBUTE = "attribute"
 CONF_LABEL = "label"
-CONF_ITEM_NAME = "name"  # an item's name, which Home Assistant chooses it by (the core's item service)
-MAX_ITEM_NAME = 32
+CONF_ITEM_NAME = _rotation.CONF_ITEM_NAME  # an item's name, which Home Assistant chooses it by (item service)
+MAX_ITEM_NAME = _rotation.MAX_ITEM_NAME
 CONF_ICON = "icon"
 CONF_RELOAD_ENTITY_ID = "reload_entity_id"
 CONF_FORMAT = "format"
@@ -79,9 +84,9 @@ CONF_MILESTONE = "milestone"
 CONF_DETAIL = "detail"
 CONF_ROWS = "rows"
 CONF_ITEMS = "items"
-CONF_DWELL = "dwell"
-CONF_TRANSITION = "transition"
-CONF_TRANSITION_MS = "transition_ms"
+CONF_DWELL = _rotation.CONF_DWELL
+CONF_TRANSITION = _rotation.CONF_TRANSITION
+CONF_TRANSITION_MS = _rotation.CONF_TRANSITION_MS
 CONF_SHOW_ON_CHANGE = "show_on_change"
 CONF_SHOW_IF = "show_if"
 CONF_STATE = "state"
@@ -140,10 +145,6 @@ def icon(value):
             }
         )(value)
     return {"name": icon_name(value)}
-
-
-def _milliseconds(value):
-    return int(cv.positive_time_period_milliseconds(value).total_milliseconds)
 
 
 FORMAT_SCHEMA = cv.Schema(
@@ -217,11 +218,9 @@ def _show_if(value):
 
 
 _ITEM_OWN = {
-    cv.Optional(CONF_ITEM_NAME): cv.All(cv.string_strict, cv.Length(min=1, max=MAX_ITEM_NAME)),
+    **_rotation.ITEM_OPTIONS,
     cv.Optional(CONF_LABEL): cv.string,
     cv.Optional(CONF_ICON): icon,
-    cv.Optional(CONF_DWELL): _milliseconds,
-    cv.Optional(CONF_TRANSITION): cv.one_of(*TRANSITIONS, lower=True),
     cv.Optional(CONF_SHOW_IF): _show_if,
     cv.Optional(CONF_ROWS): cv.All(cv.ensure_list(_row), cv.Length(min=1, max=MAX_ROWS)),
 }
@@ -247,9 +246,7 @@ def _item(value):
 
 
 MODE_OPTIONS = {
-    cv.Optional(CONF_DWELL, default="8s"): _milliseconds,
-    cv.Optional(CONF_TRANSITION, default=DEFAULT_TRANSITION): cv.one_of(*TRANSITIONS, lower=True),
-    cv.Optional(CONF_TRANSITION_MS, default="400ms"): _milliseconds,
+    **_rotation.MODE_OPTIONS,
     cv.Optional(CONF_SHOW_ON_CHANGE, default=False): cv.boolean,
     # Its downloaded icons are downloaded again when this entity changes (decision 27; also at the start and when
     # the mode is entered).
@@ -271,26 +268,20 @@ def check_traits(traits, view):
 def item_name(item, index):
     """The name Home Assistant chooses an item by (the core's item service, its Current Item sensor): its name, or its
     label, or "item <its number from 1>"."""
-    return str(item.get(CONF_ITEM_NAME) or item.get(CONF_LABEL) or f"item {index + 1}")[:MAX_ITEM_NAME]
+    return _rotation.item_name(item, index, item.get(CONF_LABEL))
 
 
 def check(config, traits, view):
     """cv.Invalid when the mode asks its view for more than it declares."""
     check_traits(traits, view)
     names = [item_name(item, index) for index, item in enumerate(config[CONF_ITEMS])]
-    for index, name in enumerate(names):
-        if names.index(name) != index:
-            raise cv.Invalid(f"items[{index}]: the name '{name}' is another item's too (give one of them name:)")
+    _rotation.check(config, config[CONF_ITEMS], names)
     for index, item in enumerate(config[CONF_ITEMS]):
         where = f"items[{index}]"
         if len(item[CONF_ROWS]) > traits["rows"]:
             raise cv.Invalid(f"{where}: {len(item[CONF_ROWS])} rows, view '{view}' shows {traits['rows']} at most")
         if CONF_ICON in item and not traits["icon_size"]:
             raise cv.Invalid(f"{where}: an icon, view '{view}' draws none")
-        dwell = item.get(CONF_DWELL, config[CONF_DWELL])
-        transition_ms = config[CONF_TRANSITION_MS]
-        if len(config[CONF_ITEMS]) > 1 and transition_ms >= dwell:
-            raise cv.Invalid(f"{where}: transition_ms ({transition_ms} ms) must be shorter than its dwell ({dwell} ms)")
         for number, row in enumerate(item[CONF_ROWS]):
             at = where if item.get("single") else f"{where}.rows[{number}]"
             style = row.get(CONF_STYLE, "value")
@@ -335,9 +326,7 @@ def _value_params(out, prefix, value):
 def params(config, traits):
     """The mode's options as text (params.h): flat keys, i<item>. and i<item>.r<row>. before each."""
     out = {
-        "dwell_ms": str(config[CONF_DWELL]),
-        "transition": config[CONF_TRANSITION],
-        "transition_ms": str(config[CONF_TRANSITION_MS]),
+        **_rotation.mode_params(config),
         "show_on_change": "true" if config[CONF_SHOW_ON_CHANGE] else "false",
         "change_ms": str(int(traits["change_ms"])),
         "items": str(len(config[CONF_ITEMS])),
@@ -347,15 +336,11 @@ def params(config, traits):
     on_change_default = DEFAULT_ON_CHANGE if DEFAULT_ON_CHANGE in traits["on_change"] else "none"
     for index, item in enumerate(config[CONF_ITEMS]):
         at = f"i{index}."
-        out[at + "name"] = item_name(item, index)
+        _rotation.item_params(out, index, item, item_name(item, index))
         if CONF_LABEL in item:
             out[at + "label"] = item[CONF_LABEL]
         if CONF_ICON in item:
             out[at + "icon"] = str(_icons.table_name(item[CONF_ICON]["name"], traits["icon_size"]))
-        if CONF_DWELL in item:
-            out[at + "dwell_ms"] = str(item[CONF_DWELL])
-        if CONF_TRANSITION in item:
-            out[at + "transition"] = item[CONF_TRANSITION]
         condition = item.get(CONF_SHOW_IF)
         if condition:
             out[at + "if.entity"] = condition[CONF_ENTITY_ID]
