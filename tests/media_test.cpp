@@ -277,6 +277,14 @@ void test_cover() {
         "cover: another track's asked, the one held still shown");
   check(images.deliver("media.cover0", 1, kWhiteGif, sizeof(kWhiteGif)) == ImageResult::STOPPED,
         "cover: an older delivery dropped");
+  check(asked[0].picture_size == 4, "cover: the request says the picture's size (decoded by the platform)");
+  {
+    Picture own;
+    check(picture_from_image(kWhiteGif, sizeof(kWhiteGif), 4, own) == ImageResult::OK &&
+              images.decoded("media.cover0", 1, ImageResult::OK, Picture(own)) == ImageResult::STOPPED &&
+              images.decoded("logo", 2, ImageResult::OK, Picture(own)) == ImageResult::STOPPED,
+          "cover: a picture decoded by the platform, of an older request or unknown, dropped");
+  }
   images.failed("media.cover0", 2);
   check(images.picture("media.cover0") == nullptr, "cover: a failed download shows none, not the last track's");
   f.set("i0.picture", "/api/media_player_proxy/media_player.living_room?token=t2&cache=c3", 99);

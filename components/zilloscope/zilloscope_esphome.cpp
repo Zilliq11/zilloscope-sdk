@@ -18,6 +18,9 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #endif
+#ifdef USE_ZILLOSCOPE_REMOTE_ICONS
+#include <esp_heap_caps.h>
+#endif
 
 namespace esphome::zilloscope_esphome {
 
@@ -410,6 +413,26 @@ void ZilloscopeComponent::serve_icons_() {
   } else if (result.status == IconDownloader::Result::FAILED) {
     this->controller_->icon_failed(request.name, request.generation);
     ESP_LOGW(TAG, "Icon %s: %s (%s)", request.name.c_str(), result.reason.c_str(), request.url.c_str());
+  } else if (request.picture_size > 0) {
+    // A picture: decoded by the download task, its pixels handed over.
+    const ::zilloscope::ImageResult decoded = this->controller_->picture_decoded(
+        request.name, request.generation, result.decoded, std::move(result.picture), result.etag);
+    if (decoded == ::zilloscope::ImageResult::OK) {
+      ESP_LOGI(TAG, "Picture %s: fetched in %u ms, decoded in %u ms by the download task, internal heap %u KB least",
+               request.name.c_str(), unsigned(result.elapsed_ms), unsigned(result.decode_us / 1000),
+               unsigned(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024));
+      if (const ::zilloscope::Picture *picture = this->controller_->remote_icons().picture(request.name)) {
+        // Its pixels' FNV-1a, to compare with a decoding of the same bytes elsewhere.
+        uint32_t hash = 2166136261u;
+        for (size_t i = 0; i < picture->colors.size(); i++)
+          hash = (hash ^ picture->colors[i] ^ (uint32_t(picture->opaque[i]) << 16)) * 16777619u;
+        ESP_LOGD(TAG, "Picture %s: %u x %u, pixels %08x", request.name.c_str(), unsigned(picture->width),
+                 unsigned(picture->height), unsigned(hash));
+      }
+    } else if (decoded != ::zilloscope::ImageResult::STOPPED) {
+      ESP_LOGW(TAG, "Picture %s: %s (%s)", request.name.c_str(), ::zilloscope::image_result_name(decoded),
+               request.url.c_str());
+    }
   } else {
     const ::zilloscope::ImageResult decoded = this->controller_->icon_bytes(
         request.name, request.generation, result.bytes.data(), result.bytes.size(), result.etag);

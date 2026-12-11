@@ -1,6 +1,7 @@
 #include "remote_icons.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace zilloscope {
 
@@ -141,7 +142,7 @@ std::vector<IconRequest> RemoteIcons::requests() {
     if (entry->wanted > entry->asked) {
       entry->asked = entry->wanted;
       out.push_back({entry->owned.name, entry->url, entry->loaded ? entry->etag : std::string(), entry->asked,
-                     entry->local});
+                     entry->local, entry->is_picture ? entry->size : uint16_t(0)});
     }
   return out;
 }
@@ -152,14 +153,9 @@ ImageResult RemoteIcons::deliver(const std::string &name, uint32_t generation, c
   if (entry == nullptr || generation != entry->asked)
     return ImageResult::STOPPED;  // unknown, or an older request's
   if (entry->is_picture) {
-    const ImageResult result = picture_from_image(data, size, entry->size, entry->image);
-    entry->loaded = result == ImageResult::OK;  // another track's cover is not shown in place of this one's
-    entry->etag = entry->loaded ? etag : std::string();
-    if (!entry->loaded)
-      entry->image = Picture();
-    if (!image_size(data, size, entry->image_width, entry->image_height))
-      entry->image_width = entry->image_height = 0;
-    return result;
+    Picture picture;
+    const ImageResult result = picture_from_image(data, size, entry->size, picture);
+    return decoded(name, generation, result, std::move(picture), etag);
   }
   const ImageResult result = icon_from_image(data, size, entry->size, entry->owned);
   if (result == ImageResult::OK) {
@@ -172,6 +168,17 @@ ImageResult RemoteIcons::deliver(const std::string &name, uint32_t generation, c
 }
 
 void RemoteIcons::not_modified(const std::string &name, uint32_t generation) {}
+
+ImageResult RemoteIcons::decoded(const std::string &name, uint32_t generation, ImageResult result, Picture &&picture,
+                                 const std::string &etag) {
+  Entry *entry = entry_(name);
+  if (entry == nullptr || !entry->is_picture || generation != entry->asked)
+    return ImageResult::STOPPED;  // unknown, or an older request's
+  entry->loaded = result == ImageResult::OK;  // another track's cover is not shown in place of this one's
+  entry->etag = entry->loaded ? etag : std::string();
+  entry->image = entry->loaded ? std::move(picture) : Picture();
+  return result;
+}
 
 void RemoteIcons::failed(const std::string &name, uint32_t generation) {
   Entry *entry = entry_(name);

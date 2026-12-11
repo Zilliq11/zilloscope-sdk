@@ -9,6 +9,7 @@
 
 #include <cstring>
 #include <memory>
+#include <new>
 #include <vector>
 
 namespace zilloscope {
@@ -988,19 +989,24 @@ bool is_jpeg(const uint8_t *data, size_t size) {
   return data != nullptr && size >= 3 && data[0] == 0xFF && data[1] == 0xD8 && data[2] == 0xFF;
 }
 
+// On the heap: its tables are some 6 KB, too much for a microcontroller's task stack (ESPHome's loop has 8 KB).
 ImageResult jpeg_size(const uint8_t *data, size_t size, uint16_t &width, uint16_t &height) {
-  Decoder decoder(data, size);
-  const ImageResult result = decoder.headers(true);
+  std::unique_ptr<Decoder> decoder(new (std::nothrow) Decoder(data, size));
+  if (!decoder)
+    return ImageResult::TOO_LARGE;
+  const ImageResult result = decoder->headers(true);
   if (result == ImageResult::OK || result == ImageResult::UNSUPPORTED || result == ImageResult::TOO_LARGE) {
-    width = decoder.width();
-    height = decoder.height();
+    width = decoder->width();
+    height = decoder->height();
   }
   return result;
 }
 
 ImageResult decode_jpeg(const uint8_t *data, size_t size, int scale, JpegRows &rows) {
-  Decoder decoder(data, size);
-  return decoder.decode(scale, rows);
+  std::unique_ptr<Decoder> decoder(new (std::nothrow) Decoder(data, size));
+  if (!decoder)
+    return ImageResult::TOO_LARGE;
+  return decoder->decode(scale, rows);
 }
 
 }  // namespace zilloscope

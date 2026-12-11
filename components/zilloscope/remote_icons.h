@@ -38,6 +38,7 @@ struct IconRequest {
   std::string etag;  // of the image held, for a conditional request (If-None-Match); empty: none
   uint32_t generation{0};
   std::string local;  // a picture's other address of the same bytes, relative to Home Assistant (a card's); or empty
+  uint16_t picture_size{0};  // a picture's side (its bytes may be decoded away from the loop: decoded()); 0: an icon
 };
 
 // A picture a mode shows (Mode::pictures): `name` unique (the mode's name, then its own), its side in pixels, its
@@ -89,6 +90,10 @@ class RemoteIcons {
   std::vector<IconRequest> requests();
   // The bytes of a request: decoded and shown if they are of the last generation asked. OK when shown.
   ImageResult deliver(const std::string &name, uint32_t generation, const uint8_t *data, size_t size,
+                      const std::string &etag = std::string());
+  // A picture's request decoded by the platform (picture_from_image at its picture_size, away from the loop: a photo
+  // takes 100 ms or more on an ESP32-S3): shown if of the last generation asked, as deliver() would. OK when shown.
+  ImageResult decoded(const std::string &name, uint32_t generation, ImageResult result, Picture &&picture,
                       const std::string &etag = std::string());
   // The server's image did not change (a conditional request's 304), or it could not be fetched: the image held stays.
   void not_modified(const std::string &name, uint32_t generation);

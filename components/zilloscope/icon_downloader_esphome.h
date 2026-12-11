@@ -1,7 +1,8 @@
 #pragma once
 // ESPHome binding of the icons a display downloads (remote_icons.h): a task on the other core fetches each request
 // with ESP-IDF's HTTP client (a conditional request when the image held has an ETag), the main loop hands the bytes
-// to the controller, which decodes them (image_decoder.h). Compiled only when the YAML names a downloaded icon
+// to the controller, which decodes them (image_decoder.h). A picture (a cover: a photo, 100 ms or more to decode on an
+// ESP32-S3) is decoded by the task itself, and the main loop hands over the decoded picture (RemoteIcons::decoded). Compiled only when the YAML names a downloaded icon
 // (__init__.py defines USE_ZILLOSCOPE_REMOTE_ICONS and asks ESPHome for the HTTP client and the certificate bundle).
 #ifdef USE_ZILLOSCOPE_REMOTE_ICONS
 #include <cstddef>
@@ -27,6 +28,11 @@ class IconDownloader {
     std::vector<uint8_t> bytes;
     std::string etag;    // the server's, for the next conditional request
     std::string reason;  // FAILED: why, for the log
+    uint32_t elapsed_ms{0};  // the request's time, for the log
+    // A picture's (request.picture_size > 0), when OK: decoded by the task, its bytes then freed.
+    ::zilloscope::ImageResult decoded{::zilloscope::ImageResult::OK};
+    ::zilloscope::Picture picture;
+    uint32_t decode_us{0};
   };
 
   // The largest file fetched: an icon's GIF is a few kilobytes, a photo to resize a few hundred.

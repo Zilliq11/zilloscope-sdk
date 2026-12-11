@@ -9,13 +9,14 @@
 #include <esp_crt_bundle.h>
 #include <esp_http_client.h>
 
+#include "esphome/core/hal.h"
 #include "esphome/core/log.h"
 
 namespace esphome::zilloscope_esphome {
 
 static const char *const TAG = "zilloscope.icons";
 static constexpr int kMaxRedirects = 3;
-static constexpr uint32_t kStackBytes = 8192;  // the TLS handshake's
+static constexpr uint32_t kStackBytes = 8192;  // the TLS handshake's (the decoders keep their tables on the heap)
 
 bool IconDownloader::start() {
   if (this->task_ != nullptr)
@@ -61,7 +62,16 @@ void IconDownloader::run_() {
         result.request = std::move(this->waiting_.front());
         this->waiting_.pop_front();
       }
+      const uint32_t start = millis();
       this->download_(result);
+      result.elapsed_ms = millis() - start;
+      if (result.status == Result::OK && result.request.picture_size > 0) {
+        const uint32_t decode_start = micros();
+        result.decoded = ::zilloscope::picture_from_image(result.bytes.data(), result.bytes.size(),
+                                                          result.request.picture_size, result.picture);
+        result.decode_us = micros() - decode_start;
+        std::vector<uint8_t>().swap(result.bytes);  // the file is not needed any more
+      }
       std::lock_guard<std::mutex> guard(this->lock_);
       this->done_.push_back(std::move(result));
     }

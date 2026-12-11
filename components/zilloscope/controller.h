@@ -131,6 +131,10 @@ class Controller {
                          const std::string &etag = std::string()) {
     return remote_icons_.deliver(name, generation, data, size, etag);
   }
+  ImageResult picture_decoded(const std::string &name, uint32_t generation, ImageResult result, Picture &&picture,
+                              const std::string &etag = std::string()) {
+    return remote_icons_.decoded(name, generation, result, std::move(picture), etag);
+  }
   void icon_not_modified(const std::string &name, uint32_t generation) { remote_icons_.not_modified(name, generation); }
   void icon_failed(const std::string &name, uint32_t generation) { remote_icons_.failed(name, generation); }
   const RemoteIcons &remote_icons() const { return remote_icons_; }
