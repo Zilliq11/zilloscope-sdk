@@ -89,15 +89,16 @@ class Skills(unittest.TestCase):
         files, excluded = render.outputs(profile(**options))
         return {path.split("/")[2] for path in files if path.startswith(".claude/skills/")}, excluded
 
-    def test_this_kind_of_pc_gets_the_four(self):
+    def test_this_kind_of_pc_gets_the_five(self):
         produced, excluded = self.produced()
-        self.assertEqual(produced, {"simulator", "new-display", "card-deploy", "cast-addon"})
+        self.assertEqual(produced, {"simulator", "new-display", "card-deploy", "cast-addon", "integration-deploy"})
         self.assertEqual(excluded, {})
 
     def test_without_home_assistant(self):
         produced, excluded = self.produced(kind="none")
         self.assertEqual(produced, {"simulator", "new-display"})
         self.assertIn("no Home Assistant", excluded["card-deploy"])
+        self.assertIn("no Home Assistant", excluded["integration-deploy"])
 
     def test_home_assistant_container_has_no_add_on(self):
         produced, excluded = self.produced(kind="core", copy_="mount")
@@ -106,7 +107,7 @@ class Skills(unittest.TestCase):
 
     def test_without_build_tools(self):
         produced, excluded = self.produced(missing=("node", "npm", "emsdk", "esphome", "cargo", "rust_musl"))
-        self.assertEqual(produced, {"new-display"})
+        self.assertEqual(produced, {"new-display", "integration-deploy"})  # a copy of Python files, nothing to build
         self.assertEqual(len(excluded["cast-addon"]), 2)
 
     def test_manual_without_token_nor_browser(self):
@@ -115,6 +116,10 @@ class Skills(unittest.TestCase):
         self.assertIn("the user, who copies them", card)
         self.assertIn("Without a token or a driven browser, the user does it", card)
         self.assertNotIn("ha_api.py", card)
+        integration = files[".claude/skills/integration-deploy/SKILL.md"][1]
+        self.assertIn("the user, who copies the folder", integration)
+        self.assertNotIn("ha_api.py", integration)
+        self.assertNotIn("{{", integration)
         self.assertIn("by hand", files["CLAUDE.local.md"][1])
 
     def test_docker_desktop(self):
@@ -207,7 +212,8 @@ class Writing(unittest.TestCase):
         self.profile["answers"]["ha"]["kind"] = "none"
         writes, removals, refused, _, excluded = self.plan()
         self.assertEqual(sorted(removals),
-                         [".claude/skills/card-deploy/SKILL.md", ".claude/skills/cast-addon/SKILL.md"])
+                         [".claude/skills/card-deploy/SKILL.md", ".claude/skills/cast-addon/SKILL.md",
+                          ".claude/skills/integration-deploy/SKILL.md"])
         self.assertEqual(refused, [])
 
     def test_ha_kind_must_match_home_assistant(self):

@@ -7,9 +7,12 @@
     tools/ha_api.py addon options [--write FILE]   its options, as JSON; --write replaces them all with FILE's
     tools/ha_api.py addon restart | rebuild        restarts it; rebuilds its image (same version)
     tools/ha_api.py addon update                   asks the Supervisor to reload, then installs the new version
+    tools/ha_api.py restart                        restarts Home Assistant, then waits until its API answers again
+    tools/ha_api.py integration DOMAIN             an integration's entries, its entities and their states (a
+                                                   `contract` attribute: its header, its size, its aircraft)
 
 Reading changes nothing. --bump, --write, restart, rebuild and update change Home Assistant, visibly: only when the
-user asked for it."""
+user asked for it; restarting Home Assistant only with their agreement."""
 import json
 import sys
 import time
@@ -85,12 +88,63 @@ def update() -> None:
     print(f"{entity}: installed {json.loads(ha_api.rest(f'/api/states/{entity}'))['attributes'].get('installed_version')}")
 
 
+def restart(argv) -> None:
+    if argv:
+        raise SystemExit(USAGE)
+    started = time.time()
+    try:
+        ha_api.rest("/api/services/homeassistant/restart", "POST", {}, timeout=30)
+    except OSError:
+        pass  # Home Assistant may close the connection as it stops
+    print("restarting Home Assistant", flush=True)
+    time.sleep(10)
+    while time.time() - started < 600:
+        try:
+            if b"API running" in ha_api.rest("/api/", timeout=5):
+                print(f"Home Assistant answers again after {time.time() - started:.0f} s")
+                return
+        except OSError:
+            pass
+        time.sleep(5)
+    raise SystemExit("Home Assistant does not answer 10 minutes after its restart")
+
+
+def integration(argv) -> None:
+    if len(argv) != 1:
+        raise SystemExit(USAGE)
+    domain = argv[0]
+    with ha_api.Session() as session:
+        entries = session.call({"type": "config_entries/get", "domain": domain})
+        if not entries:
+            print(f"{domain}: no entry (installed? Settings -> Devices & services -> Add integration)")
+        for entry in entries:
+            reason = f" ({entry['reason']})" if entry.get("reason") else ""
+            print(f"entry {entry['title']}: {entry['state']}{reason}")
+        registry = session.call({"type": "config/entity_registry/list"})
+        ids = sorted(e["entity_id"] for e in registry if e.get("platform") == domain)
+        states = {s["entity_id"]: s for s in session.call({"type": "get_states"})}
+    for entity_id in ids:
+        state = states.get(entity_id)
+        if state is None:
+            print(f"  {entity_id}: no state")
+            continue
+        print(f"  {entity_id}: {state['state']}")
+        contract = state["attributes"].get("contract")
+        if isinstance(contract, str):
+            lines = contract.split("\n")
+            print(f"    contract: {lines[0]} ({len(contract.encode())} bytes, {len(lines) - 1} aircraft)")
+
+
 def main(argv) -> None:
     zstool.start(sys.argv, host=True)
     if argv[:1] == ["card-resource"]:
         card_resource(argv[1:])
     elif argv[:1] == ["addon"]:
         addon(argv[1:])
+    elif argv[:1] == ["restart"]:
+        restart(argv[1:])
+    elif argv[:1] == ["integration"]:
+        integration(argv[1:])
     else:
         raise SystemExit(USAGE)
 

@@ -189,7 +189,8 @@ python3 tools/setup/render.py --check --mcp <servers>     # nothing left to chan
 Then a first check of each skill produced, nothing visible in Home Assistant:
 - `simulator`: `python3 tools/simulator.py list`;
 - `card-deploy`: `python3 tools/deploy_card.py --dry-run` (builds, compares, copies nothing);
-- `cast-addon`, with a token: `python3 tools/ha_api.py addon info` (reads only).
+- `cast-addon`, with a token: `python3 tools/ha_api.py addon info` (reads only);
+- `integration-deploy`: `python3 tools/deploy_integration.py --dry-run` (compares, copies nothing).
 
 Report: the skills produced and how to use them (each is loaded by its description, or by its name), the ones left
 out and what would bring them (a tool to install, Home Assistant), what stays by hand. New skills show in a new

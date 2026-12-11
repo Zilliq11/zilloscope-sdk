@@ -14,7 +14,7 @@ can have its own `CLAUDE.md` (Megazillo has one).
 - **Home Assistant integrations** of the project are named `zilloscope-<name>` (domain `zilloscope_<name>`), the
   first one `zilloscope-flights` (the aircraft around the home, read by the `flights` mode); every later one takes
   the same prefix (decision of 2026-12-11). They live in this repository, like the add-on, and are deployed by a
-  skill of the project.
+  skill of the project (`integration-deploy`, `tools/deploy_integration.py`).
 
 ## Language
 
@@ -56,7 +56,8 @@ can have its own `CLAUDE.md` (Megazillo has one).
   Assistant), and the check of each. A deliberate change of a contract updates its check in the same commit.
 - Never compile nor flash a firmware without an explicit request. Firmware: `tools/toolchain.py run esphome config`
   or `compile <yaml>`.
-- Skills produced by `/setup` (`simulator`, `card-deploy`, `cast-addon`, `new-display`, depending on the machine):
+- Skills produced by `/setup` (`simulator`, `card-deploy`, `cast-addon`, `integration-deploy`, `new-display`,
+  depending on the machine):
   load them before the task they cover. Change them in their template, not in `.claude/skills/`.
 - `zilloscope-review` (`.claude/skills/zilloscope-review/`, in git, not produced by `/setup`): a read-only review
   of the repository by domain, one file per domain and an overview in `plans/`, the previous ones archived. Its

@@ -1,0 +1,6 @@
+{
+  "requires": {
+    "ha": "no Home Assistant"
+  },
+  "questions": ["ha.kind", "ha.copy", "ha.token", "ha.changes"]
+}
