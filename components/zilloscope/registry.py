@@ -574,7 +574,7 @@ class ModePlatform:
     register: str
     params: object = None  # function(config) -> {key: text}, or None
     extensions: dict = field(default_factory=dict)  # the extensions it uses, {name: REQUIRED or OPTIONAL}
-    icons: object = None  # function(config) -> [(icon name with its size, size, where)], or None
+    icons: object = None  # function(config) -> [(icon name in the C++ table, size, where[, spec])], or None
 
 
 def register_mode_platform(platform, mode_type, register, params=None, extensions=None, icons=None):
@@ -669,6 +669,8 @@ def _option_text(value):
         return "true" if value else "false"
     if isinstance(value, float) and value.is_integer():
         return str(int(value))
+    if isinstance(value, str):
+        return value  # as given: an icon's name keeps its file (icons.IconFile)
     return str(value)
 
 
@@ -766,7 +768,7 @@ def _type_refs(full):
 class IconUse:
     """An icon a display's types or modes name, and where it comes from (decision 26 of the tiles mode)."""
 
-    name: str        # "<name>_<size>", its name in the C++ table
+    name: str        # its name in the C++ table (icons.table_name): an IconFile for a file, <name>_<size> for a kept one
     size: int
     where: str
     source: str      # "compiled", "url", "storage" or "sd"
@@ -777,31 +779,48 @@ class IconUse:
 
 def icon_uses(full):
     """Every IconUse of the display, in the YAML's order: a compiled icon once, a downloaded one once per mode. A
-    platform's icons(config) gives (name, size, where) or (name, size, where, spec), spec a dict of "source", "file",
-    "base" (the name without its size) and "reload_key"; without a source, the display's (zilloscope: icons:
-    source:). A file the display keeps (storage, sd) is named as the icon by default, without its size. cv.Invalid for a downloaded icon
-    without an address, or a name both compiled and downloaded."""
+    platform's icons(config) gives (name, size, where) or (name, size, where, spec), name from icons.table_name, spec a
+    dict of "source", "file", "base" (the icon's name as the YAML gives it) and "reload_key"; without a source, the
+    display's (zilloscope: icons: source:). A compiled icon is named by its file (youtube_views_48.gif), a downloaded
+    one too (base_url + that name) unless file: gives its address, and an icon the display keeps (storage, sd) by
+    the name it was sent under from the display's page (file:, by default the icon's), without an extension.
+    cv.Invalid for an icon named otherwise, a downloaded icon without an address, or a name both compiled and
+    downloaded."""
     block = full["zilloscope"]
     defaults = block.get("icons", {})
+    icons = icons_module()
     out, seen = [], {}
 
     def add(name, size, where, spec, mode=""):
         source = spec.get("source") or defaults.get("source", "compiled")
+        base = spec.get("base") or getattr(name, "file", name)
         url = ""
+        if source == "compiled" and not icons.is_file(base):
+            raise cv.Invalid(f"{where}: icon '{base}' is compiled in: give the name of its file in the icons folder, "
+                             f"with its extension ({base}_{size}.gif or .png)")
         if source in ("storage", "sd"):
-            url = f"{source}:{spec.get('file') or spec.get('base') or name}"
+            kept = spec.get("file") or base
+            if icons.is_file(kept):
+                raise cv.Invalid(f"{where}: icon '{kept}' is kept on the display (source: {source}): give the name "
+                                 "it was sent under from the display's page, without an extension")
+            url = f"{source}:{kept}"
         elif source == "url":
-            file = spec.get("file") or f"{name}.gif"
+            file = spec.get("file") or base
+            if not spec.get("file") and not icons.is_file(base):
+                raise cv.Invalid(f"{where}: icon '{base}' is downloaded from base_url: give the name of its file, with "
+                                 f"its extension ({base}.gif or .png), or its address in file:")
             if "://" in file:
                 url = file
             elif defaults.get("base_url"):
-                base = defaults["base_url"]
-                url = base + ("" if base.endswith("/") else "/") + file
+                root = defaults["base_url"]
+                url = root + ("" if root.endswith("/") else "/") + file
             else:
                 raise cv.Invalid(f"{where}: icon '{name}' is downloaded (source: url), give its file as a whole URL, "
                                  f"or zilloscope: icons: base_url:")
         if name in seen and seen[name] != (source, url):
             raise cv.Invalid(f"{where}: icon '{name}' comes from two places ({seen[name][0]} and {source})")
+        if any(u.name == name and u.size != size for u in out):
+            raise cv.Invalid(f"{where}: icon '{base}' is drawn at two sizes: give each size its own file")
         seen[name] = (source, url)
         use = IconUse(name, size, where, source, url, mode, spec.get("reload_key", ""))
         if source == "compiled" and any(u.name == name for u in out):

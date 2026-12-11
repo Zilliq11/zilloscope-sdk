@@ -99,11 +99,11 @@ zilloscope_mode:
     items:
       - label: VIEWS
         entity_id: sensor.test_views
-        icon: test_blink
+        icon: test_blink_16.gif
         format: { compact: true, decimals: 2 }
         milestone: 1000000
       - label: USAGE
-        icon: test_square
+        icon: test_square_16.png
         transition: dissolve
         rows:
           - label: SESSION
@@ -155,5 +155,5 @@ zilloscope_effects:
   - fill: { name: fill, color: 0x405060 }
   - tilt: { name: tilt }  # motion missing: the core's unavailable screen
   - glow: { name: glow }
-  - icon: { name: icon_gif, icon: test_blink }   # a compiled icon: 2 frames, 4 bits
-  - icon: { name: icon_png, icon: test_square }  # 20 colours, 8 bits
+  - icon: { name: icon_gif, icon: test_blink_16.gif }   # a compiled icon: 2 frames, 4 bits
+  - icon: { name: icon_png, icon: test_square_16.png }  # 20 colours, 8 bits

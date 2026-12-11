@@ -234,8 +234,8 @@ CONFIG_SCHEMA = cv.All(
             # project's assets/icons/.
             cv.Optional("icons_dir"): cv.string_strict,
             # Where an icon comes from when its option does not say (icons.py, the tiles mode's decision 26):
-            # compiled (from icons_dir, into the firmware and the mirrors), url (downloaded from base_url + its
-            # file, <name>_<size>.gif by default, by the device and by each mirror), storage or sd (a file the
+            # compiled (its file in icons_dir, into the firmware and the mirrors), url (downloaded from base_url + its
+            # file, the icon's name by default, by the device and by each mirror), storage or sd (a file the
             # display keeps, sent from its page: zilloscope_web storage:, the sd capability; the mirrors ask the
             # add-on's relay for it).
             cv.Optional("icons", default={}): cv.Schema(

@@ -11,15 +11,15 @@ on its own by tests/registry/test_tiles_config.py.
         transition_ms: 400ms
         show_on_change: false        # true: a value that changes brings its item on screen while it animates
         items:
-          - entity_id: sensor.my_channel_views     # an item of one row: the row's options at the item's level
-            label: YouTube
-            icon: youtube_views                    # assets/icons/youtube_views_<the view's icon size>.gif
+          - label: YouTube                         # an item of one row: the row's options at the item's level
+            entity_id: sensor.my_channel_views
+            icon: youtube_views_48.gif             # its file in assets/icons/, at the view's icon size
             unit: views                            # or auto: the entity's unit_of_measurement
             format: { compact: true, decimals: 2, locale: fr }
             on_change: celebrate                   # among the view's animations
             milestone: 1000000                     # celebrate: when the value goes up past a multiple of it
           - label: Claude
-            icon: claude_usage
+            icon: claude_usage_48.gif
             rows:                                  # several rows, as many as the view shows at most
               - label: Session
                 entity_id: sensor.claude_usage_session
@@ -117,7 +117,8 @@ def color(value):
 
 
 def icon_name(value):
-    """An icon by its name, without the size: the view's size is added when the mode's options are written."""
+    """An icon by the name of its file (youtube_views_48.gif), or of an icon the display keeps (wifi_signal): checked
+    against its source by the core (registry.icon_uses), its name in the C++ table from icons.table_name."""
     return _icons.icon_name(value)
 
 
@@ -126,9 +127,10 @@ ICON_SOURCES = ("compiled", "url", "storage", "sd")
 
 def icon(value):
     """An item's icon: its name, or {name:, source:, file:} (decision 26): source compiled, url, storage or sd (by
-    default the display's, zilloscope: icons: source:), file the image to fetch (url: a whole URL, or a file of
-    zilloscope: icons: base_url:, by default <name>_<the view's size>.gif; storage, sd: the name it was sent under
-    from the display's page, by default the icon's). Always {"name": ...} and the keys given."""
+    default the display's, zilloscope: icons: source:); name the name of its file (compiled: in the icons folder,
+    url: under zilloscope: icons: base_url:), or for storage and sd the name it was sent under from the display's
+    page; file the image to fetch instead (url: a whole URL, or a file under base_url; storage, sd: a name the
+    display keeps). Always {"name": ...} and the keys given."""
     if isinstance(value, dict):
         return cv.Schema(
             {
@@ -303,8 +305,8 @@ def check(config, traits, view):
 
 
 def used_icons(config, traits):
-    """(icon name with its size, size, where, spec) of the items' icons; spec: their source and file if given, and the
-    input that reloads them (registry.icon_uses)."""
+    """(icon name in the C++ table, size, where, spec) of the items' icons; spec: their source and file if given, their
+    name as the YAML gives it, and the input that reloads them (registry.icon_uses)."""
     size = (traits or {}).get("icon_size") or 0
     if not size:
         return []
@@ -316,7 +318,7 @@ def used_icons(config, traits):
         spec["base"] = item[CONF_ICON]["name"]
         if CONF_RELOAD_ENTITY_ID in config:
             spec["reload_key"] = f"{config.get('name', '')}.reload"
-        out.append((f"{item[CONF_ICON]['name']}_{size}", size, f"items[{index}]: icon", spec))
+        out.append((_icons.table_name(item[CONF_ICON]["name"], size), size, f"items[{index}]: icon", spec))
     return out
 
 
@@ -349,7 +351,7 @@ def params(config, traits):
         if CONF_LABEL in item:
             out[at + "label"] = item[CONF_LABEL]
         if CONF_ICON in item:
-            out[at + "icon"] = f"{item[CONF_ICON]['name']}_{traits['icon_size']}"
+            out[at + "icon"] = str(_icons.table_name(item[CONF_ICON]["name"], traits["icon_size"]))
         if CONF_DWELL in item:
             out[at + "dwell_ms"] = str(item[CONF_DWELL])
         if CONF_TRANSITION in item:

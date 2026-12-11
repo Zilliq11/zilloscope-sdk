@@ -92,20 +92,20 @@ zilloscope_mode:
     items:
       - label: YouTube
         entity_id: sensor.youtube_views
-        icon: youtube_views
+        icon: youtube_views_48.gif
         unit: views
         format: { thousands: true, locale: fr }
         on_change: celebrate  # the characters that change roll; confetti past each million
         milestone: 1000000
       - label: GitHub
         entity_id: sensor.github_stars
-        icon: github_stars
+        icon: github_stars_48.gif
         unit: stars
         format: { thousands: true, locale: fr }
         on_change: celebrate
         milestone: 100
       - label: Claude
-        icon: claude_usage
+        icon: claude_usage_48.gif
         rows:
           - label: Session
             entity_id: sensor.claude_usage_session
@@ -126,7 +126,7 @@ zilloscope_mode:
             thresholds: [ { above: 70, color: 0xff9000 }, { above: 90, color: 0xff2020 } ]
             detail: { entity_id: sensor.claude_reset_semaine, format: { countdown: true, duration: units } }
       - label: U1 printing
-        icon: print_progress
+        icon: print_progress_48.gif
         show_if: { entity_id: sensor.u1_state, states: [printing, paused] }
         rows:
           - label: Progress

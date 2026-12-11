@@ -32,7 +32,7 @@ def params(items, traits=TRAITS, **mode):
 
 class Options(unittest.TestCase):
     def test_an_item_of_one_row(self):
-        out = params([{"entity_id": "sensor.views", "label": "VIEWS", "icon": "test_blink", "unit": "views",
+        out = params([{"entity_id": "sensor.views", "label": "VIEWS", "icon": "test_blink_16.gif", "unit": "views",
                        "format": {"compact": True, "decimals": 2, "locale": "FR", "scale": 0.001},
                        "milestone": 1000000}])
         self.assertEqual(out, {
@@ -87,25 +87,31 @@ class Options(unittest.TestCase):
         traits = {**TRAITS, "on_change": ("none", "flash")}
         self.assertEqual(params([{"entity_id": "sensor.x"}], traits)["i0.r0.on_change"], "none")
 
-    def test_the_icons_at_the_views_size(self):
-        config = validated([{"entity_id": "sensor.a", "icon": "one"}, {"entity_id": "sensor.b"},
-                            {"entity_id": "sensor.c", "icon": "two"}])
-        self.assertEqual(tiles_config.used_icons(config, TRAITS),
-                         [("one_16", 16, "items[0]: icon", {"base": "one"}),
-                          ("two_16", 16, "items[2]: icon", {"base": "two"})])
+    def test_the_icons_by_their_file(self):
+        # a file: its name without the extension; an icon the display keeps: its name at the view's size
+        config = validated([{"entity_id": "sensor.a", "icon": "one_16.gif"}, {"entity_id": "sensor.b"},
+                            {"entity_id": "sensor.c", "icon": "two_16.png"},
+                            {"entity_id": "sensor.d", "icon": {"name": "mine", "source": "storage"}}])
+        used = tiles_config.used_icons(config, TRAITS)
+        self.assertEqual(used, [("one_16", 16, "items[0]: icon", {"base": "one_16.gif"}),
+                                ("two_16", 16, "items[2]: icon", {"base": "two_16.png"}),
+                                ("mine_16", 16, "items[3]: icon", {"source": "storage", "base": "mine"})])
+        self.assertEqual([getattr(name, "file", None) for name, *_ in used], ["one_16.gif", "two_16.png", None])
+        self.assertEqual([tiles_config.params(config, TRAITS)[f"i{i}.icon"] for i in (0, 2, 3)],
+                         ["one_16", "two_16", "mine_16"])
         self.assertEqual(tiles_config.used_icons(config, {**TRAITS, "icon_size": 0}), [])
 
     def test_a_downloaded_icon_and_its_reloading_entity(self):
-        config = validated([{"entity_id": "sensor.a", "icon": {"name": "one", "source": "url"}},
+        config = validated([{"entity_id": "sensor.a", "icon": {"name": "one.gif", "source": "url"}},
                             {"entity_id": "sensor.b", "icon": {"name": "two", "file": "https://x.org/two.gif"}}],
                            reload_entity_id="input_text.icons")
         config["name"] = "social"
         self.assertEqual(tiles_config.used_icons(config, TRAITS),
-                         [("one_16", 16, "items[0]: icon", {"source": "url", "base": "one", "reload_key": "social.reload"}),
+                         [("one", 16, "items[0]: icon", {"source": "url", "base": "one.gif", "reload_key": "social.reload"}),
                           ("two_16", 16, "items[1]: icon", {"file": "https://x.org/two.gif", "base": "two",
                                                             "reload_key": "social.reload"})])
         out = tiles_config.params(config, TRAITS)
-        self.assertEqual((out["i0.icon"], out["reload.entity"]), ("one_16", "input_text.icons"))
+        self.assertEqual((out["i0.icon"], out["reload.entity"]), ("one", "input_text.icons"))
         with self.assertRaisesRegex(cv.Invalid, "Unknown value .ftp."):
             validated([{"entity_id": "sensor.a", "icon": {"name": "one", "source": "ftp"}}])
 
@@ -127,6 +133,7 @@ class Refusals(unittest.TestCase):
         self.refused("colour 'red'", [{"entity_id": "sensor.a", "color": "red"}])
         self.refused("is not a decimal number", [{"entity_id": "sensor.a", "format": {"scale": "1,5"}}])
         self.refused("icon 'YouTube'", [{"entity_id": "sensor.a", "icon": "YouTube"}])
+        self.refused("icon 'youtube.jpg'", [{"entity_id": "sensor.a", "icon": "youtube.jpg"}])
         self.refused("Unknown value 'spin'", [{"entity_id": "sensor.a"}], transition="spin")
         self.refused("at most 16", [{"entity_id": "sensor.a"}] * 17)
 

@@ -1,9 +1,14 @@
 """The icons a display compiles in (the tiles mode's source `compiled`, its study's decision 26): an option of a type
-names one (icon(size) in its schema), the file <name>_<size>.gif or .png of the display's icons folder
-(zilloscope: icons_dir:, by default ../../assets/icons from its YAML, i.e. projects/<name>/assets/icons/) is read
-with Pillow, checked, and turned into C++ arrays (icon.h): frames of indexed pixels over a palette of RGB565 colours,
-index 0 transparent, each frame with its duration. The same source is compiled into the device (the core's to_code)
-and into the simulator and the mirrors (tools/gen_config.py); its digest is part of the fingerprint.
+names one by its file (icon(size) in its schema), <name>.gif or .png in the display's icons folder (zilloscope:
+icons_dir:, by default ../../assets/icons from its YAML, i.e. projects/<name>/assets/icons/), at the size the type
+draws it; the file is read with Pillow, checked, and turned into C++ arrays (icon.h): frames of indexed pixels over a
+palette of RGB565 colours, index 0 transparent, each frame with its duration. The same source is compiled into the
+device (the core's to_code) and into the simulator and the mirrors (tools/gen_config.py); its digest is part of the
+fingerprint.
+
+An icon's name in the C++ table: the name of its file without the extension (youtube_views_48.gif:
+youtube_views_48); an icon kept on the display (storage, sd), named without an extension, is drawn at the view's size
+under <name>_<size> (table_name).
 """
 from dataclasses import dataclass
 import functools
@@ -20,24 +25,55 @@ MAX_BYTES = 64 * 1024  # an icon's pixels, every frame: a 48 x 48 icon at 4 bits
 MIN_DURATION_MS = 10
 DEFAULT_DURATION_MS = 100  # a GIF frame without a duration, as browsers show it
 _NAME = re.compile(r"^[a-z0-9]+(?:_[a-z0-9]+)*$")
+_FILE = re.compile(r"^[a-z0-9]+(?:_[a-z0-9]+)*\.(?:gif|png)$")
 
 
-def icon_name(value, size="<size>"):
-    """An icon's name, without its size: lower case, words joined by '_'."""
+class IconFile(str):
+    """An icon's name in the C++ table (its file's name without the extension) that remembers its file."""
+
+    def __new__(cls, file):
+        name = super().__new__(cls, file.rsplit(".", 1)[0])
+        name.file = file
+        return name
+
+
+def is_file(value):
+    """Whether an icon's name is a file's (with its extension) rather than the name of an icon the display keeps."""
+    return bool(_FILE.match(value))
+
+
+def icon_name(value):
+    """An icon's name as the YAML gives it: the name of its file (youtube_views_48.gif, lower case, words joined by
+    '_'), or the name of an icon the display keeps, without an extension (wifi_signal)."""
     name = cv.string_strict(value)
-    if not _NAME.match(name):
-        raise cv.Invalid(f"icon '{name}': a name in lower case, words joined by '_' (the file is "
-                         f"<name>_{size}.gif or .png)")
+    if not (_FILE.match(name) or _NAME.match(name)):
+        raise cv.Invalid(f"icon '{name}': the name of its file, in lower case, words joined by '_' "
+                         "(youtube_views_48.gif or .png), or of an icon the display keeps (wifi_signal)")
     return name
 
 
+def icon_file(value):
+    """The name of an icon's file: <name>.gif or <name>.png."""
+    name = cv.string_strict(value)
+    if not _FILE.match(name):
+        raise cv.Invalid(f"icon '{name}': the name of its file, in lower case, words joined by '_', with its "
+                         "extension (youtube_views_48.gif or .png)")
+    return name
+
+
+def table_name(value, size):
+    """The name in the C++ table of the icon the YAML names `value`, drawn at size x size: its file's name without
+    the extension (an IconFile), or <name>_<size> for an icon the display keeps."""
+    return IconFile(value) if is_file(value) else f"{value}_{size}"
+
+
 def icon(size):
-    """Validator of a type's option naming an icon drawn at size x size: its name, without the size (the option's
-    text is then "<name>_<size>", the icon's name in the C++ table). The file itself is read when the display's
+    """Validator of a type's option naming an icon drawn at size x size: the name of its file in the icons folder
+    (the option's text is then its name in the C++ table, an IconFile). The file itself is read when the display's
     configuration is (used_icons, by the core's final validation)."""
 
     def validate(value):
-        return f"{icon_name(value, size)}_{size}"
+        return IconFile(icon_file(value))
 
     validate.zs_icon = size
     return validate
@@ -47,7 +83,7 @@ def icon(size):
 class IconData:
     """An icon read from its file, as the C++ gets it."""
 
-    name: str        # "<name>_<size>"
+    name: str        # its name in the C++ table: its file's name without the extension
     path: Path
     size: int
     bits: int        # 4 or 8
@@ -73,21 +109,25 @@ def icons_dir(block, config_path):
 
 
 def find(folder, name):
-    """The file of the icon `name` ("<name>_<size>") in folder, or None."""
-    for extension in EXTENSIONS:
-        path = Path(folder) / f"{name}{extension}"
+    """The file of the icon `name` (its name in the C++ table) in folder, or None: the file it was named by when
+    `name` is an IconFile, else <name>.gif or <name>.png."""
+    files = [name.file] if isinstance(name, IconFile) else [f"{name}{extension}" for extension in EXTENSIONS]
+    for file in files:
+        path = Path(folder) / file
         if path.is_file():
             return path
     return None
 
 
 def load(folder, name, size):
-    """The IconData of the icon `name` ("<name>_<size>"); cv.Invalid when its file is missing or refused."""
+    """The IconData of the icon `name` (its name in the C++ table, an IconFile from the YAML); cv.Invalid when its
+    file is missing or refused."""
     path = find(folder, name)
     if path is None:
-        raise cv.Invalid(f"icon '{name}': no file {name}.gif or {name}.png in {folder}")
+        files = name.file if isinstance(name, IconFile) else f"{name}.gif or {name}.png"
+        raise cv.Invalid(f"icon '{name}': no file {files} in {folder}")
     stat = path.stat()
-    return _load(path, stat.st_mtime_ns, stat.st_size, name, size)
+    return _load(path, stat.st_mtime_ns, stat.st_size, str(name), size)
 
 
 @functools.lru_cache(maxsize=None)

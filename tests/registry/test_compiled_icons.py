@@ -35,14 +35,18 @@ def unpacked(icon, frame):
 
 
 class Option(unittest.TestCase):
-    def test_the_name_with_its_size(self):
+    def test_the_name_of_its_file(self):
         validate = icons.icon(48)
-        self.assertEqual(validate("youtube_views"), "youtube_views_48")
+        name = validate("youtube_views_48.gif")
+        self.assertEqual((name, name.file), ("youtube_views_48", "youtube_views_48.gif"))
         self.assertEqual(validate.zs_icon, 48)
-        self.assertEqual(registry.icon(16)("a1").removesuffix("_16"), "a1")
+        self.assertEqual(registry.icon(16)("a1.png"), "a1")
+        # an option is text for the C++ (its name in the table), and keeps its file
+        self.assertEqual(registry._option_text(name).file, "youtube_views_48.gif")
 
     def test_refused_names(self):
-        for bad in ("YouTube", "a-b", "a__b", "_a", "a b", "a/b", ""):
+        for bad in ("youtube_views", "YouTube.gif", "a-b.gif", "a__b.gif", "_a.gif", "a b.gif", "a/b.gif", "a.jpg",
+                    "a.GIF", ".gif", ""):
             with self.subTest(bad=bad), self.assertRaises(cv.Invalid):
                 icons.icon(16)(bad)
 
@@ -96,6 +100,10 @@ class Loading(unittest.TestCase):
             with self.subTest(icon=icon_name), self.assertRaisesRegex(cv.Invalid, message):
                 icons.load(self.folder, icon_name, size)
         self.assertEqual(icons.load(self.folder, "small_16", 16).bits, 4)
+        # named by its file: that file, not another of the same name
+        with self.assertRaisesRegex(cv.Invalid, "icon 'small_16': no file small_16.gif in"):
+            icons.load(self.folder, icons.IconFile("small_16.gif"), 16)
+        self.assertEqual(icons.load(self.folder, icons.IconFile("small_16.png"), 16).name, "small_16")
 
     def test_a_frame_without_duration(self):
         # A GIF counts in hundredths of a second: 0 (or less than 10 ms) is shown as browsers do, 100 ms.
@@ -141,7 +149,7 @@ class UsedIcons(Registered):
         }
 
     def test_the_icons_named_once_each(self):
-        full = self.full({"icon": "test_blink"}, {}, {"icon": "test_square"}, {"icon": "test_blink"})
+        full = self.full({"icon": "test_blink_16.gif"}, {}, {"icon": "test_square_16.png"}, {"icon": "test_blink_16.gif"})
         self.assertEqual(registry.used_icons(full), [("test_blink_16", 16, "effect badge0: icon"),
                                                      ("test_square_16", 16, "effect badge2: icon")])
         self.assertEqual([icon.name for icon in registry.configuration(full).icons], ["test_blink_16", "test_square_16"])
@@ -149,33 +157,33 @@ class UsedIcons(Registered):
     def test_the_icons_a_mode_names(self):
         # a mode platform names icons through its own options (the tiles mode's items): after the types', once each
         registry.register_mode_platform(name("tiles"), "tiles", "zilloscope::tiles_register",
-                                        icons=lambda mode: [(f"{icon}_16", 16, "items") for icon in mode["icons"]])
-        full = self.full({"icon": "test_blink"})
+                                        icons=lambda mode: [(icons.table_name(icon, 16), 16, "items") for icon in mode["icons"]])
+        full = self.full({"icon": "test_blink_16.gif"})
         full["zilloscope_mode"].append({"platform": name("tiles"), "name": "tiles",
-                                        "icons": ["test_square", "test_blink"]})
+                                        "icons": ["test_square_16.png", "test_blink_16.gif"]})
         self.assertEqual(registry.used_icons(full), [("test_blink_16", 16, "effect badge0: icon"),
                                                      ("test_square_16", 16, "mode tiles: items")])
 
-    def tiles(self, full, *icons, reload_key=""):
+    def tiles(self, full, *named, reload_key=""):
         """A mode naming its icons as the tiles mode does: (name, spec) each"""
         registry.register_mode_platform(
             name("tiles"), "tiles", "zilloscope::tiles_register",
-            icons=lambda mode: [(f"{icon}_16", 16, "items", {**spec, "base": icon,
+            icons=lambda mode: [(icons.table_name(icon, 16), 16, "items", {**spec, "base": icon,
                                                              **({"reload_key": reload_key} if reload_key else {})})
                                 for icon, spec in mode["icons"]])
-        full["zilloscope_mode"].append({"platform": name("tiles"), "name": "tiles", "icons": list(icons)})
+        full["zilloscope_mode"].append({"platform": name("tiles"), "name": "tiles", "icons": list(named)})
         return full
 
     def test_the_sources_of_the_icons(self):
-        full = self.full({"icon": "test_blink"})
+        full = self.full({"icon": "test_blink_16.gif"})
         full["zilloscope"]["icons"] = {"source": "compiled", "base_url": "http://ha.local:8123/local/icons"}
-        self.tiles(full, ("test_square", {}), ("logo", {"source": "url"}),
+        self.tiles(full, ("test_square_16.png", {}), ("logo.gif", {"source": "url"}),
                    ("star", {"source": "url", "file": "https://x.org/s.png"}), ("mine", {"source": "storage"}),
                    ("card", {"source": "sd", "file": "other"}), reload_key="tiles.reload")
         self.assertEqual(registry.used_icons(full), [("test_blink_16", 16, "effect badge0: icon"),
                                                      ("test_square_16", 16, "mode tiles: items")])
         self.assertEqual(registry.remote_icon_calls(full), [
-            ("add_remote_icon", "logo_16", "http://ha.local:8123/local/icons/logo_16.gif",
+            ("add_remote_icon", "logo", "http://ha.local:8123/local/icons/logo.gif",
              {"size": "16", "mode": "tiles", "reload_key": "tiles.reload"}),
             ("add_remote_icon", "star_16", "https://x.org/s.png",
              {"size": "16", "mode": "tiles", "reload_key": "tiles.reload"}),
@@ -194,12 +202,41 @@ class UsedIcons(Registered):
         self.assertEqual(registry.remote_icon_calls(full)[0][2], "storage:mine")
 
     def test_refused_icon_sources(self):
-        full = self.tiles(self.full(), ("logo", {"source": "url"}))
+        full = self.tiles(self.full(), ("logo.gif", {"source": "url"}))
         with self.assertRaisesRegex(cv.Invalid, "give its file as a whole URL, or zilloscope: icons: base_url"):
             registry.remote_icon_calls(full)
-        full = self.tiles(self.full({"icon": "test_blink"}), ("test_blink", {"source": "storage"}))
+        full = self.tiles(self.full({"icon": "test_blink_16.gif"}), ("test_blink_16.gif", {"source": "url"}))
+        full["zilloscope"]["icons"] = {"base_url": "http://ha.local:8123/local/icons"}
         with self.assertRaisesRegex(cv.Invalid, "comes from two places"):
             registry.used_icons(full)
+
+    def test_names_against_their_source(self):
+        cases = [
+            (("test_blink", {}), "icon 'test_blink' is compiled in: give the name of its file in the icons folder, "
+                                 r"with its extension \(test_blink_16.gif or .png\)"),
+            (("logo", {"source": "url"}), "icon 'logo' is downloaded from base_url: give the name of its file"),
+            (("mine.gif", {"source": "storage"}), "icon 'mine.gif' is kept on the display .* without an extension"),
+            (("card", {"source": "sd", "file": "card.png"}), "icon 'card.png' is kept on the display"),
+        ]
+        for icon, message in cases:
+            full = self.tiles(self.full(), icon)
+            full["zilloscope"]["icons"] = {"base_url": "http://ha.local:8123/local/icons"}
+            with self.subTest(icon=icon), self.assertRaisesRegex(cv.Invalid, message):
+                registry.icon_uses(full)
+        # downloaded from its whole address: any name
+        full = self.tiles(self.full(), ("star", {"source": "url", "file": "https://x.org/s.png"}))
+        self.assertEqual(registry.remote_icon_calls(full)[0][1:3], ("star_16", "https://x.org/s.png"))
+
+    def test_a_downloaded_file_at_one_size(self):
+        registry.register_mode_platform(
+            name("tiles"), "tiles", "zilloscope::tiles_register",
+            icons=lambda mode: [(icons.table_name("logo.gif", size), size, "items", {"source": "url", "base": "logo.gif"})
+                                for size in mode["sizes"]])
+        full = self.full()
+        full["zilloscope"]["icons"] = {"base_url": "http://ha.local:8123/local/icons"}
+        full["zilloscope_mode"].append({"platform": name("tiles"), "name": "tiles", "sizes": [16, 48]})
+        with self.assertRaisesRegex(cv.Invalid, "icon 'logo.gif' is drawn at two sizes"):
+            registry.icon_uses(full)
 
     def test_a_kept_icon_needs_the_page(self):
         full = self.tiles(self.full(), ("mine", {"source": "storage"}), ("card", {"source": "sd"}))
@@ -209,8 +246,8 @@ class UsedIcons(Registered):
         registry.check_kept_icons(full)  # its storage and its card reader: the hardware's YAML
 
     def test_a_missing_file_says_where_it_is_named(self):
-        with self.assertRaisesRegex(cv.Invalid, "effect badge0: icon: icon 'nothing_16': no file"):
-            registry.loaded_icons(self.full({"icon": "nothing"}))
+        with self.assertRaisesRegex(cv.Invalid, "effect badge0: icon: icon 'nothing_16': no file nothing_16.gif in"):
+            registry.loaded_icons(self.full({"icon": "nothing_16.gif"}))
 
     def test_the_default_folder_is_the_projects_assets(self):
         self.assertEqual(icons.icons_dir({}, "/p/esphome/devices/p.yaml"), Path("/p/assets/icons").resolve())
@@ -218,12 +255,12 @@ class UsedIcons(Registered):
     def test_fingerprint(self):
         without = registry.configuration(self.full({}))
         self.assertEqual(without.icons, [])
-        first = registry.configuration(self.full({"icon": "test_blink"}))
+        first = registry.configuration(self.full({"icon": "test_blink_16.gif"}))
         self.assertNotEqual(first.fingerprint, without.fingerprint)
-        self.assertEqual(registry.configuration(self.full({"icon": "test_blink"})).fingerprint, first.fingerprint)
+        self.assertEqual(registry.configuration(self.full({"icon": "test_blink_16.gif"})).fingerprint, first.fingerprint)
         # another drawing in the same file: another fingerprint
         Image.new("RGBA", (16, 16), (255, 0, 0, 255)).save(self.folder / "test_blink_16.gif")
-        self.assertNotEqual(registry.configuration(self.full({"icon": "test_blink"})).fingerprint, first.fingerprint)
+        self.assertNotEqual(registry.configuration(self.full({"icon": "test_blink_16.gif"})).fingerprint, first.fingerprint)
 
 
 if __name__ == "__main__":
