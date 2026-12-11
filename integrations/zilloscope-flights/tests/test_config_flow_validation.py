@@ -17,7 +17,7 @@ async def test_validate_adsb_fi_success(hass, aioclient_mock) -> None:
     hass.config.latitude = 51.47
     hass.config.longitude = -0.46
     aioclient_mock.get(
-        "https://opendata.adsb.fi/api/v3/lat/51.47/lon/-0.46/dist/27",
+        "https://opendata.adsb.fi/api/v3/lat/51.47/lon/-0.46/dist/28",
         json={"ac": [{"hex": "abc"}], "total": 1, "now": 1_700_000_000_000},
     )
 
@@ -33,7 +33,7 @@ async def test_validate_adsb_fi_missing_ac(hass, aioclient_mock) -> None:
     hass.config.latitude = 51.47
     hass.config.longitude = -0.46
     aioclient_mock.get(
-        "https://opendata.adsb.fi/api/v3/lat/51.47/lon/-0.46/dist/27",
+        "https://opendata.adsb.fi/api/v3/lat/51.47/lon/-0.46/dist/28",
         json={"total": 0, "now": 1_700_000_000_000},
     )
 
@@ -46,7 +46,7 @@ async def test_validate_adsb_fi_http_error(hass, aioclient_mock) -> None:
     hass.config.latitude = 51.47
     hass.config.longitude = -0.46
     aioclient_mock.get(
-        "https://opendata.adsb.fi/api/v3/lat/51.47/lon/-0.46/dist/27",
+        "https://opendata.adsb.fi/api/v3/lat/51.47/lon/-0.46/dist/28",
         status=500,
     )
 
@@ -59,7 +59,7 @@ async def test_validate_airplanes_live_success(hass, aioclient_mock) -> None:
     hass.config.latitude = 60.3179
     hass.config.longitude = 24.9496
     aioclient_mock.get(
-        "https://api.airplanes.live/v2/point/60.3179/24.9496/13",
+        "https://api.airplanes.live/v2/point/60.32/24.95/15",
         json={"ac": [{"hex": "def"}], "total": 1, "now": 1_700_000_000_000},
     )
 
@@ -74,7 +74,7 @@ async def test_validate_airplanes_live_ac_not_list(hass, aioclient_mock) -> None
     hass.config.latitude = 60.3179
     hass.config.longitude = 24.9496
     aioclient_mock.get(
-        "https://api.airplanes.live/v2/point/60.3179/24.9496/13",
+        "https://api.airplanes.live/v2/point/60.32/24.95/15",
         json={"ac": "not-a-list", "total": 0},
     )
 
@@ -87,7 +87,7 @@ async def test_validate_airplanes_live_connection_error(hass, aioclient_mock) ->
     hass.config.latitude = 60.3179
     hass.config.longitude = 24.9496
     aioclient_mock.get(
-        "https://api.airplanes.live/v2/point/60.3179/24.9496/13",
+        "https://api.airplanes.live/v2/point/60.32/24.95/15",
         exc=ClientError("boom"),
     )
 

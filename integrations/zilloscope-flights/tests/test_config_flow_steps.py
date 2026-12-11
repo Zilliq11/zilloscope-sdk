@@ -28,7 +28,7 @@ async def test_step_config_adsb_fi_success(hass, aioclient_mock) -> None:
     hass.config.latitude = 51.47
     hass.config.longitude = -0.46
     aioclient_mock.get(
-        "https://opendata.adsb.fi/api/v3/lat/51.47/lon/-0.46/dist/27",
+        "https://opendata.adsb.fi/api/v3/lat/51.47/lon/-0.46/dist/28",
         json={"ac": [{"hex": "abc"}], "total": 1, "now": 1_700_000_000},
     )
     flow = make_flow(hass, SOURCE_TYPE_ADSB_FI)
@@ -47,7 +47,7 @@ async def test_step_config_airplanes_live_success(hass, aioclient_mock) -> None:
     hass.config.latitude = 51.47
     hass.config.longitude = -0.46
     aioclient_mock.get(
-        "https://api.airplanes.live/v2/point/51.47/-0.46/27",
+        "https://api.airplanes.live/v2/point/51.47/-0.46/28",
         json={"ac": [{"hex": "abc"}], "total": 1, "now": 1_700_000_000},
     )
     flow = make_flow(hass, SOURCE_TYPE_AIRPLANES_LIVE)
@@ -65,7 +65,7 @@ async def test_step_config_adsb_fi_invalid_data(hass, aioclient_mock) -> None:
     hass.config.latitude = 51.47
     hass.config.longitude = -0.46
     aioclient_mock.get(
-        "https://opendata.adsb.fi/api/v3/lat/51.47/lon/-0.46/dist/27",
+        "https://opendata.adsb.fi/api/v3/lat/51.47/lon/-0.46/dist/28",
         json={"total": 0},  # missing ac
     )
     flow = make_flow(hass, SOURCE_TYPE_ADSB_FI)

@@ -7,12 +7,11 @@ from typing import Any
 from homeassistant.components.device_tracker import SourceType
 from homeassistant.components.device_tracker.config_entry import TrackerEntity
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
-from .coordinator import ADSBDataUpdateCoordinator, ZilloscopeFlightsConfigEntry
+from .coordinator import ADSBDataUpdateCoordinator, ZilloscopeFlightsConfigEntry, device_info
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -61,13 +60,7 @@ class ADSBAircraftDeviceTracker(CoordinatorEntity, TrackerEntity):
         self.hex_code = hex_code
 
         self._attr_unique_id = f"{config_entry.entry_id}_tracker_{hex_code}"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, config_entry.entry_id)},
-            name=f"Zilloscope Flights ({coordinator.url})",
-            manufacturer="Zilloscope",
-            model="Aircraft Tracker",
-            configuration_url=coordinator.url,
-        )
+        self._attr_device_info = device_info(coordinator, config_entry)
         self.entity_id = f"device_tracker.zilloscope_flights_{hex_code.lower()}"
 
     @property

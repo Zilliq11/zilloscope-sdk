@@ -6,12 +6,11 @@ from typing import Any
 
 from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
-from .coordinator import ADSBDataUpdateCoordinator, ZilloscopeFlightsConfigEntry
+from .coordinator import ADSBDataUpdateCoordinator, ZilloscopeFlightsConfigEntry, device_info
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -37,6 +36,8 @@ async def async_setup_entry(
 class ADSBBinarySensorBase(CoordinatorEntity, BinarySensorEntity):
     """Base class for ADSB binary sensors."""
 
+    _attr_has_entity_name = True
+
     def __init__(
         self,
         coordinator: ADSBDataUpdateCoordinator,
@@ -49,13 +50,7 @@ class ADSBBinarySensorBase(CoordinatorEntity, BinarySensorEntity):
         self.sensor_type = sensor_type
 
         self._attr_unique_id = f"{config_entry.entry_id}_{sensor_type}"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, config_entry.entry_id)},
-            name=f"Zilloscope Flights ({coordinator.url})",
-            manufacturer="Zilloscope",
-            model="Aircraft Tracker",
-            configuration_url=coordinator.url,
-        )
+        self._attr_device_info = device_info(coordinator, config_entry)
 
 
 class ADSBAircraftNearbyBinarySensor(ADSBBinarySensorBase):

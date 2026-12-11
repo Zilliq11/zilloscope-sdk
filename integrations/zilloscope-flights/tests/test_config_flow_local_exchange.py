@@ -98,7 +98,7 @@ async def test_validate_adsbexchange_success(hass, aioclient_mock) -> None:
     hass.config.latitude = 51.47
     hass.config.longitude = -0.46
     aioclient_mock.get(
-        "https://adsbexchange.com/api/aircraft/json/lat/51.47/lon/-0.46/dist/27/",
+        "https://adsbexchange.com/api/aircraft/json/lat/51.47/lon/-0.46/dist/28/",
         json={"ac": [{"hex": "abc"}], "now": 1_700_000_000},
     )
 
@@ -113,7 +113,7 @@ async def test_validate_adsbexchange_unauthorized(hass, aioclient_mock) -> None:
     hass.config.latitude = 51.47
     hass.config.longitude = -0.46
     aioclient_mock.get(
-        "https://adsbexchange.com/api/aircraft/json/lat/51.47/lon/-0.46/dist/27/",
+        "https://adsbexchange.com/api/aircraft/json/lat/51.47/lon/-0.46/dist/28/",
         status=401,
     )
 
@@ -126,7 +126,7 @@ async def test_validate_adsbexchange_aircraft_key(hass, aioclient_mock) -> None:
     hass.config.latitude = 51.47
     hass.config.longitude = -0.46
     aioclient_mock.get(
-        "https://adsbexchange.com/api/aircraft/json/lat/51.47/lon/-0.46/dist/27/",
+        "https://adsbexchange.com/api/aircraft/json/lat/51.47/lon/-0.46/dist/28/",
         json={"aircraft": [{"hex": "xyz"}], "now": 1_700_000_000},
     )
 

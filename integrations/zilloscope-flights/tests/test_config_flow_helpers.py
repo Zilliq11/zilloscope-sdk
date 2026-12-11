@@ -51,7 +51,7 @@ def test_build_adsb_lol_url(hass) -> None:
 
     url = _build_adsb_lol_url(hass, radius=50, is_metric=True)
 
-    assert url == "https://api.adsb.lol/v2/lat/51.47/lon/-0.46/dist/27"
+    assert url == "https://api.adsb.lol/v2/lat/51.47/lon/-0.46/dist/28"
 
 
 def test_build_adsbexchange_url(hass) -> None:
@@ -61,7 +61,7 @@ def test_build_adsbexchange_url(hass) -> None:
 
     url = _build_adsbexchange_url(hass, radius=50, is_metric=True)
 
-    assert url == "https://adsbexchange.com/api/aircraft/json/lat/51.47/lon/-0.46/dist/27/"
+    assert url == "https://adsbexchange.com/api/aircraft/json/lat/51.47/lon/-0.46/dist/28/"
 
 
 async def test_config_flow_user_shows_all_sources(hass) -> None:

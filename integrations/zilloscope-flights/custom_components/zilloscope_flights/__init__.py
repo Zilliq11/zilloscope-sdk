@@ -11,7 +11,7 @@ from .coordinator import ADSBDataUpdateCoordinator, ZilloscopeFlightsConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.DEVICE_TRACKER]
+PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.DEVICE_TRACKER, Platform.SWITCH]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ZilloscopeFlightsConfigEntry) -> bool:

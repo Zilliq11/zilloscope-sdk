@@ -20,9 +20,22 @@ import time
 
 from .contract import Reading, write
 from .flights import build_reading
+from .sources import (
+    KEYLESS,
+    NAMES,
+    ONLINE,
+    Scheduler,
+    answer_planes,
+    merge,
+    online_url,
+    retry_after_s,
+)
 from .const import (
     DOMAIN,
     CONF_FACING,
+    CONF_EXTRA_SOURCES,
+    CONF_LATITUDE,
+    CONF_LONGITUDE,
     DEFAULT_FACING,
     CONF_SOURCE_TYPE,
     CONF_HOST,
@@ -105,6 +118,32 @@ def haversine_distance(lat1: float, lon1: float, lat2: float, lon2: float) -> fl
 type ZilloscopeFlightsConfigEntry = ConfigEntry[ADSBDataUpdateCoordinator]
 
 
+class SourceRefused(UpdateFailed):
+    """A source answered 429: it refuses requests for now."""
+
+    def __init__(self, retry_after: float | None) -> None:
+        super().__init__("HTTP 429")
+        self.retry_after_s = retry_after
+
+
+def device_info(coordinator: "ADSBDataUpdateCoordinator", config_entry: ConfigEntry):
+    """The entry's device, shared by its entities: no position in its name nor its link."""
+    from homeassistant.helpers.device_registry import DeviceInfo
+
+    return DeviceInfo(
+        identifiers={(DOMAIN, config_entry.entry_id)},
+        name="Zilloscope Flights",
+        manufacturer="Zilloscope",
+        model="Aircraft Tracker",
+        configuration_url=coordinator.configuration_url,
+    )
+
+
+def default_extra_sources(main: str) -> list[str]:
+    """The additional sources of a new entry: the online ones without a key, but for a local receiver alone."""
+    return [] if main == SOURCE_TYPE_LOCAL else [s for s in KEYLESS if s != main]
+
+
 class ADSBDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Class to manage fetching ADSB aircraft data."""
 
@@ -133,6 +172,9 @@ class ADSBDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._tracked_hex: str | None = None
         self.limited_until_ms: int | None = None
         self.reading_enabled = True
+
+        # Which source to ask at each update (sources.py)
+        self._scheduler = Scheduler(self.sources)
 
         # Route lookup rate-limit / throttling state
         self._route_bulk_last_call: float = 0.0
@@ -186,8 +228,18 @@ class ADSBDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     @property
     def home_location(self) -> tuple[float, float]:
-        """Return the Home Assistant configured home location."""
+        """Return the position the perimeter is around: the integration's own, else Home Assistant's home."""
+        lat = self._get_config_value(CONF_LATITUDE, None)
+        lon = self._get_config_value(CONF_LONGITUDE, None)
+        if isinstance(lat, (int, float)) and isinstance(lon, (int, float)):
+            return (float(lat), float(lon))
         return (self.hass.config.latitude, self.hass.config.longitude)
+
+    @property
+    def sources(self) -> list[str]:
+        """The sources read: the main one, then the additional online ones without a key (sources.py)."""
+        extra = self._get_config_value(CONF_EXTRA_SOURCES, default_extra_sources(self.source_type))
+        return [self.source_type] + [s for s in extra if s in KEYLESS and s != self.source_type]
 
     @property
     def is_metric(self) -> bool:
@@ -241,8 +293,12 @@ class ADSBDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     @property
     def url(self) -> str:
-        """Construct and return the API URL based on source type."""
-        if self.source_type == SOURCE_TYPE_LOCAL:
+        """The main source's address (an online one asked for the rounded position, sources.py)."""
+        return self.url_for(self.source_type)
+
+    def url_for(self, source: str) -> str:
+        """A source's address."""
+        if source == SOURCE_TYPE_LOCAL:
             scheme = self._get_config_value(CONF_SCHEME, DEFAULT_SCHEME)
             host = self._get_config_value(CONF_HOST, "").strip()
             port = self._get_config_value(CONF_PORT, DEFAULT_PORT)
@@ -256,54 +312,24 @@ class ADSBDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             ):
                 return f"{scheme}://{host}{path}"
             return f"{scheme}://{host}:{port}{path}"
-
-        elif self.source_type == SOURCE_TYPE_ADSB_LOL:
-            home_lat, home_lon = self.home_location
-            radius_nm = self._radius_nm()
-            path = ADSB_LOL_API_PATH_TEMPLATE.format(
-                lat=home_lat,
-                lon=home_lon,
-                dist=f"{radius_nm:.0f}",
-            )
-            return f"{ADSB_LOL_API_SCHEME}://{ADSB_LOL_API_HOST}{path}"
-
-        elif self.source_type == SOURCE_TYPE_ADSB_FI:
-            home_lat, home_lon = self.home_location
-            radius_nm = self._radius_nm()
-            path = ADSB_FI_API_PATH_TEMPLATE.format(
-                lat=home_lat,
-                lon=home_lon,
-                dist=f"{radius_nm:.0f}",
-            )
-            return f"{ADSB_FI_API_SCHEME}://{ADSB_FI_API_HOST}{path}"
-
-        elif self.source_type == SOURCE_TYPE_AIRPLANES_LIVE:
-            home_lat, home_lon = self.home_location
-            radius_nm = self._radius_nm()
-            path = AIRPLANES_LIVE_API_PATH_TEMPLATE.format(
-                lat=home_lat,
-                lon=home_lon,
-                dist=f"{radius_nm:.0f}",
-            )
-            return f"{AIRPLANES_LIVE_API_SCHEME}://{AIRPLANES_LIVE_API_HOST}{path}"
-
-        elif self.source_type == SOURCE_TYPE_ADSBEXCHANGE:
-            home_lat, home_lon = self.home_location
-            radius_nm = self._radius_nm()
-            path = ADSBEXCHANGE_API_PATH_TEMPLATE.format(
-                lat=home_lat,
-                lon=home_lon,
-                dist=f"{radius_nm:.0f}",
-            )
-            return f"{ADSBEXCHANGE_API_SCHEME}://{ADSBEXCHANGE_API_HOST}{path}"
-
+        if source in ONLINE:
+            return online_url(source, self.home_location, self._radius_km())
         return ""
 
     @property
+    def configuration_url(self) -> str | None:
+        """The device's link: a local receiver's page; none for an online source (its address holds the position)."""
+        return self.url if self.source_type == SOURCE_TYPE_LOCAL else None
+
+    @property
     def _api_headers(self) -> dict[str, str]:
+        """Return the main source's headers."""
+        return self.headers_for(self.source_type)
+
+    def headers_for(self, source: str) -> dict[str, str]:
         """Return API headers including identification and auth when needed."""
         headers = {"User-Agent": DEFAULT_USER_AGENT}
-        if self.source_type == SOURCE_TYPE_ADSBEXCHANGE:
+        if source == SOURCE_TYPE_ADSBEXCHANGE:
             api_key = self._get_config_value(CONF_API_KEY, "")
             if api_key:
                 headers["api-auth"] = api_key
@@ -311,8 +337,12 @@ class ADSBDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     @property
     def _verify_ssl(self) -> bool:
+        """Return whether to verify SSL for the main source."""
+        return self._verify_ssl_for(self.source_type)
+
+    def _verify_ssl_for(self, source: str) -> bool:
         """Return whether to verify SSL."""
-        if self.source_type == SOURCE_TYPE_LOCAL:
+        if source == SOURCE_TYPE_LOCAL:
             return self._get_config_value(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL)
         return True
 
@@ -320,14 +350,20 @@ class ADSBDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Sanitize URL for logging by removing coordinates."""
         sanitized = re.sub(r"/lat/[^/]+", "/lat/XXX", url)
         sanitized = re.sub(r"/lon/[^/]+", "/lon/XXX", sanitized)
+        sanitized = re.sub(r"/point/[^/]+/[^/]+", "/point/XXX/XXX", sanitized)
         return sanitized
 
     async def _async_fetch_data(
-        self, url: str, headers: dict[str, str] | None = None
+        self,
+        url: str,
+        headers: dict[str, str] | None = None,
+        retries: int = MAX_RETRIES,
+        verify_ssl: bool | None = None,
     ) -> dict[str, Any]:
-        """Fetch data from URL with retry logic and improved timeout handling."""
+        """Fetch data from URL with retry logic and improved timeout handling. A 429 raises SourceRefused, with the
+        time its Retry-After asks for."""
         session = async_get_clientsession(
-            self.hass, verify_ssl=self._verify_ssl
+            self.hass, verify_ssl=self._verify_ssl if verify_ssl is None else verify_ssl
         )
         sanitized_url = self._sanitize_url(url)
         request_headers = {"User-Agent": DEFAULT_USER_AGENT}
@@ -337,7 +373,7 @@ class ADSBDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         last_error: Exception | None = None
         retry_delay: int | None = None
 
-        for attempt in range(MAX_RETRIES + 1):
+        for attempt in range(retries + 1):
             retry_delay = None
             try:
                 async with asyncio.timeout(DEFAULT_TIMEOUT):
@@ -345,7 +381,12 @@ class ADSBDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         url, headers=request_headers
                     ) as response:
                         if response.status == 200:
-                            return await response.json()
+                            return await response.json(content_type=None)
+
+                        if response.status == 429:
+                            raise SourceRefused(
+                                retry_after_s(response.headers.get("Retry-After"), time.time())
+                            )
 
                         # Don't retry on client errors (4xx)
                         if 400 <= response.status < 500:
@@ -365,20 +406,20 @@ class ADSBDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                             response.status,
                             sanitized_url,
                             attempt + 1,
-                            MAX_RETRIES + 1,
+                            retries + 1,
                             RETRY_BACKOFF[attempt],
                         )
                         retry_delay = RETRY_BACKOFF[attempt]
 
             except asyncio.TimeoutError as err:
                 last_error = err
-                if attempt < MAX_RETRIES:
+                if attempt < retries:
                     _LOGGER.warning(
                         "Timeout fetching ADSB data from %s (attempt %d/%d), "
                         "retrying in %ds",
                         sanitized_url,
                         attempt + 1,
-                        MAX_RETRIES + 1,
+                        retries + 1,
                         RETRY_BACKOFF[attempt],
                     )
                     retry_delay = RETRY_BACKOFF[attempt]
@@ -386,7 +427,7 @@ class ADSBDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     _LOGGER.error(
                         "Timeout fetching ADSB data from %s after %d attempts",
                         sanitized_url,
-                        MAX_RETRIES + 1,
+                        retries + 1,
                     )
                     raise UpdateFailed(
                         f"Timeout fetching ADSB data from {sanitized_url}"
@@ -394,13 +435,13 @@ class ADSBDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
             except aiohttp.ClientError as err:
                 last_error = err
-                if attempt < MAX_RETRIES:
+                if attempt < retries:
                     _LOGGER.warning(
                         "Connection error from %s (attempt %d/%d): %s, "
                         "retrying in %ds",
                         sanitized_url,
                         attempt + 1,
-                        MAX_RETRIES + 1,
+                        retries + 1,
                         err,
                         RETRY_BACKOFF[attempt],
                     )
@@ -410,7 +451,7 @@ class ADSBDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         f"Error fetching ADSB data from {sanitized_url}: {err}"
                     ) from err
 
-            if retry_delay is not None:
+            if retry_delay is not None and attempt < retries:
                 await asyncio.sleep(retry_delay)
 
         # All retries exhausted for server errors
@@ -847,7 +888,10 @@ class ADSBDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def _async_update_data(self) -> dict[str, Any]:
         """Fetch aircraft data from the configured source, and the reading of the flights contract."""
-        result = await self._async_update_source()
+        if not self.reading_enabled:
+            self._tracked_hex = None
+            return {"aircraft": [], "aircraft_count": 0, "last_update": None, "radius_km": self._radius_km()}
+        result = dict(await self._async_update_source())
         last = result.get("last_update")
         time_ms = int(round(last * 1000)) if isinstance(last, (int, float)) and last > 0 else int(time.time() * 1000)
         built = build_reading(result["aircraft"], self.home_location, time_ms, self._radius_km(), self._tracked_hex,
@@ -879,54 +923,47 @@ class ADSBDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return write(self.contract_reading())
 
     async def _async_update_source(self) -> dict[str, Any]:
-        """Fetch aircraft data from the configured source."""
-        # Ensure metadata databases are loaded
+        """Read the sources whose turn it is (sources.Scheduler): a local receiver every time, one online source,
+        the next one when it fails; their aircraft merged by address and kept within the perimeter."""
         await self._async_load_databases()
 
-        if self.source_type == SOURCE_TYPE_LOCAL:
-            return await self._update_local()
-        elif self.source_type == SOURCE_TYPE_ADSB_LOL:
-            return await self._update_adsb_lol()
-        elif self.source_type == SOURCE_TYPE_ADSB_FI:
-            return await self._update_adsb_fi()
-        elif self.source_type == SOURCE_TYPE_AIRPLANES_LIVE:
-            return await self._update_airplanes_live()
-        elif self.source_type == SOURCE_TYPE_ADSBEXCHANGE:
-            return await self._update_adsbexchange()
-        else:
-            raise UpdateFailed(f"Unknown source type: {self.source_type}")
+        now_s = time.time()
+        now_ms = int(now_s * 1000)
+        local, online = self._scheduler.plan(now_ms)
+        answers: list[tuple[list[dict[str, Any]], float]] = []
+        errors: list[str] = []
+        for source in local:
+            answer = await self._async_read_source(source, now_ms, now_s, errors)
+            if answer is not None:
+                answers.append(answer)
+        for source in online:
+            answer = await self._async_read_source(source, now_ms, now_s, errors)
+            if answer is not None:
+                answers.append(answer)
+                break
+        self.limited_until_ms = self._scheduler.limited_until_ms(now_ms)
 
-    async def _update_local(self) -> dict[str, Any]:
-        """Fetch data from a local dump1090 / tar1090 source."""
-        data = await self._async_fetch_data(self.url)
+        if not answers:
+            set_aside = any(
+                self._scheduler.health[s].blocked_until_ms > now_ms for s in self.sources
+            )
+            if not errors and not set_aside and self.data is not None:
+                # Every source waits for its rate limit: nothing new, and nothing wrong.
+                return self.data
+            raise UpdateFailed("; ".join(errors) or "every source is set aside")
 
-        if "aircraft" not in data:
-            raise UpdateFailed("Invalid ADSB data: missing aircraft array")
-
+        planes, when = merge(answers)
         home_lat, home_lon = self.home_location
         radius_km = self._radius_km()
-
-        aircraft_list = data["aircraft"]
         processed_aircraft = []
-
-        for plane in aircraft_list:
-            lat = plane.get("lat")
-            lon = plane.get("lon")
-
-            if lat is None or lon is None:
+        for plane in planes:
+            lat, lon = plane.get("lat"), plane.get("lon")
+            if not isinstance(lat, (int, float)) or not isinstance(lon, (int, float)):
                 continue
-
             distance_km = haversine_distance(home_lat, home_lon, lat, lon)
-
-            if distance_km > radius_km:
+            if distance_km > radius_km or not self._is_above_min_altitude(plane):
                 continue
-
-            if not self._is_above_min_altitude(plane):
-                continue
-
-            processed_aircraft.append(
-                self._process_aircraft(plane, distance_km)
-            )
+            processed_aircraft.append(self._process_aircraft(plane, distance_km))
 
         processed_aircraft.sort(key=lambda x: x["distance_km"])
 
@@ -935,217 +972,39 @@ class ADSBDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return {
             "aircraft": processed_aircraft,
             "aircraft_count": len(processed_aircraft),
-            "last_update": data.get("now"),
-            "total_messages": data.get("messages", 0),
-            "home_latitude": home_lat,
-            "home_longitude": home_lon,
+            "last_update": when,
             "radius_km": radius_km,
         }
 
-    async def _update_adsb_lol(self) -> dict[str, Any]:
-        """Fetch data from adsb.lol API."""
-        data = await self._async_fetch_data(self.url)
-
-        if "ac" not in data:
-            raise UpdateFailed("Invalid ADSB data: missing ac array")
-
-        aircraft_list = data["ac"]
-        processed_aircraft = []
-
-        for plane in aircraft_list:
-            if not self._is_above_min_altitude(plane):
-                continue
-
-            dst_nm = plane.get("dst")
-            if dst_nm is None:
-                # Fallback to haversine if dst missing
-                lat = plane.get("lat")
-                lon = plane.get("lon")
-                if lat is None or lon is None:
-                    continue
-                home_lat, home_lon = self.home_location
-                distance_km = haversine_distance(
-                    home_lat, home_lon, lat, lon
-                )
-            else:
-                distance_km = dst_nm * NM_TO_KM
-
-            processed_aircraft.append(
-                self._process_aircraft(plane, distance_km)
+    async def _async_read_source(
+        self, source: str, now_ms: int, now_s: float, errors: list[str]
+    ) -> tuple[list[dict[str, Any]], float] | None:
+        """One source's aircraft and time, or None when it fails or refuses (the scheduler is told)."""
+        name = NAMES.get(source, source)
+        try:
+            data = await self._async_fetch_data(
+                self.url_for(source),
+                headers=self.headers_for(source),
+                retries=0,
+                verify_ssl=self._verify_ssl_for(source),
             )
+            answer = answer_planes(data, now_s)
+        except SourceRefused as err:
+            self._scheduler.refused(source, now_ms, err.retry_after_s)
+            errors.append(f"{name}: limited")
+            _LOGGER.warning("%s refuses requests (429) for now", name)
+            return None
+        except (UpdateFailed, ValueError) as err:  # Malformed, or a body that is not JSON
+            self._scheduler.failed(source, now_ms)
+            errors.append(f"{name}: {err}")
+            _LOGGER.warning("%s failed: %s", name, err)
+            return None
+        self._scheduler.succeeded(source, now_ms)
+        return answer
 
-        processed_aircraft.sort(key=lambda x: x["distance_km"])
-
-        await self._enrich_routes(processed_aircraft)
-
-        now = data.get("now")
-        if now and now > 1e10:
-            # adsb.lol returns timestamp in milliseconds
-            now = now / 1000.0
-
-        return {
-            "aircraft": processed_aircraft,
-            "aircraft_count": len(processed_aircraft),
-            "last_update": now,
-            "total_messages": data.get("total", 0),
-            "home_latitude": self.hass.config.latitude,
-            "home_longitude": self.hass.config.longitude,
-            "radius_km": self._radius_km(),
-        }
-
-    async def _update_adsb_fi(self) -> dict[str, Any]:
-        """Fetch data from adsb.fi Open Data API."""
-        data = await self._async_fetch_data(self.url)
-
-        if "ac" not in data:
-            raise UpdateFailed("Invalid ADSB data: missing ac array")
-
-        aircraft_list = data["ac"]
-        processed_aircraft = []
-
-        for plane in aircraft_list:
-            if not self._is_above_min_altitude(plane):
-                continue
-
-            dst_nm = plane.get("dst")
-            if dst_nm is None:
-                # Fallback to haversine if dst missing
-                lat = plane.get("lat")
-                lon = plane.get("lon")
-                if lat is None or lon is None:
-                    continue
-                home_lat, home_lon = self.home_location
-                distance_km = haversine_distance(
-                    home_lat, home_lon, lat, lon
-                )
-            else:
-                distance_km = dst_nm * NM_TO_KM
-
-            processed_aircraft.append(
-                self._process_aircraft(plane, distance_km)
-            )
-
-        processed_aircraft.sort(key=lambda x: x["distance_km"])
-
-        await self._enrich_routes(processed_aircraft)
-
-        now = data.get("now")
-        if now and now > 1e10:
-            # adsb.fi returns timestamp in milliseconds
-            now = now / 1000.0
-
-        return {
-            "aircraft": processed_aircraft,
-            "aircraft_count": len(processed_aircraft),
-            "last_update": now,
-            "total_messages": data.get("total", 0),
-            "home_latitude": self.hass.config.latitude,
-            "home_longitude": self.hass.config.longitude,
-            "radius_km": self._radius_km(),
-        }
-
-    async def _update_airplanes_live(self) -> dict[str, Any]:
-        """Fetch data from airplanes.live API."""
-        data = await self._async_fetch_data(self.url)
-
-        if "ac" not in data:
-            raise UpdateFailed("Invalid ADSB data: missing ac array")
-
-        aircraft_list = data["ac"]
-        processed_aircraft = []
-
-        for plane in aircraft_list:
-            if not self._is_above_min_altitude(plane):
-                continue
-
-            dst_nm = plane.get("dst")
-            if dst_nm is None:
-                # Fallback to haversine if dst missing
-                lat = plane.get("lat")
-                lon = plane.get("lon")
-                if lat is None or lon is None:
-                    continue
-                home_lat, home_lon = self.home_location
-                distance_km = haversine_distance(
-                    home_lat, home_lon, lat, lon
-                )
-            else:
-                distance_km = dst_nm * NM_TO_KM
-
-            processed_aircraft.append(
-                self._process_aircraft(plane, distance_km)
-            )
-
-        processed_aircraft.sort(key=lambda x: x["distance_km"])
-
-        await self._enrich_routes(processed_aircraft)
-
-        now = data.get("now")
-        if now and now > 1e10:
-            # airplanes.live returns timestamp in milliseconds
-            now = now / 1000.0
-
-        return {
-            "aircraft": processed_aircraft,
-            "aircraft_count": len(processed_aircraft),
-            "last_update": now,
-            "total_messages": data.get("total", 0),
-            "home_latitude": self.hass.config.latitude,
-            "home_longitude": self.hass.config.longitude,
-            "radius_km": self._radius_km(),
-        }
-
-    async def _update_adsbexchange(self) -> dict[str, Any]:
-        """Fetch data from ADS-B Exchange API."""
-        data = await self._async_fetch_data(self.url, headers=self._api_headers)
-
-        aircraft_key = "ac" if "ac" in data else "aircraft"
-        if aircraft_key not in data:
-            raise UpdateFailed(
-                f"Invalid ADSB data: missing {aircraft_key} array"
-            )
-
-        aircraft_list = data[aircraft_key]
-        processed_aircraft = []
-
-        for plane in aircraft_list:
-            if not self._is_above_min_altitude(plane):
-                continue
-
-            dst_nm = plane.get("dst")
-            if dst_nm is None:
-                lat = plane.get("lat")
-                lon = plane.get("lon")
-                if lat is None or lon is None:
-                    continue
-                home_lat, home_lon = self.home_location
-                distance_km = haversine_distance(
-                    home_lat, home_lon, lat, lon
-                )
-            else:
-                distance_km = dst_nm * NM_TO_KM
-
-            processed_aircraft.append(
-                self._process_aircraft(plane, distance_km)
-            )
-
-        processed_aircraft.sort(key=lambda x: x["distance_km"])
-
-        await self._enrich_routes(processed_aircraft)
-
-        now = data.get("now")
-        if now and now > 1e10:
-            now = now / 1000.0
-
-        return {
-            "aircraft": processed_aircraft,
-            "aircraft_count": len(processed_aircraft),
-            "last_update": now,
-            "total_messages": data.get("total", 0),
-            "home_latitude": self.hass.config.latitude,
-            "home_longitude": self.hass.config.longitude,
-            "radius_km": self._radius_km(),
-        }
+    def sources_summary(self) -> dict[str, Any]:
+        """Each source's state, requests and errors."""
+        return self._scheduler.summary(int(time.time() * 1000))
 
     async def _enrich_routes(self, aircraft_list: list[dict[str, Any]]) -> None:
         """Lookup and attach route info to processed aircraft."""

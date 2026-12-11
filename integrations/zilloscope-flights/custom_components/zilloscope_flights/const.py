@@ -31,6 +31,11 @@ CONF_API_KEY = "api_key"
 CONF_ENABLE_ROUTES = "enable_routes"
 CONF_MIN_ALTITUDE = "min_altitude"
 CONF_FACING = "facing"
+# The additional online sources read in turn with the main one (sources.KEYLESS).
+CONF_EXTRA_SOURCES = "extra_sources"
+# The position the perimeter is around; Home Assistant's home without it.
+CONF_LATITUDE = "latitude"
+CONF_LONGITUDE = "longitude"
 
 # Source types
 SOURCE_TYPE_LOCAL = "local"
@@ -46,6 +51,7 @@ SENSOR_NEAREST_AIRCRAFT = "nearest_aircraft"
 # The flights contract for the Zilloscope displays (contract.py), as an attribute out of the recorder.
 SENSOR_DISPLAY_FEED = "display_feed"
 ATTR_CONTRACT = "contract"
+SWITCH_READING = "reading"
 
 # Default values
 DEFAULT_SOURCE_TYPE = SOURCE_TYPE_ADSB_LOL

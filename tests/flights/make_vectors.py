@@ -106,7 +106,7 @@ def parse_cases() -> list:
     lines += parse_line("the writer: an airliner, a glider, a light aircraft on the ground; ordered by distance, "
                         "the tracked index following its aircraft (the closest airborne, as the integration chooses: "
                         "its tests build this text from a source's aircraft)",
-                        written(Reading(1765467000000, 40, "ok", tracked=1, aircraft=[AFR, GLIDER, LIGHT])))
+                        written(Reading(1765467000000, 50, "ok", tracked=1, aircraft=[AFR, GLIDER, LIGHT])))
     lines += parse_line("an emergency and a military aircraft; nothing tracked",
                         written(Reading(1765467010000, 80, "ok", aircraft=[EMERGENCY, MILITARY])))
     lines += parse_line("the source refuses until a time: limit and resume",

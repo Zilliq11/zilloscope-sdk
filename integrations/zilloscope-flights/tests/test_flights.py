@@ -80,7 +80,7 @@ def make_coordinator(hass, **options):
     hass.config.latitude, hass.config.longitude = HOME
     entry = MockConfigEntry(
         domain="zilloscope_flights",
-        data={"source_type": "adsb_lol", "radius": 40, "update_interval": 10, "enable_routes": True,
+        data={"source_type": "adsb_lol", "radius": 50, "update_interval": 10, "enable_routes": True,
               "min_altitude": 0, **options},
     )
     entry.add_to_hass(hass)
@@ -223,7 +223,7 @@ async def test_contract_while_the_source_fails(hass) -> None:
 async def test_contract_before_any_reading(hass) -> None:
     coordinator, _ = make_coordinator(hass)
     reading = contract.parse(coordinator.contract_text())
-    assert (reading.state, reading.radius_km, reading.aircraft) == ("ok", 40, [])
+    assert (reading.state, reading.radius_km, reading.aircraft) == ("ok", 50, [])
 
 
 async def test_tracked_kept_across_readings(hass) -> None:
@@ -246,7 +246,7 @@ async def test_display_feed_sensor(hass) -> None:
     assert "contract" in sensor._unrecorded_attributes
     assert sensor.native_value == 3
     text = sensor.extra_state_attributes["contract"]
-    assert text.startswith("v1;1765467000000;40;ok;;")
+    assert text.startswith("v1;1765467000000;50;ok;;")
     assert contract.parse(text).aircraft[contract.parse(text).tracked].hex == "39856f"  # facing north: the airliner
     await refresh(coordinator, error=UpdateFailed("HTTP 503"))
     assert sensor.available and contract.parse(sensor.extra_state_attributes["contract"]).state == "error"
@@ -256,7 +256,7 @@ async def test_display_feed_is_registered(hass) -> None:
     """The entity is created with the others, and its contract is out of the recorder."""
     hass.config.latitude, hass.config.longitude = HOME
     entry = MockConfigEntry(domain="zilloscope_flights",
-                            data={"source_type": "adsb_lol", "radius": 40, "update_interval": 10,
+                            data={"source_type": "adsb_lol", "radius": 50, "update_interval": 10,
                                   "enable_routes": False, "min_altitude": 0})
     entry.add_to_hass(hass)
     with (
@@ -267,4 +267,4 @@ async def test_display_feed_is_registered(hass) -> None:
         await hass.async_block_till_done()
     state = next(s for s in hass.states.async_all("sensor") if s.entity_id.endswith("display_feed"))
     assert state.state == "3"
-    assert state.attributes["contract"].startswith("v1;1765467000000;40;ok;;")
+    assert state.attributes["contract"].startswith("v1;1765467000000;50;ok;;")

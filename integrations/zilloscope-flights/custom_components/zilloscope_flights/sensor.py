@@ -6,7 +6,6 @@ from typing import Any
 
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -18,7 +17,7 @@ from .const import (
     SENSOR_DISPLAY_FEED,
     SENSOR_NEAREST_AIRCRAFT,
 )
-from .coordinator import ADSBDataUpdateCoordinator, ZilloscopeFlightsConfigEntry
+from .coordinator import ADSBDataUpdateCoordinator, ZilloscopeFlightsConfigEntry, device_info
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -42,7 +41,9 @@ async def async_setup_entry(
 
 
 class ADSBSensorBase(CoordinatorEntity, SensorEntity):
-    """Base class for ADSB sensors."""
+    """Base class for ADSB sensors: named under the device (sensor.zilloscope_flights_<name>)."""
+
+    _attr_has_entity_name = True
 
     def __init__(
         self,
@@ -56,13 +57,7 @@ class ADSBSensorBase(CoordinatorEntity, SensorEntity):
         self.sensor_type = sensor_type
 
         self._attr_unique_id = f"{config_entry.entry_id}_{sensor_type}"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, config_entry.entry_id)},
-            name=f"Zilloscope Flights ({coordinator.url})",
-            manufacturer="Zilloscope",
-            model="Aircraft Tracker",
-            configuration_url=coordinator.url,
-        )
+        self._attr_device_info = device_info(coordinator, config_entry)
 
 
 class ADSBClosestAircraftSensor(ADSBSensorBase):
@@ -139,12 +134,9 @@ class ADSBAircraftCountSensor(ADSBSensorBase):
             return {"status": "No data"}
 
         return {
-            "total_messages": self.coordinator.data.get("total_messages", 0),
             "last_update": self.coordinator.data.get("last_update"),
-            "home_latitude": self.coordinator.data.get("home_latitude"),
-            "home_longitude": self.coordinator.data.get("home_longitude"),
             "radius_km": round(self.coordinator.data.get("radius_km", 0), 1),
-            "source_url": self.coordinator.url,
+            "sources": self.coordinator.sources_summary(),
         }
 
 

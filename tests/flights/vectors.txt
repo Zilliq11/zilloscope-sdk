@@ -16,7 +16,7 @@
 #   sin | <degrees> | <sin x 16384> <cos x 16384>
 
 # the writer: an airliner, a glider, a light aircraft on the ground; ordered by distance, the tracked index following its aircraft (the closest airborne, as the integration chooses: its tests build this text from a source's aircraft)
-parse | v1;1765467000000;40;ok;;0\x0add1f07,18,-9,95,45,2600,200,FCLGS,F-CLGS,GLID,,,,B1,\x0a3a51c2,25,3,,,G,,,F-GHRT,DR40,,,,A1,\x0a39856f,-123,456,271,450,35000,-64,AFR1234,F-GKXA,A320,Air\sFrance,CDG,LIS,A3, | 1765467000000 40 ok - 0 3 / dd1f07 18 -9 95 45 2600 200 FCLGS F-CLGS GLID - - - B1 - / 3a51c2 25 3 - - G - - F-GHRT DR40 - - - A1 - / 39856f -123 456 271 450 35000 -64 AFR1234 F-GKXA A320 Air\sFrance CDG LIS A3 -
+parse | v1;1765467000000;50;ok;;0\x0add1f07,18,-9,95,45,2600,200,FCLGS,F-CLGS,GLID,,,,B1,\x0a3a51c2,25,3,,,G,,,F-GHRT,DR40,,,,A1,\x0a39856f,-123,456,271,450,35000,-64,AFR1234,F-GKXA,A320,Air\sFrance,CDG,LIS,A3, | 1765467000000 50 ok - 0 3 / dd1f07 18 -9 95 45 2600 200 FCLGS F-CLGS GLID - - - B1 - / 3a51c2 25 3 - - G - - F-GHRT DR40 - - - A1 - / 39856f -123 456 271 450 35000 -64 AFR1234 F-GKXA A320 Air\sFrance CDG LIS A3 -
 # an emergency and a military aircraft; nothing tracked
 parse | v1;1765467010000;80;ok;;\x0a4ca1f0,-100,180,160,290,9000,-1800,RYR81FD,EI-DWL,B738,Ryanair,STN,MAD,A3,E\x0a3b7543,-300,300,140,330,18000,0,CTM2041,F-RAJA,A400,French\sAir\sForce,EVX,TLS,A5,M | 1765467010000 80 ok - - 2 / 4ca1f0 -100 180 160 290 9000 -1800 RYR81FD EI-DWL B738 Ryanair STN MAD A3 E / 3b7543 -300 300 140 330 18000 0 CTM2041 F-RAJA A400 French\sAir\sForce EVX TLS A5 M
 # the source refuses until a time: limit and resume

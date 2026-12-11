@@ -13,6 +13,10 @@ from homeassistant.core import callback
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
+import homeassistant.helpers.config_validation as cv
+
+from .coordinator import default_extra_sources
+from .sources import KEYLESS, NAMES, online_url
 from .const import (
     DOMAIN,
     CONF_SOURCE_TYPE,
@@ -27,6 +31,9 @@ from .const import (
     CONF_ENABLE_ROUTES,
     CONF_MIN_ALTITUDE,
     CONF_FACING,
+    CONF_EXTRA_SOURCES,
+    CONF_LATITUDE,
+    CONF_LONGITUDE,
     DEFAULT_FACING,
     SOURCE_TYPE_LOCAL,
     SOURCE_TYPE_ADSB_LOL,
@@ -117,66 +124,27 @@ def _build_local_url(data: dict[str, Any]) -> str:
 
 
 def _build_adsb_lol_url(hass: HomeAssistant, radius: int, is_metric: bool) -> str:
-    """Build the adsb.lol API URL from Home Assistant location."""
-    home_lat = hass.config.latitude
-    home_lon = hass.config.longitude
+    """The source's address around Home Assistant's home, rounded to about 1 km (sources.online_url)."""
     radius_km = radius if is_metric else radius * 1.60934
-    radius_nm = radius_km / NM_TO_KM
-
-    path = ADSB_LOL_API_PATH_TEMPLATE.format(
-        lat=home_lat,
-        lon=home_lon,
-        dist=f"{radius_nm:.0f}",
-    )
-    return f"{ADSB_LOL_API_SCHEME}://{ADSB_LOL_API_HOST}{path}"
+    return online_url(SOURCE_TYPE_ADSB_LOL, (hass.config.latitude, hass.config.longitude), radius_km)
 
 
 def _build_adsb_fi_url(hass: HomeAssistant, radius: int, is_metric: bool) -> str:
-    """Build the adsb.fi Open Data API URL from Home Assistant location."""
-    home_lat = hass.config.latitude
-    home_lon = hass.config.longitude
+    """The source's address around Home Assistant's home, rounded to about 1 km (sources.online_url)."""
     radius_km = radius if is_metric else radius * 1.60934
-    radius_nm = radius_km / NM_TO_KM
-
-    path = ADSB_FI_API_PATH_TEMPLATE.format(
-        lat=home_lat,
-        lon=home_lon,
-        dist=f"{radius_nm:.0f}",
-    )
-    return f"{ADSB_FI_API_SCHEME}://{ADSB_FI_API_HOST}{path}"
+    return online_url(SOURCE_TYPE_ADSB_FI, (hass.config.latitude, hass.config.longitude), radius_km)
 
 
 def _build_airplanes_live_url(hass: HomeAssistant, radius: int, is_metric: bool) -> str:
-    """Build the airplanes.live API URL from Home Assistant location.
-
-    The API expects the radius in nautical miles.
-    """
-    home_lat = hass.config.latitude
-    home_lon = hass.config.longitude
+    """The source's address around Home Assistant's home, rounded to about 1 km (sources.online_url)."""
     radius_km = radius if is_metric else radius * 1.60934
-    radius_nm = radius_km / NM_TO_KM
-
-    path = AIRPLANES_LIVE_API_PATH_TEMPLATE.format(
-        lat=home_lat,
-        lon=home_lon,
-        dist=f"{radius_nm:.0f}",
-    )
-    return f"{AIRPLANES_LIVE_API_SCHEME}://{AIRPLANES_LIVE_API_HOST}{path}"
+    return online_url(SOURCE_TYPE_AIRPLANES_LIVE, (hass.config.latitude, hass.config.longitude), radius_km)
 
 
 def _build_adsbexchange_url(hass: HomeAssistant, radius: int, is_metric: bool) -> str:
-    """Build the ADS-B Exchange API URL from Home Assistant location."""
-    home_lat = hass.config.latitude
-    home_lon = hass.config.longitude
+    """The source's address around Home Assistant's home, rounded to about 1 km (sources.online_url)."""
     radius_km = radius if is_metric else radius * 1.60934
-    radius_nm = radius_km / NM_TO_KM
-
-    path = ADSBEXCHANGE_API_PATH_TEMPLATE.format(
-        lat=home_lat,
-        lon=home_lon,
-        dist=f"{radius_nm:.0f}",
-    )
-    return f"{ADSBEXCHANGE_API_SCHEME}://{ADSBEXCHANGE_API_HOST}{path}"
+    return online_url(SOURCE_TYPE_ADSBEXCHANGE, (hass.config.latitude, hass.config.longitude), radius_km)
 
 
 def _get_max_radius(hass: HomeAssistant | None) -> int:
@@ -496,6 +464,13 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             vol.Optional(CONF_MIN_ALTITUDE, default=DEFAULT_MIN_ALTITUDE)
         ] = vol.All(vol.Coerce(int), vol.Range(min=0, max=60000))
         schema_fields[vol.Optional(CONF_FACING, default=DEFAULT_FACING)] = vol.In(FACING_NAMES)
+        _add_place_and_sources(
+            schema_fields,
+            self._source_type,
+            self.hass.config.latitude,
+            self.hass.config.longitude,
+            default_extra_sources(self._source_type),
+        )
 
         # Build the actual voluptuous schema
         vol_schema = {}
@@ -507,6 +482,23 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             data_schema=vol.Schema(vol_schema),
             errors=errors,
         )
+
+
+def _add_place_and_sources(
+    schema_fields: dict, source_type: str, latitude: float, longitude: float, extra: list[str]
+) -> None:
+    """The position the perimeter is around (Home Assistant's home by default; the online sources are asked for it
+    rounded to about 1 km), and the online sources without a key read in turn with the main one."""
+    schema_fields[vol.Optional(CONF_LATITUDE, default=latitude)] = vol.All(
+        vol.Coerce(float), vol.Range(min=-90, max=90)
+    )
+    schema_fields[vol.Optional(CONF_LONGITUDE, default=longitude)] = vol.All(
+        vol.Coerce(float), vol.Range(min=-180, max=180)
+    )
+    choices = {key: NAMES[key] for key in KEYLESS if key != source_type}
+    schema_fields[
+        vol.Optional(CONF_EXTRA_SOURCES, default=[key for key in extra if key in choices])
+    ] = cv.multi_select(choices)
 
 
 # The window the tracked aircraft is looked for first (flights.FACING_DIRECTIONS).
@@ -658,6 +650,17 @@ class OptionsFlowHandler(OptionsFlowWithReload):
 
         current_facing = current_options.get(CONF_FACING, current_data.get(CONF_FACING, DEFAULT_FACING))
         schema_fields[vol.Optional(CONF_FACING, default=current_facing)] = vol.In(FACING_NAMES)
+
+        def current(key: str, default: Any) -> Any:
+            return current_options.get(key, current_data.get(key, default))
+
+        _add_place_and_sources(
+            schema_fields,
+            source_type,
+            current(CONF_LATITUDE, self.hass.config.latitude),
+            current(CONF_LONGITUDE, self.hass.config.longitude),
+            current(CONF_EXTRA_SOURCES, default_extra_sources(source_type)),
+        )
 
         vol_schema = {}
         for key, value in schema_fields.items():

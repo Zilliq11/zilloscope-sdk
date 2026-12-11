@@ -25,7 +25,10 @@
           "verify_ssl": "Verify SSL Certificate",
           "enable_routes": "Enable Flight Route Lookup",
           "min_altitude": "Minimum Altitude (feet)",
-          "facing": "Window"
+          "facing": "Window",
+          "latitude": "Latitude",
+          "longitude": "Longitude",
+          "extra_sources": "Additional sources"
         },
         "data_description": {
           "host": "IP address or hostname of your ADSB feeder (e.g., 192.168.0.6 or adsb.example.com).",
@@ -38,7 +41,10 @@
           "verify_ssl": "Enable SSL certificate verification for HTTPS connections. Disable for self-signed certificates.",
           "enable_routes": "Look up origin and destination airports for each flight using a free public route database. Requires an internet connection.",
           "min_altitude": "Ignore aircraft below this altitude in feet. Use 0 to show all aircraft including ground traffic.",
-          "facing": "The tracked aircraft (the one a Zilloscope display follows) is the closest airborne one, looked for first within 60° of this direction; kept until another is clearly closer."
+          "facing": "The tracked aircraft (the one a Zilloscope display follows) is the closest airborne one, looked for first within 60° of this direction; kept until another is clearly closer.",
+          "latitude": "The position the perimeter is around: your home by default. The online sources are asked for it rounded to about 1 km.",
+          "longitude": "The position the perimeter is around: your home by default.",
+          "extra_sources": "Online sources without a key read in turn with the main one: more readings than one source's limits allow (adsb.lol: 500 a day without a key), and they go on when one fails. A local receiver is read at every update, and their aircraft merged."
         }
       }
     },
@@ -83,7 +89,10 @@
           "verify_ssl": "Verify SSL Certificate",
           "enable_routes": "Enable Flight Route Lookup",
           "min_altitude": "Minimum Altitude (feet)",
-          "facing": "Window"
+          "facing": "Window",
+          "latitude": "Latitude",
+          "longitude": "Longitude",
+          "extra_sources": "Additional sources"
         },
         "data_description": {
           "host": "IP address or hostname of your ADSB feeder.",
@@ -96,7 +105,10 @@
           "verify_ssl": "Enable SSL certificate verification for HTTPS connections.",
           "enable_routes": "Look up origin and destination airports for each flight using a free public route database.",
           "min_altitude": "Ignore aircraft below this altitude in feet. Use 0 to show all aircraft including ground traffic.",
-          "facing": "The tracked aircraft (the one a Zilloscope display follows) is the closest airborne one, looked for first within 60° of this direction; kept until another is clearly closer."
+          "facing": "The tracked aircraft (the one a Zilloscope display follows) is the closest airborne one, looked for first within 60° of this direction; kept until another is clearly closer.",
+          "latitude": "The position the perimeter is around: your home by default. The online sources are asked for it rounded to about 1 km.",
+          "longitude": "The position the perimeter is around: your home by default.",
+          "extra_sources": "Online sources without a key read in turn with the main one: more readings than one source's limits allow (adsb.lol: 500 a day without a key), and they go on when one fails. A local receiver is read at every update, and their aircraft merged."
         }
       }
     }

@@ -47,10 +47,7 @@ def sample_coordinator(hass):
     coordinator.data = {
         "aircraft": sample_aircraft(),
         "aircraft_count": 2,
-        "total_messages": 100,
         "radius_km": 50.0,
-        "home_latitude": 51.47,
-        "home_longitude": -0.46,
         "last_update": 1_700_000_000.0,
     }
     return coordinator
@@ -89,8 +86,9 @@ async def test_aircraft_count_sensor_value(hass, sample_coordinator) -> None:
     sensor = ADSBAircraftCountSensor(sample_coordinator, sample_coordinator.config_entry)
     assert sensor.native_value == 2
     attrs = sensor.extra_state_attributes
-    assert attrs["total_messages"] == 100
     assert attrs["radius_km"] == 50.0
+    assert set(attrs["sources"]) == {"adsb.lol", "adsb.fi"}
+    assert "home_latitude" not in attrs  # the position is in no attribute
 
 
 async def test_nearest_aircraft_sensor_summary(hass, sample_coordinator) -> None:

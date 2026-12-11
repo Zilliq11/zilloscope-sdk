@@ -66,7 +66,7 @@ async def test_setup_and_unload(hass: HomeAssistant) -> None:
     assert isinstance(entry.runtime_data, ADSBDataUpdateCoordinator)
     registry = er.async_get(hass)
     domains = sorted(entity.domain for entity in er.async_entries_for_config_entry(registry, entry.entry_id))
-    assert domains == ["binary_sensor", "binary_sensor", "device_tracker", "sensor", "sensor", "sensor", "sensor"]
+    assert domains == ["binary_sensor", "binary_sensor", "device_tracker", "sensor", "sensor", "sensor", "sensor", "switch"]
 
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()

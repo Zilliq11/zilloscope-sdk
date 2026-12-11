@@ -20,10 +20,21 @@ Home Assistant integration of this repository is named `zilloscope_<name>`. What
   kept until another is clearly closer: by 1 km and by 20 %), looked for first within 60° of the **Window** option;
   checked against the repository's shared vectors (`tests/flights/vectors.txt`);
 - the routes (origin and destination) looked up by default.
+- **several sources at once** (`sources.py`): a local receiver read at every update, the online sources in turn
+  within their limits (adsb.lol: 500 requests a day without a key), the next one when one fails, set aside after a
+  failure or a 429 (Retry-After), their aircraft merged by ICAO address; the contract says `error` or `limit`;
+- the online sources asked for the position **rounded to about 1 km**, the perimeter kept against the exact one; no
+  position in the device's name nor in any attribute; the position itself an option (Home Assistant's home by
+  default);
+- a **Reading** switch, on by default and kept across restarts: off, no request at all, and the contract says `off`;
+- the entities named under the device (`sensor.zilloscope_flights_display_feed`...), stable for the displays' YAML.
+
+The user's page, in the documentation site: *The Zilloscope Flights integration* (`user/home-assistant/flights-integration`).
 
 | Path | Content |
 |---|---|
 | `custom_components/zilloscope_flights/contract.py` | the flights contract, written and read as the displays read it (standard library only) |
+| `custom_components/zilloscope_flights/sources.py` | the sources: their addresses and limits, which one at each update, the merging |
 | `custom_components/zilloscope_flights/flights.py` | the coordinator's aircraft turned into a reading of the contract, the tracked aircraft |
 | `custom_components/zilloscope_flights/` | **the integration as Home Assistant reads it**: the only folder that goes to Home Assistant (`config/custom_components/`) |
 | `tests/` | its tests (pytest, `pytest-homeassistant`, the version of the Home Assistant they run on) |
