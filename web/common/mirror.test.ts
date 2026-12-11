@@ -232,5 +232,6 @@ test('the mirror shows the device\'s time, the new offset from its step on', asy
   mirror.setState(state(at, 120));
   assert.equal(hourOf(at - 1), winter, 'before its step: the offset of before');
   assert.equal(hourOf(at), (new Date(at * stepMs).getUTCHours() + 2) % 24, 'from its step: UTC + 2');
+  assert.equal(times[0][7], 120, 'the offset given with the time');
   assert.equal(mirror.utcOffset, 120);
 });

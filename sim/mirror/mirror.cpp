@@ -32,7 +32,7 @@ extern "C" {
 // The version of these calls, as web/common/mirror.ts makes them (its MIRROR_ABI): raised when a call is added,
 // removed or changed, so that a card copied without the new modules refuses them with a message instead of failing
 // at each frame. A module older than this export is of version 1.
-EMSCRIPTEN_KEEPALIVE int zsm_abi() { return 3; }  // 2: zsm_tick_budget; 3: zsm_live, zsm_live_effect
+EMSCRIPTEN_KEEPALIVE int zsm_abi() { return 4; }  // 2: zsm_tick_budget; 3: zsm_live, zsm_live_effect; 4: zsm_set_time's offset
 
 // 0 if the compiled configuration is refused (a registration missing on the C++ side).
 EMSCRIPTEN_KEEPALIVE int zsm_init() {
@@ -66,9 +66,13 @@ EMSCRIPTEN_KEEPALIVE int zsm_lab(const char *kind, const char *name, const char 
 
 EMSCRIPTEN_KEEPALIVE void zsm_input(const char *key, const char *value) { g_controller->set_input(key, value); }
 
-EMSCRIPTEN_KEEPALIVE void zsm_set_time(int year, int month, int day, int weekday, int hour, int minute, int second) {
+// The device's time at the step (its zone), and its offset from UTC: the modes that read a Home Assistant date (the
+// media mode's position, the tiles mode's countdowns) turn the time back into UTC with it, as the device does.
+EMSCRIPTEN_KEEPALIVE void zsm_set_time(int year, int month, int day, int weekday, int hour, int minute, int second,
+                                       int utc_offset_min) {
   zilloscope::WallClock clock;
   clock.valid = true;
+  clock.utc_offset_min = int16_t(utc_offset_min);
   clock.year = int16_t(year);
   clock.month = int8_t(month);
   clock.day = int8_t(day);

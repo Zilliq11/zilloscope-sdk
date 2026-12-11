@@ -14,7 +14,7 @@ type ModuleFactory = () => Promise<unknown>;
 /* The version of the calls this code makes to a mirror module (sim/mirror/mirror.cpp, zsm_abi): raised with them. A
    module older than zsm_abi is of version 1. The card puts it in the module's address too: a card of another version
    reads its own module, not the browser's copy of another one. */
-export const MIRROR_ABI = 3;  // 2: zsm_tick_budget; 3: zsm_live, zsm_live_effect
+export const MIRROR_ABI = 4;  // 2: zsm_tick_budget; 3: zsm_live, zsm_live_effect; 4: zsm_set_time's offset
 
 /* The display named by a "2;" display state: the module to load and the configuration it must be built from */
 export interface DisplayHeader {
@@ -316,9 +316,12 @@ export class Mirror {
     // The time at the start of the step, as the device shows it for the same step (types.h, step_start_ms)
     const start = epochMs - (epochMs % this.stepMs);
     const zone = ((target - this.zone.at) | 0) >= 0 ? this.zone.minutes : this.zone.before;  // steps wrap at 2^32
-    const t = wallTime(start + clockShiftAt(this.clock, start), zone);
-    this.m.ccall('zsm_set_time', null, Array(7).fill('number'), [
-      t.year, t.month, t.day, t.weekday, t.hour, t.minute, t.second,
+    const shifted = start + clockShiftAt(this.clock, start);
+    const t = wallTime(shifted, zone);
+    // The offset with it (this browser's when the device's is unknown, as wallTime): the time back in UTC.
+    const offset = zone ?? -new Date(shifted).getTimezoneOffset();
+    this.m.ccall('zsm_set_time', null, Array(8).fill('number'), [
+      t.year, t.month, t.day, t.weekday, t.hour, t.minute, t.second, offset,
     ]);
     const started = performance.now();
     const step = (this.m.ccall('zsm_tick_budget', 'number', ['number', 'number'], [epochMs, this.budget]) as number) >>> 0;

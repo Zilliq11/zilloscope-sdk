@@ -8,6 +8,20 @@
   "inputs": {
     "tiles.i0.r0": "1229870",
     "tiles.i1.r0": "248",
-    "tiles.i4.r0": "-48"
+    "tiles.i4.r0": "-48",
+    "media.i0.state": "playing",
+    "media.i0.title": "Hoppipolla",
+    "media.i0.artist": "Sigur Rós",
+    "media.i0.album": "Takk...",
+    "media.i0.duration": "268",
+    "media.i0.position": "62",
+    "media.i0.position_at": "2026-11-25T11:29:30Z",
+    "media.i0.volume": "0.4",
+    "media.i1.state": "playing",
+    "media.i1.title": "FIP",
+    "media.i1.artist": "Radio France",
+    "media.i1.position": "0",
+    "media.i1.position_at": "2026-11-25T11:00:00Z",
+    "media.i1.volume": "0.5"
   }
 }

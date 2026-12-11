@@ -46,7 +46,8 @@ zilloscope:
     name: Current Display Mode
   effect_sensor:
     name: Current Display Effect
-  # The tiles mode's item: shown, next, previous, and its rotation (off: the item shown stays)
+  # The item of a mode shown item by item (tiles: its value; media: its player): shown, next, previous, and its
+  # rotation (off: the item shown stays)
   item_sensor:
     name: Current Item
   item_next_button:
@@ -148,6 +149,18 @@ zilloscope_mode:
         entity_id: sensor.megazillo_wifi_signal
         icon: { name: wifi_signal, source: storage }
         format: { decimals: 0, suffix: " dBm" }
+  # What Home Assistant's media players play (components/zilloscope_mode_media/media_config.py): the players that
+  # play in turn, else those paused, else the "nothing playing" screen. Megazillo's own players: the add-on's
+  # (DLNA, Zilloscope Cast) and Music Assistant's; both are named "Megazillo" in Home Assistant, hence their names
+  # here (shown, and chosen from Home Assistant by them).
+  - platform: zilloscope_mode_media
+    name: media
+    view: megazillo_media
+    players:
+      - entity_id: media_player.megazillo_ma
+        name: Music Assistant
+      - entity_id: media_player.megazillo
+        name: Cast
 
 # The paint extension: the paint mode above, the Paint tab of the display's page (draw from a browser, keep images),
 # and Home Assistant's entities and services (paint_clear, paint_show: an image the display keeps, by its name).

@@ -1,6 +1,5 @@
-"""Screens of Megazillo (192 x 64), ported from its own firmware: one per slot, the
-notification screen and the views of its clock and weather modes, registered in the zilloscope registry (screens.h,
-screens.cpp). Splash: the falling title; waiting: the radar."""
+"""Screens of Megazillo (192 x 64), ported from its own firmware: one per slot, the notification screen and the views of
+its clock, weather, tiles and media modes, registered in the zilloscope registry (screens.h, screens.cpp). Splash: the falling title; waiting: the radar."""
 import esphome.config_validation as cv
 from esphome.components.zilloscope import registry
 
@@ -22,6 +21,11 @@ registry.register_view("tiles", "megazillo_tiles", "megazillo::register_tiles_vi
                        sources=("tiles_view.cpp", "tiles_view.h"), component=__name__, traits={
                            "icon_size": 48, "rows": 2, "styles": ("value", "gauge"),
                            "on_change": ("none", "roll", "count", "flash", "bounce", "celebrate"), "change_ms": 1800})
+# The media mode's view (media_view.h): its sources compiled only when the YAML has a media mode. `clock: true`: the
+# time on the "nothing playing" screen.
+registry.register_view("media", "megazillo_media", "megazillo::register_media_view", sizes=_SIZE,
+                       sources=("media_view.cpp", "media_view.h"), component=__name__,
+                       schema=cv.Schema({cv.Optional("clock"): cv.boolean}))
 
 FILTER_SOURCE_FILES = registry.source_filter(__name__)
 CONFIG_SCHEMA = cv.Schema({})

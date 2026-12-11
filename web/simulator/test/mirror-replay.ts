@@ -8,6 +8,7 @@
    feature instead (components/zilloscope_web/live_feature.h): every capability present, the values moving (tilted
    to and fro, now and then a tap), the mirror joins 12 s after the effect started, with what the server keeps for a
    page that connects (the last snapshot and the values since, common/live-cache.ts), then the messages as they come.
+   Both get the Home Assistant values of the display's simulator.json (its inputs), as the server gives them.
 
    npm run test:mirror                     # every mode of the display, stream (no source), each live effect: 60 s each
    npx tsx simulator/test/mirror-replay.ts 300 effects   # 300 s, one mode
@@ -25,7 +26,7 @@ import { LiveCache } from '../../common/live-cache.js';
 import { Mirror } from '../../common/mirror.js';
 import { Firmware } from '../server/firmware.js';
 import { NO_SENSED, type Sensed } from '../shared/messages.js';
-import { deviceSettings, PROJECT, projectConfig, simulatorSettings, WEB_MODULE } from '../server/project.js';
+import { deviceSettings, PROJECT, projectConfig, simulatorSettings, startInputs, WEB_MODULE } from '../server/project.js';
 
 const DELAY_MS = 250;  // the page's presentation delay
 const LATENCY_MS = 3;  // device event -> page
@@ -63,6 +64,10 @@ async function replay(mode: string, durationMs: number): Promise<Result> {
   const liveEffect = mode.startsWith('live:') ? mode.slice(5) : undefined;
 
   const device = await Firmware.load(SETTINGS);
+  // Home Assistant's values the simulator starts with (its simulator.json's inputs), as the server gives them: the
+  // modes that draw them (tiles, media) compared with them, not empty.
+  const inputs = startInputs(device.describe().inputs, simulatorSettings());
+  for (const [key, value] of Object.entries(inputs)) device.input(key, value);
   const deviceFrames = new Map<number, Frame>();
   const events: Array<{ at: number; key: string; value: string }> = [];
   const liveMessages: Array<{ at: number; message: Uint8Array }> = [];
@@ -125,6 +130,7 @@ async function replay(mode: string, durationMs: number): Promise<Result> {
   mirror.iconFetcher = async () => new Response(null, { status: 404 });
   const display = device.display();
   mirror.setState(display.state, display.text);
+  for (const [key, value] of Object.entries(inputs)) mirror.input(key, value);
   events.length = 0;
   for (const message of live.messages()) mirror.live(message);
   liveMessages.length = 0;

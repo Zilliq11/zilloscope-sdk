@@ -72,6 +72,9 @@ WITNESSES = [
     # Its tiles mode (its view megazillo_tiles).
     ("megazillo", "projects/megazillo/esphome/devices/megazillo.yaml",
      "projects/megazillo/tests/witness/tiles.txt", "projects/megazillo/tests/witness/megazillo-tiles.witness"),
+    # Its media mode (its view megazillo_media).
+    ("megazillo", "projects/megazillo/esphome/devices/megazillo.yaml",
+     "projects/megazillo/tests/witness/media.txt", "projects/megazillo/tests/witness/megazillo-media.witness"),
     ("zillominee", "projects/zillominee/esphome/devices/zillominee.yaml",
      "projects/zillominee/tests/witness/scenario.txt", "projects/zillominee/tests/witness/zillominee.witness"),
     *((f"zillominee_{style}", f"projects/zillominee/tests/witness/styles-{style}/zillominee.yaml",
