@@ -91,6 +91,8 @@ ImageResult RemoteIcons::deliver(const std::string &name, uint32_t generation, c
   if (result == ImageResult::OK) {
     entry->loaded = true;
     entry->etag = etag;
+    if (!image_size(data, size, entry->image_width, entry->image_height))
+      entry->image_width = entry->image_height = 0;
   }
   return result;
 }
@@ -107,6 +109,16 @@ const Icon *RemoteIcons::find(const std::string &name) const {
 bool RemoteIcons::loaded(const std::string &name) const {
   const Entry *entry = entry_(name);
   return entry != nullptr && entry->loaded;
+}
+
+std::string RemoteIcons::resized_note(const std::string &name) const {
+  const Entry *entry = entry_(name);
+  if (entry == nullptr || !entry->loaded || entry->image_width == 0 ||
+      (entry->image_width == entry->size && entry->image_height == entry->size))
+    return std::string();
+  const std::string size = std::to_string(entry->size);
+  return "a " + std::to_string(entry->image_width) + " x " + std::to_string(entry->image_height) +
+         " image, resized to " + size + " x " + size;
 }
 
 }  // namespace zilloscope

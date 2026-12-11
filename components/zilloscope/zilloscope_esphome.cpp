@@ -369,9 +369,13 @@ void ZilloscopeComponent::serve_icons_() {
   } else {
     const ::zilloscope::ImageResult decoded = this->controller_->icon_bytes(
         request.name, request.generation, result.bytes.data(), result.bytes.size(), result.etag);
-    if (decoded == ::zilloscope::ImageResult::OK)
+    if (decoded == ::zilloscope::ImageResult::OK) {
       ESP_LOGI(TAG, "Icon %s: %u bytes shown", request.name.c_str(), unsigned(result.bytes.size()));
-    else if (decoded != ::zilloscope::ImageResult::STOPPED)  // STOPPED: a newer request is on its way
+      const std::string resized = this->controller_->remote_icons().resized_note(request.name);
+      if (!resized.empty())
+        ESP_LOGW(TAG, "Icon %s: %s, draw it at that size for sharp pixels (%s)", request.name.c_str(),
+                 resized.c_str(), request.url.c_str());
+    } else if (decoded != ::zilloscope::ImageResult::STOPPED)  // STOPPED: a newer request is on its way
       ESP_LOGW(TAG, "Icon %s: %s (%s)", request.name.c_str(), ::zilloscope::image_result_name(decoded),
                request.url.c_str());
   }

@@ -69,6 +69,9 @@ class RemoteIcons {
   const Icon *find(const std::string &name) const;
   // Whether an image of it was decoded.
   bool loaded(const std::string &name) const;
+  // Of the image last shown: "a 32 x 32 image, resized to 48 x 48" when its own size is not the icon's (its pixels
+  // then blurred or lost: worth drawing at the icon's size), else empty. For the logs of the device and the simulator.
+  std::string resized_note(const std::string &name) const;
 
  private:
   struct Entry {
@@ -78,6 +81,7 @@ class RemoteIcons {
     std::vector<std::string> modes, reload_keys;
     uint32_t wanted{0}, asked{0};  // the generation to ask for, and the last asked
     bool loaded{false};
+    uint16_t image_width{0}, image_height{0};  // the own size of the image shown (0: unknown)
   };
   Entry *entry_(const std::string &name) const;
 

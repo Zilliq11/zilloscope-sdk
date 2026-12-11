@@ -64,8 +64,11 @@ export class Firmware {
   /* The icons it asks for (remote_icons.h): fetched and handed back; `seen` gets each request (the page's mirror may
      then fetch the same addresses through this server) */
   serveIcons(seen: (request: IconRequest) => void, log: (line: string) => void): void {
-    void serveIcons(this.wasm, 'zs', fetch, (request, outcome) =>
-      log(`icon: ${request.name} #${request.generation} ${request.url}: ${outcome}`), seen);
+    void serveIcons(this.wasm, 'zs', fetch, (request, outcome) => {
+      log(`icon: ${request.name} #${request.generation} ${request.url}: ${outcome}`);
+      const resized = outcome === 'ok' ? this.wasm.ccall('zs_icon_resized', 'string', ['string'], [request.name]) as string : '';
+      if (resized) log(`warning: icon ${request.name}: ${resized}, draw it at that size for sharp pixels (${request.url})`);
+    }, seen);
   }
 
   stepIndex(): number {

@@ -720,6 +720,11 @@ EMSCRIPTEN_KEEPALIVE int zs_icon_bytes(const char *name, uint32_t generation, co
 EMSCRIPTEN_KEEPALIVE void zs_icon_failed(const char *name, uint32_t generation) {
   g_controller->icon_failed(name, generation);
 }
+// Of the image last shown: its own size when it is not the icon's (remote_icons.h, resized_note), else "".
+EMSCRIPTEN_KEEPALIVE const char *zs_icon_resized(const char *name) {
+  g_json = g_controller->remote_icons().resized_note(name);
+  return g_json.c_str();
+}
 
 // Published values since the last call ("key=value" lines, the values escaped: event_value), then cleared.
 EMSCRIPTEN_KEEPALIVE const char *zs_events() {

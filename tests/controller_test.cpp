@@ -1834,6 +1834,18 @@ void test_remote_icons() {
             icon->frame_count == 1 && icon->palette_size == 2 && icon->palette[1] == 0xFFFF &&
             icon_index(*icon, 0, 7, 7) == 1,
         "remote icons: its image decoded at its size, in place");
+  check(c.remote_icons().resized_note("logo_8") == "a 1 x 1 image, resized to 8 x 8",
+        "remote icons: an image of another size than the icon's, told for the logs");
+  {
+    IconTable table;
+    RemoteIcons own(table);
+    own.add("dot_1", "https://example.org/dot_1.gif", 1, "", "");
+    own.requests();
+    check(own.resized_note("dot_1").empty(), "remote icons: nothing to tell before an image");
+    check(own.deliver("dot_1", 1, kWhiteGif, sizeof(kWhiteGif)) == ImageResult::OK &&
+              own.resized_note("dot_1").empty() && own.resized_note("unknown").empty(),
+          "remote icons: nothing to tell of an image at the icon's size");
+  }
   d.tick(kStartSteps);
   check(c.icon_requests().empty(), "remote icons: nothing more while nothing happens");
   c.call("mode", {{"name", "meteo"}});

@@ -55,9 +55,13 @@ void serve_kept_icons(Controller &controller, StorageFeature &storage, const Kep
             return;
           }
           const ImageResult result = target->icon_bytes(icon, generation, data, size, file);
-          if (told)
-            told(icon, result == ImageResult::OK ? std::to_string(size) + " bytes shown" : image_result_name(result),
-                 result != ImageResult::OK);
+          if (!told)
+            return;
+          told(icon, result == ImageResult::OK ? std::to_string(size) + " bytes shown" : image_result_name(result),
+               result != ImageResult::OK);
+          const std::string resized = result == ImageResult::OK ? target->remote_icons().resized_note(icon) : "";
+          if (!resized.empty())
+            told(icon, resized + ", send it at that size for sharp pixels", true);
         });
     if (!asked) {
       controller.icon_failed(request.name, request.generation);
