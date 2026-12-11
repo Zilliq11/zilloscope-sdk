@@ -7,6 +7,7 @@
 #include <string>
 
 #include "../zilloscope_fonts/fonts.h"
+#include "../zilloscope_gfx/icon.h"
 #include "../zillominee_effects/kit.h"
 #include "style.h"
 
@@ -62,11 +63,28 @@ Rgb label_color(const std::string &title) {
   return style::kPalette[hash(h, 3) % style::kPaletteSize];
 }
 
+// With a cover, the light's colour: the cover's average, as bright as it goes (the same hue).
+Rgb cover_accent(const Picture &cover) {
+  float sum[3] = {0, 0, 0};
+  for (uint16_t color : cover.colors) {
+    const Rgb c = rgb565(color);
+    sum[0] += c.r, sum[1] += c.g, sum[2] += c.b;
+  }
+  const float count = float(cover.colors.size());
+  const float r = sum[0] / count, g = sum[1] / count, b = sum[2] / count;
+  const float top = std::max(std::max(r, g), std::max(b, 1.0f));
+  return Rgb(channel(r * 255.0f / top), channel(g * 255.0f / top), channel(b * 255.0f / top));
+}
+
 float dim_of(const MediaItem &item) { return item.state == MediaState::PAUSED ? kPausedDim : 1.0f; }
 
 // The record turning with the position (18 turns a minute: still when paused), its shine twice a turn, its grooves,
 // its label, its outer grooves lit with the sound.
 void record(Canvas &canvas, const MediaItem &item, float rim, Rgb accent) {
+  const Picture *label = item.cover != nullptr && item.cover->width == MediaView::kCoverSize &&
+                                 item.cover->height == MediaView::kCoverSize
+                             ? item.cover
+                             : nullptr;
   const int64_t position = item.position_ms > 0 ? item.position_ms : 0;
   const float turn = float(position * 3 % 10000) / 10000.0f;  // 0.3 turn a second
   const float dim = dim_of(item);
@@ -77,7 +95,15 @@ void record(Canvas &canvas, const MediaItem &item, float rim, Rgb accent) {
         continue;
       Rgb c;
       if (d < kLabel) {
-        c = d < kHole ? Rgb() : accent;
+        if (d < kHole) {
+          c = Rgb();
+        } else if (label != nullptr) {
+          const int i = std::min(8, std::max(0, int(fx::floor(dx + 4.5f))));
+          const int j = std::min(8, std::max(0, int(fx::floor(dy + 4.5f))));
+          c = rgb565(label->colors[size_t(j) * MediaView::kCoverSize + size_t(i)]);
+        } else {
+          c = accent;
+        }
       } else {
         const float a = kit::wrapf(kit::turn_of(dx, dy) - turn, 0.5f);
         const float shine = std::max(0.0f, 1.0f - std::min(a, 0.5f - a) / 0.06f);
@@ -172,7 +198,8 @@ MediaView::MediaView(const Params &params) : clock_(param_bool(params, "clock", 
 
 void MediaView::render(Canvas &canvas, const MediaItem &item, const ViewContext &ctx) {
   canvas.clear();
-  const Rgb accent = label_color(item.title);
+  const bool cover = item.cover != nullptr && !item.cover->colors.empty();
+  const Rgb accent = cover ? cover_accent(*item.cover) : label_color(item.title);
   record(canvas, item, sound_level(item, ctx.now_ms), accent);
   if (item.state == MediaState::BUFFERING)
     rim_dot(canvas, accent, ctx.now_ms);

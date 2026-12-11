@@ -2,7 +2,9 @@
 // ESPHome binding of the icons a display downloads (remote_icons.h): a task on the other core fetches each request
 // with ESP-IDF's HTTP client (a conditional request when the image held has an ETag), the main loop hands the bytes
 // to the controller, which decodes them (image_decoder.h). A picture (a cover: a photo, 100 ms or more to decode on an
-// ESP32-S3) is decoded by the task itself, and the main loop hands over the decoded picture (RemoteIcons::decoded). Compiled only when the YAML names a downloaded icon
+// ESP32-S3) is decoded by the task itself, and the main loop hands over the decoded picture (RemoteIcons::decoded); a
+// JPEG picture is decoded as it arrives, a few kilobytes held (a cover of 160 KB on an ESP32 without PSRAM). A file
+// read whole is refused when the heap could not hold it. Compiled only when the YAML names a downloaded icon
 // (__init__.py defines USE_ZILLOSCOPE_REMOTE_ICONS and asks ESPHome for the HTTP client and the certificate bundle).
 #ifdef USE_ZILLOSCOPE_REMOTE_ICONS
 #include <cstddef>
@@ -14,6 +16,7 @@
 
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
+#include <esp_http_client.h>
 
 #include "remote_icons.h"
 
@@ -33,6 +36,7 @@ class IconDownloader {
     ::zilloscope::ImageResult decoded{::zilloscope::ImageResult::OK};
     ::zilloscope::Picture picture;
     uint32_t decode_us{0};
+    bool streamed{false};  // a JPEG picture decoded as it arrived (decode_us: the download's time with it)
   };
 
   // The largest file fetched: an icon's GIF is a few kilobytes, a photo to resize a few hundred.
@@ -50,6 +54,11 @@ class IconDownloader {
   static void entry_(void *arg);
   void run_();
   void download_(Result &result);
+  // A JPEG picture decoded as it arrives (picture_from_jpeg over the response); `head` its first bytes, already read.
+  static void stream_picture_(esp_http_client_handle_t client, const uint8_t *head, size_t count, Result &result);
+  // The body read whole (an icon, a picture that is not a JPEG), at most `limit` bytes; `head` its first bytes.
+  static void read_whole_(esp_http_client_handle_t client, const uint8_t *head, size_t count, int64_t length,
+                          size_t limit, Result &result);
 
   std::mutex lock_;
   TaskHandle_t task_{nullptr};

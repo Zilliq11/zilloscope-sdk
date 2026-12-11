@@ -78,6 +78,7 @@ zilloscope_mode:
   - platform: zilloscope_mode_media
     name: media
     view: zillominee_media
+    cover: true  # the record's label is the player's cover (9 x 9), decoded as it downloads (no PSRAM)
     players:
       - entity_id: media_player.tv_salon
       - entity_id: media_player.tv_chambre

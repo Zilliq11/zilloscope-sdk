@@ -976,6 +976,17 @@ class JpegToResampler : public JpegRows {
  public:
   JpegToResampler(uint16_t width, uint16_t height, ImageCrop crop, ImageSink &sink)
       : width_(width), height_(height), crop_(crop), sink_(sink) {}
+  // The DCT's reduction: the largest that keeps the (cropped) picture at least the output's size.
+  int scale(uint16_t sw, uint16_t sh) override {
+    const Window whole = window_of(sw, sh, crop_);
+    const uint32_t ow = output_side(width_, whole.width), oh = output_side(height_, whole.height);
+    for (int s = 8; s > 1; s /= 2) {
+      const Window scaled = window_of((sw + s - 1) / s, (sh + s - 1) / s, crop_);
+      if (scaled.width >= ow && scaled.height >= oh)
+        return s;
+    }
+    return 1;
+  }
   bool begin(uint16_t width, uint16_t height) override {
     const Window window = window_of(width, height, crop_);
     if (!sink_.begin(output_side(width_, window.width), output_side(height_, window.height)) || !sink_.frame(0))
@@ -1004,27 +1015,18 @@ class JpegToResampler : public JpegRows {
   uint32_t source_width_{0};
 };
 
-ImageResult decode_jpeg_image(const uint8_t *data, size_t size, uint16_t width, uint16_t height, ImageCrop crop,
+ImageResult decode_jpeg_bytes(const uint8_t *data, size_t size, uint16_t width, uint16_t height, ImageCrop crop,
                               ImageSink &sink) {
-  uint16_t sw = 0, sh = 0;
-  const ImageResult header = jpeg_size(data, size, sw, sh);
-  if (header != ImageResult::OK)
-    return header;
-  const Window whole = window_of(sw, sh, crop);
-  const uint32_t ow = output_side(width, whole.width), oh = output_side(height, whole.height);
-  int scale = 1;
-  for (int s = 8; s > 1; s /= 2) {
-    const Window scaled = window_of((sw + s - 1) / s, (sh + s - 1) / s, crop);
-    if (scaled.width >= ow && scaled.height >= oh) {
-      scale = s;
-      break;
-    }
-  }
-  JpegToResampler rows(width, height, crop, sink);
-  return decode_jpeg(data, size, scale, rows);
+  JpegSource source(data, size);
+  return decode_jpeg_image(source, width, height, sink, crop);
 }
 
 }  // namespace
+
+ImageResult decode_jpeg_image(JpegSource &source, uint16_t width, uint16_t height, ImageSink &sink, ImageCrop crop) {
+  JpegToResampler rows(width, height, crop, sink);
+  return decode_jpeg(source, rows);
+}
 
 ImageResult decode_image(const uint8_t *data, size_t size, uint16_t width, uint16_t height, ImageSink &sink,
                          ImageCrop crop) {
@@ -1037,7 +1039,7 @@ ImageResult decode_image(const uint8_t *data, size_t size, uint16_t width, uint1
     return gif.run(width, height, crop, sink);
   }
   if (is_jpeg(data, size))
-    return decode_jpeg_image(data, size, width, height, crop, sink);
+    return decode_jpeg_bytes(data, size, width, height, crop, sink);
   return ImageResult::NOT_AN_IMAGE;
 }
 

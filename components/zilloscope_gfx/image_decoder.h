@@ -63,6 +63,11 @@ enum class ImageCrop : uint8_t {
 // Decodes `data` at `width` x `height` (0 for either: the image's own, cropped).
 ImageResult decode_image(const uint8_t *data, size_t size, uint16_t width, uint16_t height, ImageSink &sink,
                          ImageCrop crop = ImageCrop::NONE);
+class JpegSource;
+// Decodes a JPEG from `source` in one pass, as decode_image would the same bytes: a download decoded as it arrives
+// (jpeg_decoder.h), on a microcontroller without the memory to hold it whole.
+ImageResult decode_jpeg_image(JpegSource &source, uint16_t width, uint16_t height, ImageSink &sink,
+                              ImageCrop crop = ImageCrop::NONE);
 // The image's size, from its header; false if it is neither a PNG, a GIF nor a JPEG.
 bool image_size(const uint8_t *data, size_t size, uint16_t &width, uint16_t &height);
 

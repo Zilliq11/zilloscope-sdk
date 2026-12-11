@@ -299,27 +299,28 @@ const uint8_t kStdAcValues[2][162] = {
 // libjpeg does). Using those zeros is an overrun: the data ended (TRUNCATED) or a marker came too soon (CORRUPT).
 class Bits {
  public:
-  Bits(const uint8_t *at, const uint8_t *end) : at_(at), end_(end) {}
+  explicit Bits(JpegSource &source) : src_(source) {}
 
   // Holds at least 25 bits.
   inline void fill() {
     while (held_ <= 24) {
       U byte = 0;
       if (!stopped_) {
-        if (at_ < end_) {
-          byte = *at_;
+        if (src_.at() < src_.end() || src_.fetch(1)) {
+          byte = *src_.at();
           if (byte != 0xFF) {
-            at_++;
+            src_.advance(1);
           } else {
-            const uint8_t *next = at_ + 1;
-            while (next < end_ && *next == 0xFF)
-              next++;
-            if (next >= end_) {
+            size_t k = 1;
+            int next;
+            while ((next = src_.peek(k)) == 0xFF)
+              k++;
+            if (next < 0) {
               stopped_ = true, ended_ = true;
-            } else if (*next == 0) {
-              at_ = next + 1;
+            } else if (next == 0) {
+              src_.advance(k + 1);
             } else {
-              at_ = next - 1;  // on the marker's FF
+              src_.advance(k - 1);  // on the marker's FF
               stopped_ = true;
             }
             if (stopped_)
@@ -375,20 +376,25 @@ class Bits {
   ImageResult restart(int n) {
     bits_ = 0, held_ = 0, fake_ = 0;
     if (!stopped_) {
-      while (at_ + 1 < end_ && !(at_[0] == 0xFF && at_[1] != 0 && at_[1] != 0xFF))
-        at_++;
-      if (at_ + 1 >= end_)
-        return ImageResult::TRUNCATED;
+      for (;;) {
+        const int second = src_.peek(1);
+        if (second < 0)
+          return ImageResult::TRUNCATED;
+        if (src_.peek(0) == 0xFF && second != 0 && second != 0xFF)
+          break;
+        src_.advance(1);
+      }
     } else if (ended_) {
       return ImageResult::TRUNCATED;
     }
-    while (at_ < end_ && *at_ == 0xFF)
-      at_++;
-    if (at_ >= end_)
+    while (src_.peek(0) == 0xFF)
+      src_.advance(1);
+    const int marker = src_.peek(0);
+    if (marker < 0)
       return ImageResult::TRUNCATED;
-    if (*at_ != 0xD0 + n)
+    if (marker != 0xD0 + n)
       return ImageResult::CORRUPT;
-    at_++;
+    src_.advance(1);
     stopped_ = false;
     return ImageResult::OK;
   }
@@ -396,7 +402,7 @@ class Bits {
   bool ended() const { return ended_; }
 
  private:
-  const uint8_t *at_, *end_;
+  JpegSource &src_;
   U bits_{0};
   int held_{0}, fake_{0};
   bool stopped_{false}, ended_{false}, overrun_{false};
@@ -425,11 +431,11 @@ struct Component {
 
 class Decoder {
  public:
-  Decoder(const uint8_t *data, size_t size) : data_(data), size_(size) {}
+  explicit Decoder(JpegSource &source) : src_(source) {}
 
   // The markers up to the first scan's header (`frame_only`: up to the frame's).
   ImageResult headers(bool frame_only);
-  ImageResult decode(int scale, JpegRows &rows);
+  ImageResult decode(JpegRows &rows);
   uint16_t width() const { return width_; }
   uint16_t height() const { return height_; }
 
@@ -444,8 +450,7 @@ class Decoder {
   const uint8_t *upsampled_(Component &c, uint32_t y, uint32_t decoded);
   bool emit_(uint32_t mcu_row, uint32_t decoded, JpegRows &rows);
 
-  const uint8_t *data_;
-  size_t size_, scan_at_{0};
+  JpegSource &src_;
   bool frame_seen_{false}, jfif_{false}, adobe_{false};
   uint8_t adobe_transform_{0};
   uint16_t width_{0}, height_{0}, restart_interval_{0};
@@ -463,20 +468,25 @@ class Decoder {
 };
 
 ImageResult Decoder::headers(bool frame_only) {
-  if (!is_jpeg(data_, size_))
-    return size_ >= 2 && data_[0] == 0xFF && data_[1] == 0xD8 ? ImageResult::TRUNCATED : ImageResult::NOT_AN_IMAGE;
-  size_t at = 2;
+  {
+    const int first = src_.peek(0), second = src_.peek(1), third = src_.peek(2);
+    if (first != 0xFF || second != 0xD8 || third != 0xFF)
+      return first == 0xFF && second == 0xD8 ? ImageResult::TRUNCATED : ImageResult::NOT_AN_IMAGE;
+    src_.advance(2);
+  }
   for (;;) {
     // The next marker (jdmarker.c's next_marker: bytes before it skipped, FF fill bytes too).
-    uint8_t code = 0;
+    int code = 0;
     for (;;) {
-      while (at < size_ && data_[at] != 0xFF)
-        at++;
-      while (at < size_ && data_[at] == 0xFF)
-        at++;
-      if (at >= size_)
+      int byte;
+      while ((byte = src_.peek(0)) >= 0 && byte != 0xFF)
+        src_.advance(1);
+      while (src_.peek(0) == 0xFF)
+        src_.advance(1);
+      code = src_.peek(0);
+      if (code < 0)
         return ImageResult::TRUNCATED;
-      code = data_[at++];
+      src_.advance(1);
       if (code != 0)
         break;
     }
@@ -486,19 +496,22 @@ ImageResult Decoder::headers(bool frame_only) {
       return ImageResult::CORRUPT;  // the end before any scan
     if (code == 0x01 || (code >= 0xD0 && code <= 0xD7))
       continue;  // no length
-    if (size_ - at < 2)
+    const int high = src_.peek(0), low = src_.peek(1);
+    if (low < 0)
       return ImageResult::TRUNCATED;
-    const size_t length = be16(data_ + at);
+    const size_t length = size_t(high << 8 | low);
     if (length < 2)
       return ImageResult::CORRUPT;
-    if (length > size_ - at)
-      return ImageResult::TRUNCATED;
-    const uint8_t *body = data_ + at + 2;
+    src_.advance(2);
     const size_t n = length - 2;
+    // The segments read are taken whole (a few hundred bytes); the others passed (an APP segment may be 64 KB).
+    const uint8_t *body = nullptr;
     ImageResult result = ImageResult::OK;
     switch (code) {
       case 0xC0:
       case 0xC1:
+        if ((body = src_.take(n)) == nullptr)
+          return ImageResult::TRUNCATED;
         result = frame_(body, n);
         if (result == ImageResult::OK && frame_only)
           return ImageResult::OK;
@@ -514,6 +527,8 @@ ImageResult Decoder::headers(bool frame_only) {
       case 0xCD:
       case 0xCE:
       case 0xCF:
+        if ((body = src_.take(n)) == nullptr)
+          return ImageResult::TRUNCATED;
         if (frame_only && n >= 5) {
           // Its size still known.
           height_ = be16(body + 1);
@@ -528,41 +543,53 @@ ImageResult Decoder::headers(bool frame_only) {
         }
         return ImageResult::UNSUPPORTED;
       case 0xC4:
+        if ((body = src_.take(n)) == nullptr)
+          return ImageResult::TRUNCATED;
         result = huffman_(body, n);
         break;
       case 0xDB:
+        if ((body = src_.take(n)) == nullptr)
+          return ImageResult::TRUNCATED;
         result = quant_(body, n);
         break;
       case 0xDD:
+        if ((body = src_.take(n)) == nullptr)
+          return ImageResult::TRUNCATED;
         if (n != 2)
           return ImageResult::CORRUPT;
         restart_interval_ = be16(body);
         break;
       case 0xDA:
+        if ((body = src_.take(n)) == nullptr)
+          return ImageResult::TRUNCATED;
         if (!frame_seen_)
           return ImageResult::CORRUPT;
         result = scan_(body, n);
-        if (result == ImageResult::OK) {
-          scan_at_ = at + length;
-          return ImageResult::OK;
-        }
+        if (result == ImageResult::OK)
+          return ImageResult::OK;  // the source on the scan's data
         break;
-      case 0xE0:  // APP0: JFIF (jdmarker.c's examine_app0)
-        if (n >= 14 && std::memcmp(body, "JFIF", 5) == 0)
+      case 0xE0:    // APP0: JFIF (jdmarker.c's examine_app0)
+      case 0xEE: {  // APP14: Adobe, and its colour transform (examine_app14)
+        const size_t head = n < 16 ? n : 16;
+        if ((body = src_.take(head)) == nullptr)
+          return ImageResult::TRUNCATED;
+        if (code == 0xE0 && n >= 14 && std::memcmp(body, "JFIF", 5) == 0)
           jfif_ = true;
-        break;
-      case 0xEE:  // APP14: Adobe, and its colour transform (examine_app14)
-        if (n >= 12 && std::memcmp(body, "Adobe", 5) == 0) {
+        if (code == 0xEE && n >= 12 && std::memcmp(body, "Adobe", 5) == 0) {
           adobe_ = true;
           adobe_transform_ = body[11];
         }
+        if (!src_.skip(n - head))
+          return ImageResult::TRUNCATED;
         break;
+      }
       default:
+        if (!src_.skip(n))
+          return ImageResult::TRUNCATED;
         break;
     }
     if (result != ImageResult::OK)
       return result;
-    at += length;
   }
 }
 
@@ -835,10 +862,11 @@ bool Decoder::emit_(uint32_t mcu_row, uint32_t decoded, JpegRows &rows) {
   return true;
 }
 
-ImageResult Decoder::decode(int scale, JpegRows &rows) {
+ImageResult Decoder::decode(JpegRows &rows) {
   ImageResult result = headers(false);
   if (result != ImageResult::OK)
     return result;
+  const int scale = rows.scale(width_, height_);
   if (scale != 1 && scale != 2 && scale != 4 && scale != 8)
     return ImageResult::UNSUPPORTED;
   const int min_size = 8 / scale;  // _min_DCT_scaled_size
@@ -925,7 +953,7 @@ ImageResult Decoder::decode(int scale, JpegRows &rows) {
   if (!rows.begin(uint16_t(out_w_), uint16_t(out_h_)))
     return ImageResult::STOPPED;
 
-  Bits bits(data_ + scan_at_, data_ + size_);
+  Bits bits(src_);
   U coefficients[64];
   uint32_t mcu = 0;
   int restarts = 0;
@@ -989,9 +1017,61 @@ bool is_jpeg(const uint8_t *data, size_t size) {
   return data != nullptr && size >= 3 && data[0] == 0xFF && data[1] == 0xD8 && data[2] == 0xFF;
 }
 
+bool JpegSource::skip(size_t n) {
+  while (n > 0) {
+    if (at_ == end_ && !fetch(1))
+      return false;
+    const size_t step = size_t(end_ - at_) < n ? size_t(end_ - at_) : n;
+    at_ += step;
+    n -= step;
+  }
+  return true;
+}
+
+bool JpegSource::fetch(size_t want) {
+  size_t held = size_t(end_ - at_);
+  if (held >= want)
+    return true;
+  if (reader_ == nullptr || done_)
+    return false;
+  // What is held moved to the buffer's start, the buffer grown to `want` if need be, then filled.
+  const size_t capacity = want > chunk_ ? want : chunk_;
+  if (held > 0 && at_ != buffer_.data())
+    std::memmove(buffer_.data(), at_, held);
+  if (buffer_.size() < capacity)
+    buffer_.resize(capacity);
+  while (held < want) {
+    const size_t got = reader_->read(buffer_.data() + held, buffer_.size() - held);
+    if (got == 0) {
+      done_ = true;
+      break;
+    }
+    held += got;
+  }
+  at_ = buffer_.data();
+  end_ = at_ + held;
+  return held >= want;
+}
+
+namespace {
+// A scale given beforehand.
+class FixedScale : public JpegRows {
+ public:
+  FixedScale(int scale, JpegRows &rows) : scale_(scale), rows_(rows) {}
+  int scale(uint16_t, uint16_t) override { return scale_; }
+  bool begin(uint16_t width, uint16_t height) override { return rows_.begin(width, height); }
+  bool row(const uint8_t *rgb) override { return rows_.row(rgb); }
+
+ private:
+  int scale_;
+  JpegRows &rows_;
+};
+}  // namespace
+
 // On the heap: its tables are some 6 KB, too much for a microcontroller's task stack (ESPHome's loop has 8 KB).
 ImageResult jpeg_size(const uint8_t *data, size_t size, uint16_t &width, uint16_t &height) {
-  std::unique_ptr<Decoder> decoder(new (std::nothrow) Decoder(data, size));
+  JpegSource source(data, size);
+  std::unique_ptr<Decoder> decoder(new (std::nothrow) Decoder(source));
   if (!decoder)
     return ImageResult::TOO_LARGE;
   const ImageResult result = decoder->headers(true);
@@ -1002,11 +1082,17 @@ ImageResult jpeg_size(const uint8_t *data, size_t size, uint16_t &width, uint16_
   return result;
 }
 
-ImageResult decode_jpeg(const uint8_t *data, size_t size, int scale, JpegRows &rows) {
-  std::unique_ptr<Decoder> decoder(new (std::nothrow) Decoder(data, size));
+ImageResult decode_jpeg(JpegSource &source, JpegRows &rows) {
+  std::unique_ptr<Decoder> decoder(new (std::nothrow) Decoder(source));
   if (!decoder)
     return ImageResult::TOO_LARGE;
-  return decoder->decode(scale, rows);
+  return decoder->decode(rows);
+}
+
+ImageResult decode_jpeg(const uint8_t *data, size_t size, int scale, JpegRows &rows) {
+  JpegSource source(data, size);
+  FixedScale fixed(scale, rows);
+  return decode_jpeg(source, fixed);
 }
 
 }  // namespace zilloscope

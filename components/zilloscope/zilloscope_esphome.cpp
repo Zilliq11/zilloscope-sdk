@@ -418,9 +418,14 @@ void ZilloscopeComponent::serve_icons_() {
     const ::zilloscope::ImageResult decoded = this->controller_->picture_decoded(
         request.name, request.generation, result.decoded, std::move(result.picture), result.etag);
     if (decoded == ::zilloscope::ImageResult::OK) {
-      ESP_LOGI(TAG, "Picture %s: fetched in %u ms, decoded in %u ms by the download task, internal heap %u KB least",
-               request.name.c_str(), unsigned(result.elapsed_ms), unsigned(result.decode_us / 1000),
-               unsigned(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024));
+      if (result.streamed)
+        ESP_LOGI(TAG, "Picture %s: fetched and decoded as it arrived in %u ms, internal heap %u KB least",
+                 request.name.c_str(), unsigned(result.elapsed_ms),
+                 unsigned(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024));
+      else
+        ESP_LOGI(TAG, "Picture %s: fetched in %u ms, decoded in %u ms by the download task, internal heap %u KB least",
+                 request.name.c_str(), unsigned(result.elapsed_ms), unsigned(result.decode_us / 1000),
+                 unsigned(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024));
       if (const ::zilloscope::Picture *picture = this->controller_->remote_icons().picture(request.name)) {
         // Its pixels' FNV-1a, to compare with a decoding of the same bytes elsewhere.
         uint32_t hash = 2166136261u;

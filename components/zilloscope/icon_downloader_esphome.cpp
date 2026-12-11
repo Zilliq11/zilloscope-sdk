@@ -7,8 +7,10 @@
 #include <utility>
 
 #include <esp_crt_bundle.h>
+#include <esp_heap_caps.h>
 #include <esp_http_client.h>
 
+#include "../zilloscope_gfx/jpeg_decoder.h"
 #include "esphome/core/hal.h"
 #include "esphome/core/log.h"
 
@@ -65,7 +67,7 @@ void IconDownloader::run_() {
       const uint32_t start = millis();
       this->download_(result);
       result.elapsed_ms = millis() - start;
-      if (result.status == Result::OK && result.request.picture_size > 0) {
+      if (result.status == Result::OK && result.request.picture_size > 0 && !result.streamed) {
         const uint32_t decode_start = micros();
         result.decoded = ::zilloscope::picture_from_image(result.bytes.data(), result.bytes.size(),
                                                           result.request.picture_size, result.picture);
@@ -128,18 +130,48 @@ void IconDownloader::download_(Result &result) {
     result.status = Result::UNCHANGED;
   } else if (status != 200) {
     result.reason = "HTTP " + std::to_string(status);
-  } else if (length > int64_t(kMaxBytes)) {
-    result.reason = "larger than " + std::to_string(kMaxBytes) + " bytes";
   } else {
+    // A picture: its first bytes say whether it is a JPEG, decoded as it arrives.
+    uint8_t head[3];
+    size_t count = 0;
+    if (result.request.picture_size > 0) {
+      while (count < sizeof(head)) {
+        const int read = esp_http_client_read(client, reinterpret_cast<char *>(head + count), int(sizeof(head) - count));
+        if (read <= 0)
+          break;
+        count += size_t(read);
+      }
+    }
+    if (count == sizeof(head) && ::zilloscope::is_jpeg(head, count)) {
+      stream_picture_(client, head, count, result);
+    } else {
+      // Read whole, at most half the largest block the heap has (the vector may need twice its size as it grows).
+      const size_t room = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) / 2;
+      const size_t limit = std::min(kMaxBytes, room);
+      if (length > int64_t(limit)) {
+        result.reason = "larger than " + std::to_string(limit) + " bytes";
+      } else {
+        read_whole_(client, head, count, length, limit, result);
+      }
+    }
+  }
+  esp_http_client_close(client);
+  esp_http_client_cleanup(client);
+}
+
+void IconDownloader::read_whole_(esp_http_client_handle_t client, const uint8_t *head, size_t count, int64_t length,
+                                 size_t limit, Result &result) {
+  {
     std::vector<uint8_t> &bytes = result.bytes;
     bytes.reserve(length > 0 ? size_t(length) : 4096);
+    bytes.assign(head, head + count);
     for (;;) {
       const size_t at = bytes.size();
-      if (at >= kMaxBytes) {
-        result.reason = "larger than " + std::to_string(kMaxBytes) + " bytes";
+      if (at >= limit) {
+        result.reason = "larger than " + std::to_string(limit) + " bytes";
         break;
       }
-      bytes.resize(std::min(kMaxBytes, at + 2048));
+      bytes.resize(std::min(limit, at + 2048));
       const int read = esp_http_client_read(client, reinterpret_cast<char *>(bytes.data() + at), int(bytes.size() - at));
       if (read < 0) {
         result.reason = "read error";
@@ -154,8 +186,48 @@ void IconDownloader::download_(Result &result) {
     if (result.status != Result::OK)
       std::vector<uint8_t>().swap(bytes);
   }
-  esp_http_client_close(client);
-  esp_http_client_cleanup(client);
+}
+
+namespace {
+// The response's body, its first bytes given back first.
+class ResponseReader : public ::zilloscope::ByteStream {
+ public:
+  ResponseReader(esp_http_client_handle_t client, const uint8_t *head, size_t count)
+      : client_(client), head_(head), count_(count) {}
+  size_t read(uint8_t *buffer, size_t max) override {
+    if (given_ < count_) {
+      size_t n = 0;
+      for (; n < max && given_ < count_; n++)
+        buffer[n] = head_[given_++];
+      return n;
+    }
+    const int read = esp_http_client_read(client_, reinterpret_cast<char *>(buffer), int(max));
+    if (read < 0)
+      failed = true;
+    return read > 0 ? size_t(read) : 0;
+  }
+  bool failed{false};
+
+ private:
+  esp_http_client_handle_t client_;
+  const uint8_t *head_;
+  size_t count_, given_{0};
+};
+}  // namespace
+
+void IconDownloader::stream_picture_(esp_http_client_handle_t client, const uint8_t *head, size_t count,
+                                     Result &result) {
+  ResponseReader reader(client, head, count);
+  ::zilloscope::JpegSource source(reader, 1024);
+  const uint32_t start = micros();
+  result.decoded = ::zilloscope::picture_from_jpeg(source, result.request.picture_size, result.picture);
+  result.decode_us = micros() - start;
+  result.streamed = true;
+  if (reader.failed && result.decoded != ::zilloscope::ImageResult::OK) {
+    result.reason = "read error";
+    return;
+  }
+  result.status = Result::OK;
 }
 
 }  // namespace esphome::zilloscope_esphome

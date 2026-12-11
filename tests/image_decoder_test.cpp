@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "../components/zilloscope_gfx/image_decoder.h"
+#include "../components/zilloscope_gfx/jpeg_decoder.h"
 
 using namespace zilloscope;
 
@@ -83,6 +84,40 @@ const char *const kFiles[] = {"gray1.png", "gray16_key.png", "rgb8_key.png", "pa
                               "enc_mixed.jpg", "enc_restart.jpg", "enc_gray22.jpg", "enc_no_tables.jpg",
                               "pillow_420.jpg", "pillow_444_optimized.jpg"};
 
+// Gives the bytes `step` at a time, as a download would.
+class ChunkReader : public ByteStream {
+ public:
+  ChunkReader(const uint8_t *data, size_t size, size_t step) : data_(data), size_(size), step_(step) {}
+  size_t read(uint8_t *buffer, size_t max) override {
+    size_t n = size_ - at_ < step_ ? size_ - at_ : step_;
+    n = n < max ? n : max;
+    for (size_t i = 0; i < n; i++)
+      buffer[i] = data_[at_ + i];
+    at_ += n;
+    return n;
+  }
+
+ private:
+  const uint8_t *data_;
+  size_t size_, at_{0}, step_;
+};
+
+// A JPEG decoded as it arrives (JpegSource over a reader, a small buffer) gives what the whole bytes give.
+bool same_streamed(const uint8_t *data, size_t size, uint16_t width, uint16_t height, ImageCrop crop, size_t step) {
+  if (!is_jpeg(data, size))
+    return true;  // decode_image would not take it for a JPEG; a download is streamed once its signature is seen
+  Sink whole, streamed;
+  const ImageResult expected = decode_image(data, size, width, height, whole, crop);
+  ChunkReader reader(data, size, step);
+  JpegSource source(reader, 64);
+  const ImageResult result = decode_jpeg_image(source, width, height, streamed, crop);
+  const bool same = result == expected && streamed.rows == whole.rows && streamed.sum == whole.sum && streamed.ordered;
+  if (!same)
+    std::printf("  streamed %s (%d rows), whole %s (%d rows)\n", image_result_name(result), streamed.rows,
+                image_result_name(expected), whole.rows);
+  return same;
+}
+
 std::vector<uint8_t> read(const std::string &path) {
   std::ifstream in(path, std::ios::binary);
   return std::vector<uint8_t>((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
@@ -108,8 +143,23 @@ int main(int argc, char **argv) {
     Sink full;
     check(decode_image(whole.data(), whole.size(), 0, 0, full) == ImageResult::OK && full.ordered,
           std::string(name) + ": decoded whole");
-    // Cut at every length: never OK before the end of a PNG, nor before a JPEG's EOI; a result always.
+    const bool jpeg = std::string(name).find(".jpg") != std::string::npos;
+    if (jpeg)
+      for (size_t step : {size_t(1), size_t(7), size_t(300)})
+        for (ImageCrop crop : {ImageCrop::NONE, ImageCrop::CENTER_SQUARE}) {
+          check(same_streamed(whole.data(), whole.size(), 0, 0, crop, step) &&
+                    same_streamed(whole.data(), whole.size(), 9, 9, crop, step),
+                std::string(name) + ": streamed " + std::to_string(step) + " bytes at a time");
+          decodings += 2;
+        }
+    // Cut at every length: never OK before the end of a PNG, nor before a JPEG's EOI; a result always (streamed: the
+    // same).
     for (size_t length = 0; length < whole.size(); length++) {
+      if (jpeg) {
+        check(same_streamed(whole.data(), length, 7, 5, ImageCrop::NONE, 1 + length % 13),
+              std::string(name) + ": streamed, cut at " + std::to_string(length));
+        decodings++;
+      }
       Sink sink;
       const ImageResult result = decode_image(whole.data(), length, 7, 5, sink);
       decodings++;
@@ -126,9 +176,15 @@ int main(int argc, char **argv) {
         data[random() % data.size()] = uint8_t(random());
       Sink sink;
       const int kind = attempt % 3;
-      decode_image(data.data(), data.size(), kind == 0 ? 9 : kind == 1 ? 0 : 3, kind == 0 ? 4 : kind == 1 ? 0 : 3, sink,
-                   kind == 2 ? ImageCrop::CENTER_SQUARE : ImageCrop::NONE);
+      const uint16_t w = kind == 0 ? 9 : kind == 1 ? 0 : 3, h = kind == 0 ? 4 : kind == 1 ? 0 : 3;
+      const ImageCrop crop = kind == 2 ? ImageCrop::CENTER_SQUARE : ImageCrop::NONE;
+      decode_image(data.data(), data.size(), w, h, sink, crop);
       decodings++;
+      if (jpeg) {
+        check(same_streamed(data.data(), data.size(), w, h, crop, 1 + random() % 500),
+              std::string(name) + ": streamed, changed bytes, try " + std::to_string(attempt));
+        decodings++;
+      }
       check(sink.ordered, std::string(name) + ": rows in order, changed bytes, try " + std::to_string(attempt));
     }
     // A sink that stops.

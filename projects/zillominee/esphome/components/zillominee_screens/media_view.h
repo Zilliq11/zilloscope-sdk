@@ -6,7 +6,8 @@
 // comes on screen or its title changes; page dots on the right; the bottom row always amber: the progress, a glint
 // running along it for a radio, a dot sweeping it while buffering, a dot running round the rim too; the volume over
 // the bottom rows for MediaView::kVolumeMs after it changed. Nothing playing: a note, or the time above a smaller one
-// with its option `clock: true`. No cover (the Zillominee has no PSRAM: the plan's step MD10).
+// with its option `clock: true`. With the mode's `cover: true`, the record's label is the player's cover (9 x 9), and
+// the light on the grooves its colour (its average, as bright as it goes).
 #include "../zilloscope/params.h"
 #include "../zilloscope_mode_media/media_mode.h"
 
@@ -18,7 +19,10 @@ class MediaView : public zilloscope::MediaView {
   static constexpr uint32_t kKnotMs = 160;          // the made-up sound level's knots
   static constexpr uint32_t kBeatMs = 469;          // and its soft beat (128 bpm)
 
+  static constexpr uint16_t kCoverSize = 9;  // the label's
+
   explicit MediaView(const zilloscope::Params &params);
+  uint16_t cover_size() const override { return kCoverSize; }
   void render(zilloscope::Canvas &canvas, const zilloscope::MediaItem &item,
               const zilloscope::ViewContext &ctx) override;
   void render_idle(zilloscope::Canvas &canvas, const zilloscope::MediaIdle &idle,

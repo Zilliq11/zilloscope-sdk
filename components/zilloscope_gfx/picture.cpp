@@ -47,6 +47,15 @@ ImageResult picture_from_image(const uint8_t *data, size_t size, uint16_t side, 
   return result;
 }
 
+ImageResult picture_from_jpeg(JpegSource &source, uint16_t side, Picture &out) {
+  Picture decoded;
+  PictureSink sink(decoded);
+  const ImageResult result = decode_jpeg_image(source, side, side, sink, ImageCrop::CENTER_SQUARE);
+  if (result == ImageResult::OK)
+    out = std::move(decoded);
+  return result;
+}
+
 void draw_picture(Canvas &canvas, int x, int y, const Picture &picture) {
   for (int row = 0; row < picture.height; row++) {
     const int py = y + row;
