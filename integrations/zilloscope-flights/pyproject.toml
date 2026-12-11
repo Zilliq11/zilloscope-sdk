@@ -3,7 +3,9 @@
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
-addopts = "--tb=short"
+# pytest_homeassistant first: Home Assistant must alias httpx2 before another plugin (respx) imports httpx, and the
+# plugins otherwise load in the order of site-packages, which differs between machines.
+addopts = "-p pytest_homeassistant --tb=short"
 filterwarnings = [
     "ignore::DeprecationWarning",
 ]
