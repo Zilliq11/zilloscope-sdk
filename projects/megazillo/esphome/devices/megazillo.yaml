@@ -90,15 +90,15 @@ zilloscope_mode:
     name: tiles
     view: megazillo_tiles
     items:
-      - entity_id: sensor.youtube_views
-        label: YouTube
+      - label: YouTube
+        entity_id: sensor.youtube_views
         icon: youtube_views
         unit: views
         format: { thousands: true, locale: fr }
         on_change: celebrate  # the characters that change roll; confetti past each million
         milestone: 1000000
-      - entity_id: sensor.github_stars
-        label: GitHub
+      - label: GitHub
+        entity_id: sensor.github_stars
         icon: github_stars
         unit: stars
         format: { thousands: true, locale: fr }
@@ -144,8 +144,8 @@ zilloscope_mode:
             on_change: bounce  # the icon jumps at each new layer
       # An icon kept on the display rather than built into the firmware: sent from its page (Home tab, Icons) under
       # the name wifi_signal, and replaced from there at any time; the cards get it through the add-on's relay.
-      - entity_id: sensor.megazillo_wifi_signal
-        label: Wi-Fi
+      - label: Wi-Fi
+        entity_id: sensor.megazillo_wifi_signal
         icon: { name: wifi_signal, source: storage }
         format: { decimals: 0, suffix: " dBm" }
 

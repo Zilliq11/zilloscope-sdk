@@ -97,8 +97,8 @@ zilloscope_mode:
     # Its downloaded icons are fetched again when this entity changes (also at the start and when the mode is entered).
     reload_entity_id: input_text.test_icons
     items:
-      - entity_id: sensor.test_views
-        label: VIEWS
+      - label: VIEWS
+        entity_id: sensor.test_views
         icon: test_blink
         format: { compact: true, decimals: 2 }
         milestone: 1000000
@@ -118,24 +118,24 @@ zilloscope_mode:
           - label: WEEK
             entity_id: sensor.test_week
             format: { decimals: 0, suffix: "%" }
-      - entity_id: sensor.test_state
-        label: STATE
+      - label: STATE
+        entity_id: sensor.test_state
         states: { printing: PRINTING }
         transition: fade
         dwell: 2s
         show_if: { entity_id: sensor.test_state, states: [printing, paused] }
       # A downloaded icon (components/zilloscope/remote_icons.h): the device and each mirror fetch it, the simulator's
       # page through its server; nothing drawn until it arrives.
-      - entity_id: sensor.test_stars
-        label: STARS
+      - label: STARS
+        entity_id: sensor.test_stars
         icon:
           name: test_remote
           source: url
           file: https://raw.githubusercontent.com/docteurzoidberg/zilloscope-sdk/main/tests/esphome/assets/icons/test_blink_16.gif
       # An icon the display keeps (source storage: sent from the Home tab of its page, storage_icons.h); the mirrors
       # ask the add-on's relay for it.
-      - entity_id: sensor.test_kept
-        label: KEPT
+      - label: KEPT
+        entity_id: sensor.test_kept
         icon: { name: test_kept, source: storage }
 
 # The paint extension: the paint mode above, the Paint tab of the display's page (draw from a browser, keep images),
