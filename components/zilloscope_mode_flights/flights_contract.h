@@ -77,7 +77,8 @@ struct Position {
   int32_t east_m = 0, north_m = 0;
 };
 
-// The sine of a whole number of degrees, x 16384, from a table of 91 values (rounded).
+// The sine of a whole number of degrees, x 16384, from a table of 91 values (rounded): the core's
+// (components/zilloscope_gfx/angle.h), named here for the vectors.
 int32_t sin_q14(int degrees);
 int32_t cos_q14(int degrees);
 

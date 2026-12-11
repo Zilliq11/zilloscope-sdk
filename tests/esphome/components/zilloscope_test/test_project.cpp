@@ -21,6 +21,9 @@ void test_project_register(Registry &registry) {
   registry.views<MediaView>().add("test_media", [](const Params &, Registry &) {
     return std::unique_ptr<MediaView>(new TestMediaView());
   });
+  registry.views<FlightsView>().add("test_flights", [](const Params &, Registry &) {
+    return std::unique_ptr<FlightsView>(new TestFlightsView());
+  });
   registry.effects().add("sparks", [](const Params &, Registry &) {
     return std::unique_ptr<Effect>(new SparksEffect());
   });

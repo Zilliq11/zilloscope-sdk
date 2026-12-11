@@ -109,6 +109,20 @@ std::vector<std::string> split(const std::string &line) {
   return words;
 }
 
+// A value of an input line: \n stands for a line break (the flights contract's lines).
+std::string unescape(const std::string &value) {
+  std::string out;
+  for (size_t i = 0; i < value.size(); i++) {
+    if (value[i] == '\\' && i + 1 < value.size() && value[i + 1] == 'n') {
+      out += '\n';
+      i++;
+    } else {
+      out += value[i];
+    }
+  }
+  return out;
+}
+
 // The weather mode's keys of the lows and highs, under the names Megazillo's original scenario gives them.
 std::string input_key(const std::string &key) {
   if (key == "weather.temp_low")
@@ -208,7 +222,7 @@ struct Runner {
     } else if (c == "settime" && w.size() == 3) {
       return settime(w[1], w[2]);
     } else if (c == "input" && w.size() == 3) {
-      controller.set_input(input_key(w[1]), w[2]);
+      controller.set_input(input_key(w[1]), unescape(w[2]));
     } else if (c == "call" && w.size() >= 2) {
       zilloscope::ServiceArgs args;
       for (size_t i = 2; i < w.size(); i++) {

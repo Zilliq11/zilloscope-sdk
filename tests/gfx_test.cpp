@@ -10,7 +10,9 @@
 
 #include "../components/zilloscope_fonts/font_hud_5.h"
 #include "../components/zilloscope_fx/fx.h"
+#include "../components/zilloscope_gfx/angle.h"
 #include "../components/zilloscope_gfx/canvas.h"
+#include "../components/zilloscope_gfx/radar.h"
 #include "../components/zilloscope_gfx/rng.h"
 
 using namespace zilloscope;
@@ -251,7 +253,47 @@ void test_fx_bounds() {
   check(canvas.data()[(24 * 35 + 34) * 3] == 255, "fx bounds: the last pixel, truncated");
 }
 
+// The integer angles (angle.h) and the radar kit (radar.h): the same on every platform, so plain values.
+void test_angles_and_radar() {
+  check(sin_q14(30) == 8192 && cos_q14(60) == 8192 && sin_q14(-90) == -16384 && sin_q14(450) == 16384,
+        "angle: the sine table");
+  check(sin_q14_fine(30 * 16) == 8192 && sin_q14_fine(30 * 16 + 8) == (8192 + 8438 + 1) / 2,
+        "angle: between the table's degrees");
+  check(bearing_deg(0, 5) == 0 && bearing_deg(5, 0) == 90 && bearing_deg(0, -5) == 180 && bearing_deg(-5, 0) == 270,
+        "angle: the four axes");
+  check(bearing_deg(3, 3) == 45 && bearing_deg(3, -3) == 135 && bearing_deg(-3, -3) == 225 &&
+            bearing_deg(-3, 3) == 315 && bearing_deg(0, 0) == 0,
+        "angle: the diagonals, the null vector");
+  // The floor: 1732 / 1000 is just under tan 60, so 59.999 degrees past south is 239.
+  check(bearing_deg(1000, 1732) == 30 && bearing_deg(-1732, -1000) == 239, "angle: 30 degrees, and the floor");
+  check(radar_arm(1000, 4000) == 90 * 16 && radar_arm(4000, 4000) == 0, "radar: the arm, a turn every 4 s");
+  check(radar_afterglow(90 * 16, 90, 100) == 255 && radar_afterglow(90 * 16, 91, 100) == 101 &&
+            radar_afterglow(270 * 16, 90, 100) == 255 - 155 / 2,
+        "radar: the afterglow, full after the arm, lowest before it");
+  check(radar_since_pass(1000, 4000, 0) == 1000 && radar_since_pass(1000, 4000, 90) == 0,
+        "radar: the time since the arm passed");
+  const RadarPoint p = radar_point(32, 32, 30, 40000, 20000, -10000);
+  check(p.x == 47 && p.y == 40, "radar: a position as a pixel");
+  const RadarPoint e = radar_edge(32, 32, 30, RadarPoint{32 + 60, 32});
+  check(e.x == 63 && e.y == 32 && radar_edge(32, 32, 30, p).x == p.x, "radar: beyond the radius, on its edge");
+  Canvas canvas{16, 16};
+  radar_plane(canvas, 8, 8, 2, Rgb(255, 255, 255));
+  int lit = 0;
+  for (int y = 0; y < 16; y++)
+    for (int x = 0; x < 16; x++)
+      lit += canvas.get(x, y).r != 0;
+  check(lit == 14 && canvas.get(11, 8).r == 255 && canvas.get(8, 5).r == 0, "radar: the aircraft heading east");
+  canvas.clear();
+  radar_wake(canvas, 8, 8, 0, 1, 3, Rgb(200, 0, 0));
+  check(canvas.get(8, 9).r == 149 && canvas.get(8, 11).r == 49 && canvas.get(8, 7).r == 0,
+        "radar: the wake behind a northbound aircraft, fading");
+  canvas.clear();
+  radar_arm_line(canvas, 8, 8, 5, 90 * 16, Rgb(0, 255, 0));
+  check(canvas.get(13, 8).g == 255 && canvas.get(8, 3).g == 0, "radar: the arm towards the east");
+}
+
 int main() {
+  test_angles_and_radar();
   test_text();
   test_fx_bounds();
   test_font_without_question_mark();

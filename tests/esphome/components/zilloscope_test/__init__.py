@@ -25,6 +25,8 @@ registry.register_view("tiles", "test_tiles", _REGISTER, traits={
     "change_ms": 1000})
 # The media view (components/zilloscope_mode_media/media_mode.h): TestMediaView.
 registry.register_view("media", "test_media", _REGISTER)
+# The flights view (components/zilloscope_mode_flights/flights_mode.h): TestFlightsView.
+registry.register_view("flights", "test_flights", _REGISTER)
 registry.register_effect("sparks", _REGISTER)
 registry.register_effect("fill", _REGISTER, schema=cv.Schema({cv.Optional("color"): cv.hex_uint32_t}))
 registry.register_effect("tilt", _REGISTER, extensions={"motion": registry.REQUIRED, "light": registry.OPTIONAL})

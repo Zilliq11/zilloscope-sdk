@@ -8,14 +8,11 @@
 #include <string>
 
 #include "../zilloscope/types.h"
+#include "../zilloscope/value_format.h"
 
 namespace zilloscope {
 
-// The step's time in milliseconds since the Unix epoch. `now_ms` (the step x kStepMs) wraps every 2^32 steps
-// (types.h); the step's wall clock, taken at the start of the same step (step_start_ms), tells which turn it is in:
-// the step whose time falls in the clock's second. A clock that does not agree with the step within a second (the
-// simulator's shifted time, a test that sets it): the clock's second itself. -1 without a valid clock.
-int64_t step_epoch_ms(uint64_t now_ms, const WallClock &clock);
+// The step's time since the Unix epoch, step_epoch_ms, is the core's (value_format.h).
 
 // A number of seconds ("337", "8.33") in milliseconds, the fraction cut; -1 when it is not one, or below 0.
 int64_t seconds_to_ms(const std::string *seconds);

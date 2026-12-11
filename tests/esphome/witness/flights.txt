@@ -1,0 +1,39 @@
+# Witness scenario of the test display (tests/esphome/devices/testbed.yaml): its flights mode
+# (components/zilloscope_mode_flights/flights_mode.h, the test project's TestFlightsView): waiting for a reading, three
+# aircraft (an airliner flying over, the tracked one an emergency, a vehicle on the ground) moved to the step's time
+# and their cards in turn with their transition, a new reading blended in, the source's error, its limit and the time
+# it resumes, the switch off, no aircraft, then a reading too old. The wall clock agrees with the steps (the clock set
+# at 07:59:33 UTC after 100 steps): the readings below are measured at 07:59:30 (1795679970000 ms), their age counted
+# from the step's time. In an input value, \n is a line break (the contract's lines).
+# tests/witness_test.cpp replays it and must give the image fingerprints of testbed-flights.witness (commands:
+# projects/megazillo/tests/witness/scenario.txt).
+
+section boot
+clock on
+run 100
+settime 2026-11-26 07:59:33
+run 10
+section waiting
+call mode name=flights
+run 30
+section aircraft
+input flights.contract "v1;1795679970000;40;ok;;1\n4ca123,100,0,270,400,35000,0,AFR12,F-GKXA,A320,Air France,CDG,LIS,A3,\n3c6444,-20,10,90,120,2500,-300,DLH4,D-AIAB,A20N,Lufthansa,FRA,MUC,A3,E\n~aa0001,30,30,,,G,,,,,,,,C2,"
+run 300
+section blend
+input flights.contract "v1;1795679980000;40;ok;;1\n4ca123,60,2,268,400,35000,0,AFR12,F-GKXA,A320,Air France,CDG,LIS,A3,\n3c6444,-15,12,85,120,2400,-300,DLH4,D-AIAB,A20N,Lufthansa,FRA,MUC,A3,E\n~aa0001,30,30,,,G,,,,,,,,C2,"
+run 60
+section error
+input flights.contract "v1;1795679980000;40;error;;1\n4ca123,60,2,268,400,35000,0,AFR12,F-GKXA,A320,Air France,CDG,LIS,A3,\n3c6444,-15,12,85,120,2400,-300,DLH4,D-AIAB,A20N,Lufthansa,FRA,MUC,A3,E"
+run 40
+section limit
+input flights.contract "v1;1795679990000;40;limit;1795680600000;\n4ca123,40,3,268,400,35000,0,AFR12,F-GKXA,A320,Air France,CDG,LIS,A3,"
+run 40
+section off
+input flights.contract "v1;1795680000000;40;off;;"
+run 30
+section empty
+input flights.contract "v1;1795680000000;40;ok;;"
+run 30
+section stale
+input flights.contract "v1;1795679800000;40;ok;;0\n4ca123,100,0,270,400,35000,0,AFR12,F-GKXA,A320,Air France,CDG,LIS,A3,"
+run 30

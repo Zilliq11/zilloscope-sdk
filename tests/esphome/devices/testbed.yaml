@@ -149,6 +149,14 @@ zilloscope_mode:
       - entity_id: media_player.test_office
         name: OFFICE
         transition: fade
+  # The flights mode (components/zilloscope_mode_flights/flights_config.py): the aircraft of the zilloscope_flights
+  # integration (its Display Feed sensor's contract), moved to the step's time; the radar kit and the cards in turn.
+  - platform: zilloscope_mode_flights
+    name: flights
+    view: test_flights
+    cards: 3
+    dwell: 3s
+    transition: slide_up
 
 # The paint extension: the paint mode above, the Paint tab of the display's page (draw from a browser, keep images),
 # and Home Assistant's entities and services (paint_clear, paint_show: an image the display keeps, by its name).

@@ -1,6 +1,6 @@
 #pragma once
 // Test project of the core, valid at any size: one screen per slot, a notification screen, a clock view, a weather
-// view, a tiles view, a media view and its effects (some of them using capabilities, one drawing a compiled icon). Each draws something that depends on its inputs and its
+// view, a tiles view, a media view, a flights view and its effects (some of them using capabilities, one drawing a compiled icon). Each draws something that depends on its inputs and its
 // generator (and its name in clear), so that a frame tells which screen drew it and whether a mirror follows the
 // device. Used by the native tests (tests/test_project.h) and by the test display tests/esphome/devices/testbed.yaml.
 #include <cmath>
@@ -10,7 +10,9 @@
 
 #include "../zilloscope/controller.h"
 #include "../zilloscope_fonts/fonts.h"
+#include "../zilloscope_gfx/radar.h"
 #include "../zilloscope_mode_clock/clock_mode.h"
+#include "../zilloscope_mode_flights/flights_mode.h"
 #include "../zilloscope_mode_media/media_mode.h"
 #include "../zilloscope_mode_tiles/tiles_mode.h"
 #include "../zilloscope_mode_weather/weather_mode.h"
@@ -180,6 +182,115 @@ class TestMediaView : public MediaView {
     std::snprintf(text, sizeof(text), "%d:%02d", int(ms / 60000), int(ms / 1000 % 60));
     return text;
   }
+};
+
+// The flights view of the test project: the radar kit on a 64 x 64 radar at the left (rings, the sweep, each
+// aircraft by its heading with its wake and afterglow, those beyond the radius on its edge, the tracked one in gold),
+// and at the right the card shown, composed with the mode's transition from the one leaving: its place among the
+// cards, the callsign, the route, the altitude, the distance, the closest approach. The state, the age and the time
+// a limited source resumes in the corner; the states without aircraft as words.
+class TestFlightsView : public FlightsView {
+ public:
+  static constexpr uint32_t kTurnMs = 4000;
+
+  void render(Canvas &canvas, const FlightsSky &sky, const ViewContext &ctx) override {
+    canvas.clear(Rgb::hex(0x000804));
+    const int cx = 32, cy = 32, radius = 30;
+    const int arm = radar_arm(ctx.now_ms, kTurnMs);
+    radar_trail(canvas, cx, cy, radius, arm, 60, Rgb::hex(0x0c3a18));
+    radar_rings(canvas, cx, cy, radius, 2, Rgb::hex(0x0f2a15), Rgb::hex(0x1c4a26));
+    radar_arm_line(canvas, cx, cy, radius, arm, Rgb::hex(0x30c050));
+    canvas.set(cx, cy, Rgb::hex(0x9fbf6f));
+    for (size_t i = 0; i < sky.planes.size(); i++) {
+      const FlightsPlane &plane = sky.planes[i];
+      const Rgb color = plane.aircraft->emergency ? Rgb::hex(0xff2a2a)
+                        : plane.tracked           ? Rgb::hex(0xffcc33)
+                                                  : Rgb::hex(0x8ec8ff);
+      const RadarPoint at = radar_point(cx, cy, radius, int64_t(sky.radius_km) * 1000, plane.position.east_m,
+                                        plane.position.north_m);
+      const RadarPoint edge = radar_edge(cx, cy, radius, at);
+      if (edge.x != at.x || edge.y != at.y) {
+        canvas.set(edge.x, edge.y, scale(color, 150));
+        continue;
+      }
+      const Rgb lit = scale(color, radar_afterglow(arm, plane.bearing_deg, 100));
+      if (plane.aircraft->track >= 0)
+        radar_wake(canvas, at.x, at.y, plane.aircraft->track, 3, 7, scale(lit, 128));
+      radar_plane(canvas, at.x, at.y, flights::heading8(plane.aircraft->track < 0 ? 0 : plane.aircraft->track), lit);
+    }
+    const char *word = state_word(sky);
+    if (word != nullptr)
+      canvas.text(100, 24, fonts::HUD_5, word, Rgb::hex(0xffb000));
+    char corner[40];
+    std::snprintf(corner, sizeof(corner), "%s %ds", kStates[int(sky.state)], int(sky.age_ms < 0 ? -1 : sky.age_ms / 1000));
+    canvas.text(canvas.width() - 2, 1, fonts::HUD_5, corner, Rgb::hex(0x606060), 1, Align::RIGHT);
+    if (sky.resume_minute >= 0) {
+      std::snprintf(corner, sizeof(corner), "UNTIL %02d:%02d", sky.resume_minute / 60, sky.resume_minute % 60);
+      canvas.text(canvas.width() - 2, canvas.height() - 7, fonts::HUD_5, corner, Rgb::hex(0xff8c1a), 1, Align::RIGHT);
+    }
+    if (sky.card < 0)
+      return;
+    const int width = canvas.width() - 66, height = canvas.height() - 18;
+    if (!to_ || to_->width() != width) {
+      from_.reset(new Canvas(width, height));
+      to_.reset(new Canvas(width, height));
+      out_.reset(new Canvas(width, height));
+    }
+    card(*to_, sky, sky.card);
+    const Canvas *shown = to_.get();
+    if (sky.previous_card >= 0) {
+      card(*from_, sky, sky.previous_card);
+      compose_transition(*out_, *from_, *to_, sky.transition, sky.card_elapsed_ms, sky.transition_ms, 7);
+      shown = out_.get();
+    }
+    for (int y = 0; y < height; y++)
+      for (int x = 0; x < width; x++)
+        canvas.set(66 + x, 9 + y, shown->get(x, y));
+  }
+
+ private:
+  static constexpr const char *kStates[] = {"WAIT", "OK", "ERR", "LIM", "OFF", "OLD"};
+
+  static const char *state_word(const FlightsSky &sky) {
+    switch (sky.state) {
+      case FlightsState::WAITING:
+        return "LOOKING";
+      case FlightsState::OFF:
+        return "PAUSED";
+      case FlightsState::STALE:
+        return "NO FRESH DATA";
+      default:
+        return sky.planes.empty() ? "NO PLANES" : nullptr;
+    }
+  }
+
+  // A card: its place among the cards, then the aircraft's fields, one per line.
+  static void card(Canvas &canvas, const FlightsSky &sky, int index) {
+    canvas.clear(Rgb::hex(0x101018));
+    const FlightsPlane &plane = sky.planes[size_t(sky.cards[size_t(index)])];
+    const flights::Aircraft &a = *plane.aircraft;
+    char line[48];
+    std::snprintf(line, sizeof(line), "%d/%d %s", index + 1, int(sky.cards.size()),
+                  a.callsign.empty() ? a.hex.c_str() : a.callsign.c_str());
+    canvas.text(1, 1, fonts::HUD_5, line, plane.tracked ? Rgb::hex(0xffcc33) : Rgb::hex(0xffffff));
+    std::snprintf(line, sizeof(line), "%s > %s %s", a.from.c_str(), a.to.c_str(), a.type.c_str());
+    canvas.text(1, 10, fonts::HUD_5, line, Rgb::hex(0xc0c0c0));
+    if (a.ground)
+      std::snprintf(line, sizeof(line), "GROUND");
+    else
+      std::snprintf(line, sizeof(line), "%d FT", int(a.altitude_ft == flights::kNoAltitude ? -1 : a.altitude_ft));
+    canvas.text(1, 19, fonts::HUD_5, line, Rgb::hex(0xffb000));
+    static const char *const kCompass[] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+    std::snprintf(line, sizeof(line), "%d.%d KM %s", int(plane.distance_m / 1000), int(plane.distance_m / 100 % 10),
+                  kCompass[flights::compass8(plane.position)]);
+    canvas.text(1, 28, fonts::HUD_5, line, Rgb::hex(0x9fbf6f));
+    if (plane.approach.known && plane.approach.time_ms > 0 && plane.approach.miss_m < 2000) {
+      std::snprintf(line, sizeof(line), "OVER IN %d S", int(plane.approach.time_ms / 1000));
+      canvas.text(1, 37, fonts::HUD_5, line, Rgb::hex(0x40ff70));
+    }
+  }
+
+  std::unique_ptr<Canvas> from_, to_, out_;
 };
 
 // Random dots that stay: the effect's state is its canvas, a late mirror has to replay it.

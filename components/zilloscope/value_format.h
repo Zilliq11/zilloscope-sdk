@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 
+#include "types.h"
+
 namespace zilloscope {
 
 // A decimal number: mantissa x 10^exponent.
@@ -62,6 +64,11 @@ constexpr const char *kNarrowSpace = "\xe2\x80\xaf";
 
 // Seconds since the Unix epoch of a local date and time, `utc_offset_min` east of Greenwich (a WallClock's fields).
 int64_t epoch_seconds(int year, int month, int day, int hour, int minute, int second, int utc_offset_min);
+// The step's time in milliseconds since the Unix epoch. `now_ms` (the step x kStepMs) wraps every 2^32 steps
+// (types.h); the step's wall clock, taken at the start of the same step (step_start_ms), tells which turn it is in:
+// the step whose time falls in the clock's second. A clock that does not agree with the step within a second (the
+// simulator's shifted time, a test that sets it): the clock's second itself. -1 without a valid clock.
+int64_t step_epoch_ms(uint64_t now_ms, const WallClock &clock);
 // The text of `state`. `now_ms`: the time, in ms since the Unix epoch (the wall clock, epoch_seconds), for a
 // countdown; not the steps' time, which wraps around every ~4.5 years (types.h).
 // A state the format cannot read as a number (or a timestamp, for a countdown) is written as it is.

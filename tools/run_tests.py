@@ -93,6 +93,9 @@ WITNESSES = [
     # Its media mode (media_mode.h): the players shown, the position, the volume, the "nothing playing" screen.
     ("testbed", "tests/esphome/devices/testbed.yaml", "tests/esphome/witness/media.txt",
      "tests/esphome/witness/testbed-media.witness"),
+    # Its flights mode (flights_mode.h): the states, the aircraft moved and blended, the cards, the radar kit.
+    ("testbed", "tests/esphome/devices/testbed.yaml", "tests/esphome/witness/flights.txt",
+     "tests/esphome/witness/testbed-flights.witness"),
 ]
 # A mirror joining each effect late (tests/join_test.cpp), per witness configuration with effects: the effects known
 # to diverge, a fault to be fixed (an effect whose state outlives the controller's replay); none for now.

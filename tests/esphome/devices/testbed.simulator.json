@@ -28,6 +28,7 @@
     "media.i1.artist": "Pink Floyd",
     "media.i1.position": "0",
     "media.i1.position_at": "2026-12-11T14:00:00Z",
-    "media.i1.volume": "0.6"
+    "media.i1.volume": "0.6",
+    "flights.contract": "v1;1797000000000;40;ok;;1\n4ca123,100,0,270,400,35000,0,AFR12,F-GKXA,A320,Air France,CDG,LIS,A3,\n3c6444,-20,10,90,120,2500,-300,DLH4,D-AIAB,A20N,Lufthansa,FRA,MUC,A3,E\n~aa0001,30,30,,,G,,,,,,,,C2,"
   }
 }

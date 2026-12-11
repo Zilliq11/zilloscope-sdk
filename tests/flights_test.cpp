@@ -1,0 +1,166 @@
+// Native tests of the flights mode (components/zilloscope_mode_flights/flights_mode.h): the sky the view gets from the
+// contract (the states, a reading too old, the aircraft moved to the step's time and blended from the previous
+// reading, the tracked one, the time a limited source resumes), the cards in turn and their transition, the input
+// the mode declares. Its options are written as flights_config.py writes them. The contract itself:
+// tests/flights/vectors.txt (tests/contracts_test.cpp); the radar kit: tests/gfx_test.cpp.
+#include <cstdio>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "../components/zilloscope_mode_flights/flights_mode.h"
+
+using namespace zilloscope;
+
+namespace {
+
+int g_failures = 0;
+
+void check(bool ok, const std::string &what) {
+  if (!ok) {
+    std::printf("FAIL %s\n", what.c_str());
+    g_failures++;
+  }
+}
+
+class CountingView : public FlightsView {
+ public:
+  explicit CountingView(int *count) : count_(count) {}
+  void render(Canvas &, const FlightsSky &, const ViewContext &) override { (*count_)++; }
+
+ private:
+  int *count_;
+};
+
+Params test_params(const char *cards = "3") {
+  return {{"entity", "sensor.zilloscope_flights_display_feed"}, {"cards", cards}, {"dwell_ms", "6000"},
+          {"transition", "fade"}, {"transition_ms", "400"}, {"blend_ms", "1000"}, {"view", "counting"}};
+}
+
+// 2026-12-11 14:33:12 UTC. The steps' time below does not agree with it: the step's time is the clock's second.
+const WallClock kClock{true, 2026, 12, 11, 4, 14, 33, 12, 0};
+const int64_t kEpochMs = int64_t(1796999592) * 1000;
+
+// A reading `age_s` old at kClock, in `state`: an airliner 10 km east flying west, the tracked one 2 km west of
+// north flying east (an emergency), a vehicle on the ground.
+std::string contract(int age_s, const char *state = "ok", const char *resume = "", int east_hm = 100) {
+  return "v1;" + std::to_string(kEpochMs - int64_t(age_s) * 1000) + ";40;" + state + ";" + resume + ";1\n" +
+         "4ca123," + std::to_string(east_hm) + ",0,270,400,35000,0,AFR12,F-GKXA,A320,Air France,CDG,LIS,A3,\n" +
+         "3c6444,-20,10,90,120,2500,-300,DLH4,D-AIAB,A20N,Lufthansa,FRA,MUC,A3,E\n" +
+         "~aa0001,30,30,,,G,,,,,,,,C2,\n";
+}
+
+struct Fixture {
+  int renders{0};
+  std::unique_ptr<FlightsMode> mode;
+  Inputs inputs;
+  explicit Fixture(const char *cards = "3") {
+    mode.reset(new FlightsMode(std::unique_ptr<FlightsView>(new CountingView(&renders)), test_params(cards)));
+    mode->set_name("flights");
+  }
+  void set(const std::string &text, uint64_t ms) { inputs.set("flights.contract", text, uint32_t(ms / kStepMs)); }
+  const FlightsSky &sky(uint64_t now_ms, const WallClock &clock = kClock) { return mode->sky(now_ms, clock, inputs); }
+};
+
+void test_states() {
+  Fixture f;
+  check(f.sky(99000).state == FlightsState::WAITING && f.sky(99000).planes.empty(), "states: no value, waiting");
+  f.set("not a contract", 0);
+  check(f.sky(99000).state == FlightsState::WAITING, "states: not a contract, waiting");
+  f.set(contract(10), 0);
+  check(f.sky(99000, WallClock{}).state == FlightsState::WAITING, "states: no wall clock yet, waiting");
+  const FlightsSky &ok = f.sky(99000);
+  check(ok.state == FlightsState::OK && ok.radius_km == 40 && ok.age_ms == 10000 && ok.planes.size() == 3,
+        "states: ok, the radius, the age, the aircraft");
+  f.set(contract(151), 0);
+  check(f.sky(99000).state == FlightsState::STALE && f.sky(99000).planes.empty(), "states: older than 150 s, stale");
+  f.set(contract(10, "off"), 0);
+  check(f.sky(99000).state == FlightsState::OFF && f.sky(99000).planes.empty(), "states: off, no aircraft");
+  f.set(contract(10, "error"), 0);
+  check(f.sky(99000).state == FlightsState::ERROR && f.sky(99000).planes.size() == 3,
+        "states: error, the last aircraft read");
+  // Resumes at 15:05 UTC, shown at 16:05 an hour east of Greenwich.
+  f.set(contract(10, "limit", std::to_string(kEpochMs + (31 * 60 + 48) * 1000).c_str()), 0);
+  WallClock paris = kClock;
+  paris.hour = 15;
+  paris.utc_offset_min = 60;
+  const FlightsSky &limit = f.sky(99000, paris);
+  check(limit.state == FlightsState::LIMIT && limit.resume_minute == 16 * 60 + 5,
+        "states: limit, the local time it resumes (" + std::to_string(limit.resume_minute) + ")");
+}
+
+void test_planes() {
+  Fixture f;
+  f.set(contract(10), 0);
+  const FlightsSky &sky = f.sky(99000);
+  const flights::Aircraft &airliner = *sky.planes[0].aircraft;
+  const flights::Position moved = flights::position_at(airliner, kEpochMs - 10000, kEpochMs);
+  check(sky.planes[0].position.east_m == moved.east_m && moved.east_m == 10000 - 2058 && moved.north_m == 0,
+        "planes: moved along the track for the reading's age (" + std::to_string(sky.planes[0].position.east_m) +
+            ")");
+  check(sky.planes[0].distance_m == 7942 && sky.planes[0].bearing_deg == 90, "planes: distance and bearing");
+  check(sky.tracked == 1 && sky.planes[1].tracked && !sky.planes[0].tracked && sky.planes[1].aircraft->emergency,
+        "planes: the tracked one, as the integration chose it");
+  check(sky.planes[2].aircraft->ground && sky.planes[2].position.east_m == 3000 && !sky.planes[2].approach.known,
+        "planes: without track nor speed, as measured, no approach");
+  check(sky.planes[0].approach.known && sky.planes[0].approach.time_ms > 0 && sky.planes[0].approach.miss_m == 0,
+        "planes: the airliner flies over the home");
+}
+
+void test_blend() {
+  Fixture f;
+  f.set(contract(10, "ok", "", 100), 0);
+  f.set(contract(10, "ok", "", 120), 30000);  // the airliner 2 km further east in the new reading
+  const uint64_t changed = uint64_t(30000 / kStepMs) * kStepMs;
+  const FlightsSky &half = f.sky(changed + 495);
+  const int32_t from = 10000 - 2058, to = 12000 - 2058;
+  check(half.planes[0].position.east_m == from + (to - from) * 495 / 1000,
+        "blend: halfway between the previous reading's position and the new one (" +
+            std::to_string(half.planes[0].position.east_m) + ")");
+  check(f.sky(changed + 1000).planes[0].position.east_m == to, "blend: the new position after the blend");
+  Fixture none;
+  none.set(contract(10, "ok", "", 120), 30000);
+  check(none.sky(changed + 495).planes[0].position.east_m == to, "blend: none for the first reading");
+}
+
+void test_cards() {
+  Fixture f;
+  f.set(contract(10), 0);
+  const FlightsSky &sky = f.sky(10000);
+  check(sky.cards == std::vector<int>{1, 0, 2}, "cards: the tracked aircraft first, then the reading's order");
+  check(sky.card == 1 && sky.previous_card < 0 && sky.card_shown_ms == 4000, "cards: each for its dwell, in turn");
+  const FlightsSky &t = f.sky(12100);
+  check(t.card == 2 && t.previous_card == 1 && t.card_elapsed_ms == 100 && t.transition == Transition::FADE &&
+            t.transition_ms == 400,
+        "cards: the transition from the card before");
+  Fixture two("2");
+  two.set(contract(10), 0);
+  check(two.sky(10000).cards == std::vector<int>{1, 0}, "cards: at most the mode's cards");
+  Fixture off;
+  off.set(contract(10, "off"), 0);
+  check(off.sky(10000).card == -1 && off.sky(10000).cards.empty(), "cards: none without aircraft");
+}
+
+void test_inputs_and_render() {
+  Fixture f;
+  const std::vector<InputSpec> specs = f.mode->inputs();
+  check(specs.size() == 1 && specs[0].key == "flights.contract" &&
+            specs[0].entity == "sensor.zilloscope_flights_display_feed" && specs[0].attribute == "contract",
+        "inputs: the Display Feed sensor's contract attribute");
+  Canvas canvas{16, 8};
+  Rng rng{1};
+  f.mode->render(canvas, ModeContext{1000, kStepMs, kClock, f.inputs, rng});
+  check(f.renders == 1, "render: the view draws the sky once a step");
+}
+
+}  // namespace
+
+int main() {
+  test_states();
+  test_planes();
+  test_blend();
+  test_cards();
+  test_inputs_and_render();
+  std::printf("flights: %d failure(s)\n", g_failures);
+  return g_failures == 0 ? 0 : 1;
+}
