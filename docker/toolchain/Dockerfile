@@ -1,13 +1,15 @@
 # The build tools of the zilloscope repository, for ZS_TOOLCHAIN=docker (see tools/zstool/toolchain.py): ESPHome and
-# the tools' Python packages, emsdk, Node.js, CMake and Ninja, Rust with the musl target, ffmpeg.
+# the tools' Python packages, emsdk, Node.js, CMake and Ninja, Rust with the musl target, ffmpeg, and the Python 3.14
+# venv of the Home Assistant integrations' tests.
 #
 #     tools/toolchain.py build-image
 #
 # The versions come from tools/toolchain.versions (build arguments: the base image by its digest, rustup's installer
-# by its checksum, emsdk by its tag), tools/requirements.lock (the venv, every package with its hashes) and
-# addon/rust-toolchain.toml (Rust); the tag is a digest of these files and of this one. Debian's packages follow the
-# base image's release (no versions: its point releases only fix). The repository is not in
-# the image: the relay mounts it, runs as this machine's user, and keeps the caches (npm, cargo, ESP-IDF) and
+# by its checksum, emsdk by its tag, the integrations' tests' Python by its checksum), tools/requirements.lock (the
+# tools' venv, every package with its hashes), integrations/zilloscope-flights/requirements_test.lock (the venv of the
+# integrations' tests, the same) and addon/rust-toolchain.toml (Rust); the tag is a digest of these files and of this
+# one (zstool.toolchain.IMAGE_FILES). Debian's packages follow the base image's release (no versions: its point
+# releases only fix). The repository is not in the image: the relay mounts it, runs as this machine's user, and keeps the caches (npm, cargo, ESP-IDF) and
 # web/node_modules in volumes.
 
 ARG DEBIAN=trixie
@@ -15,6 +17,9 @@ ARG DEBIAN_DIGEST
 FROM debian:${DEBIAN}-slim@${DEBIAN_DIGEST}
 
 ARG EMSDK
+ARG HA_PYTHON
+ARG HA_PYTHON_BUILD
+ARG HA_PYTHON_SHA256
 ARG NODE
 ARG RUSTUP
 ARG RUSTUP_SHA256
@@ -91,12 +96,30 @@ COPY tools/requirements.lock /opt/zs-requirements.lock
 RUN python3 -m venv /opt/zs-venv \
  && /opt/zs-venv/bin/pip install --no-cache-dir --quiet --require-hashes -r /opt/zs-requirements.lock
 
+# The Home Assistant integrations' tests (tools/run_tests.py): Home Assistant needs Python 3.14.2 or later, which
+# Debian trixie does not have. python-build-standalone's CPython of toolchain.versions, checked against its checksum,
+# in /opt/python; the venv is requirements_test.txt as requirements_test.lock resolves it, every package checked by
+# its hash.
+COPY integrations/zilloscope-flights/requirements_test.lock /opt/zs-ha-test-requirements.lock
+RUN test -n "$HA_PYTHON" && test -n "$HA_PYTHON_BUILD" && test -n "$HA_PYTHON_SHA256" \
+ && archive="cpython-${HA_PYTHON}+${HA_PYTHON_BUILD}-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz" \
+ && curl -fsSL -o "/tmp/${archive}" \
+      "https://github.com/astral-sh/python-build-standalone/releases/download/${HA_PYTHON_BUILD}/${archive//+/%2B}" \
+ && echo "${HA_PYTHON_SHA256}  /tmp/${archive}" | sha256sum -c - \
+ && mkdir /opt/python \
+ && tar -xzf "/tmp/${archive}" -C /opt/python --strip-components=1 \
+ && rm "/tmp/${archive}" \
+ && test "$(/opt/python/bin/python3 -c 'import platform; print(platform.python_version())')" = "$HA_PYTHON" \
+ && /opt/python/bin/python3 -m venv /opt/zs-ha-test-venv \
+ && /opt/zs-ha-test-venv/bin/pip install --no-cache-dir --quiet --require-hashes -r /opt/zs-ha-test-requirements.lock
+
 # Open to whatever user the relay runs as: the home volume takes these rights when it is created.
 RUN mkdir -p -m 1777 /home/zs
 
 ENV HOME=/home/zs \
     ZS_IN_TOOLCHAIN=1 \
     ZS_PYTHON=/opt/zs-venv/bin/python \
+    ZS_HA_TEST_PYTHON=/opt/zs-ha-test-venv/bin/python \
     EMSDK_DIR=/opt/emsdk \
     PYTHONUTF8=1
 WORKDIR /home/zs

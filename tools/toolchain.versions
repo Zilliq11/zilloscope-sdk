@@ -1,6 +1,6 @@
 # The versions of the build tools: the same for this machine (tools/doctor.py compares them) and for the Docker image
 # (docker/toolchain/Dockerfile takes them as build arguments; its tag is a digest of this file, of the Dockerfile and
-# of tools/requirements.txt). ESPHome's version is in tools/requirements.txt only, Rust's in addon/rust-toolchain.toml
+# of the files it installs, zstool.toolchain.IMAGE_FILES). ESPHome's version is in tools/requirements.txt only, Rust's in addon/rust-toolchain.toml
 # only. On this machine, Node is compared with web/package.json's engines (>=22.12); NODE is the image's exact
 # version.
 DEBIAN=trixie
@@ -11,3 +11,9 @@ RUSTUP=1.29.3
 RUSTUP_SHA256=b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55
 EMSDK=6.0.6
 NODE=22.18.0
+# The Python of the Home Assistant integrations' tests (Home Assistant needs 3.14.2 or later, Debian trixie has 3.13):
+# python-build-standalone's build HA_PYTHON_BUILD of CPython HA_PYTHON (install_only_stripped, x86_64 Linux), checked
+# against the checksum its release publishes (SHA256SUMS).
+HA_PYTHON=3.14.11
+HA_PYTHON_BUILD=20261211
+HA_PYTHON_SHA256=aaa35bdf0d0e1319bebdeb87b480c990ad47aecf3d76ac20bcfcb4f482907aaa

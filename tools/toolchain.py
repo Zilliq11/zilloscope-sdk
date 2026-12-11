@@ -11,8 +11,8 @@
     tools/toolchain.py prune [--volumes]   removes the image's older tags; --volumes also its caches and
                                            web/node_modules (they come back on the next use)
 
-The tag is a digest of docker/toolchain/Dockerfile, tools/toolchain.versions, tools/requirements.lock and
-addon/rust-toolchain.toml (zstool.toolchain.IMAGE_FILES)."""
+The tag is a digest of docker/toolchain/Dockerfile, tools/toolchain.versions, tools/requirements.lock,
+integrations/zilloscope-flights/requirements_test.lock and addon/rust-toolchain.toml (zstool.toolchain.IMAGE_FILES)."""
 import os
 import subprocess
 import sys

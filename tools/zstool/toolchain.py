@@ -37,10 +37,12 @@ HOME_VOLUME = "zilloscope-home"
 NOT_PASSED = frozenset({"ZS_PYTHON", "ESPHOME_PYTHON", "ZS_HA_TEST_PYTHON", "EMSDK_DIR", "ZS_TOOLCHAIN",
                         "ZS_TOOLS_PYTHON", INSIDE, IMAGE_KEY})
 PASSED = ("SOURCE_DATE_EPOCH", "CI")  # CI: run_tests.py --strict
-# What the image is built from, besides its Dockerfile: the versions (toolchain.versions), the venv
-# (requirements.lock: requirements.txt resolved, with hashes; tests/tools check they agree), Rust (the add-on's
+# What the image is built from, besides its Dockerfile: the versions (toolchain.versions), the tools' venv
+# (requirements.lock: requirements.txt resolved, with hashes; tests/tools check they agree), the venv of the Home
+# Assistant integrations' tests (requirements_test.lock, the same for requirements_test.txt), Rust (the add-on's
 # rust-toolchain.toml).
-IMAGE_FILES = ("tools/toolchain.versions", "tools/requirements.lock", "addon/rust-toolchain.toml")
+IMAGE_FILES = ("tools/toolchain.versions", "tools/requirements.lock",
+               "integrations/zilloscope-flights/requirements_test.lock", "addon/rust-toolchain.toml")
 
 
 def or_local() -> str:

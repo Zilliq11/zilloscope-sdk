@@ -24,6 +24,9 @@ def repository() -> Path:
     (root / "tools" / "toolchain.versions").write_text("NODE=22\n", encoding="utf-8")
     (root / "tools" / "requirements.txt").write_text("esphome==1\n", encoding="utf-8")
     (root / "tools" / "requirements.lock").write_text("esphome==1 \\\n    --hash=sha256:00\n", encoding="utf-8")
+    (root / "integrations" / "zilloscope-flights").mkdir(parents=True)
+    (root / "integrations" / "zilloscope-flights" / "requirements_test.lock").write_text(
+        "pytest-homeassistant==1 \\\n    --hash=sha256:00\n", encoding="utf-8")
     (root / "docker" / "toolchain" / "Dockerfile").write_text("FROM scratch\n", encoding="utf-8")
     (root / ".env.example").write_text("ZS_TOOLCHAIN=local\n", encoding="utf-8")
     return root
@@ -49,18 +52,30 @@ class Paths(unittest.TestCase):
 
 
 class Lock(unittest.TestCase):
-    """tools/requirements.lock, what the image installs, pins what tools/requirements.txt pins."""
+    """Each lock the image installs (tools/requirements.lock, the integrations' tests' requirements_test.lock) pins
+    what its requirements file pins."""
+
+    def check(self, requirements: Path, lock: Path):
+        pinned = dict(re.findall(r"^([a-z0-9_.-]+)==(\S+)", requirements.read_text(), re.M | re.I))
+        locked = dict(re.findall(r"^([a-z0-9_.-]+)==(\S+) ", lock.read_text(), re.M | re.I))
+        self.assertTrue(pinned)
+        for name, version in pinned.items():
+            self.assertEqual(locked.get(name.lower()), version, f"{name}: generate {lock.name} again")
+        unpinned = re.findall(r"^([a-z][a-z0-9_.-]*)\s*$", requirements.read_text(), re.M | re.I)
+        for name in unpinned:
+            self.assertIn(name.lower(), locked, f"{name}: missing from {lock.name}")
 
     def test_same_pins(self):
         tools = Path(__file__).resolve().parents[2] / "tools"
-        pinned = dict(re.findall(r"^([a-z0-9_.-]+)==(\S+)", (tools / "requirements.txt").read_text(), re.M | re.I))
-        locked = dict(re.findall(r"^([a-z0-9_.-]+)==(\S+) ", (tools / "requirements.lock").read_text(), re.M | re.I))
-        self.assertTrue(pinned)
-        for name, version in pinned.items():
-            self.assertEqual(locked.get(name.lower()), version, f"{name}: generate requirements.lock again")
-        unpinned = re.findall(r"^([a-z][a-z0-9_.-]*)\s*$", (tools / "requirements.txt").read_text(), re.M | re.I)
-        for name in unpinned:
-            self.assertIn(name.lower(), locked, f"{name}: missing from requirements.lock")
+        self.check(tools / "requirements.txt", tools / "requirements.lock")
+
+    def test_integration_tests_same_pins(self):
+        root = Path(__file__).resolve().parents[2]
+        locks = [name for name in toolchain.IMAGE_FILES if name.endswith("requirements_test.lock")]
+        self.assertTrue(locks)
+        for name in locks:
+            lock = root / name
+            self.check(lock.with_suffix(".txt"), lock)
 
 
 class Image(unittest.TestCase):
@@ -69,7 +84,8 @@ class Image(unittest.TestCase):
         first = toolchain.image(root)
         self.assertTrue(first.startswith("zilloscope-toolchain:"))
         self.assertEqual(toolchain.image(root), first)
-        for file in ("tools/toolchain.versions", "tools/requirements.lock", "docker/toolchain/Dockerfile"):
+        for file in ("tools/toolchain.versions", "tools/requirements.lock",
+                     "integrations/zilloscope-flights/requirements_test.lock", "docker/toolchain/Dockerfile"):
             path = root / file
             before = path.read_text(encoding="utf-8")
             path.write_text(before + "# changed\n", encoding="utf-8")
