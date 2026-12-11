@@ -8,6 +8,7 @@
 //   tests/image-decoding/vectors.txt  a PNG or a GIF decoded (components/zilloscope_gfx/image_decoder.h)
 //   tests/image-decoding/icons.txt    an icon read from an image (components/zilloscope_gfx/remote_icon.h)
 //   tests/media-position/vectors.txt  a media player's position (components/zilloscope_mode_media/media_position.h)
+//   tests/flights/vectors.txt         the flights contract (components/zilloscope_mode_flights/flights_contract.h)
 //
 //   zs_contracts_test <tests folder>
 #include <cstdio>
@@ -29,6 +30,7 @@
 #include "../components/zilloscope_gfx/transition.h"
 #include "../components/zilloscope/inputs.h"
 #include "../components/zilloscope_mode_media/media_position.h"
+#include "../components/zilloscope_mode_flights/flights_contract.h"
 
 using namespace zilloscope;
 
@@ -681,6 +683,140 @@ void media_position_vectors(const std::string &file) {
   std::printf("media position: %d vector(s)\n", count);
 }
 
+// A word of the flights vectors' expected values: - when empty, a '-' as \x2d, the rest as make_vectors.py escapes.
+std::string flights_word(const std::string &text) {
+  if (text.empty())
+    return "-";
+  if (text == "-")
+    return "\\x2d";
+  std::string out;
+  char hex[5];
+  for (unsigned char c : text) {
+    if (c == ' ') {
+      out += "\\s";
+    } else if (c == '|') {
+      out += "\\|";
+    } else if (c == '\\') {
+      out += "\\\\";
+    } else if (c >= 0x21 && c < 0x7f) {
+      out += char(c);
+    } else {
+      std::snprintf(hex, sizeof(hex), "\\x%02x", c);
+      out += hex;
+    }
+  }
+  return out;
+}
+
+std::string flights_number(int64_t value, int64_t unknown) {
+  return value == unknown ? std::string("-") : std::to_string(value);
+}
+
+// A reading as make_vectors.py writes it.
+std::string flights_dump(const flights::Reading &r) {
+  static const char *const kStates[] = {"ok", "error", "limit", "off"};
+  std::string out = std::to_string(r.time_ms) + " " + std::to_string(r.radius_km) + " " + kStates[int(r.state)] +
+                    " " + flights_number(r.resume_ms, -1) + " " + flights_number(r.tracked, -1) + " " +
+                    std::to_string(r.aircraft.size());
+  for (const flights::Aircraft &a : r.aircraft) {
+    std::string flags;
+    if (a.emergency)
+      flags += 'E';
+    if (a.military)
+      flags += 'M';
+    out += " / " + a.hex + " " + std::to_string(a.east_hm) + " " + std::to_string(a.north_hm) + " " +
+           flights_number(a.track, flights::kUnknown) + " " + flights_number(a.speed_kt, flights::kUnknown) + " " +
+           (a.ground ? std::string("G") : flights_number(a.altitude_ft, flights::kNoAltitude)) + " " +
+           flights_number(a.vertical_fpm, flights::kNoVertical) + " " + flights_word(a.callsign) + " " +
+           flights_word(a.registration) + " " + flights_word(a.type) + " " + flights_word(a.operator_name) + " " +
+           flights_word(a.from) + " " + flights_word(a.to) + " " + flights_word(a.category) + " " +
+           flights_word(flags);
+  }
+  return out;
+}
+
+// A number of the vectors' inputs: - for unknown.
+int64_t flights_input(const std::string &word, int64_t unknown) {
+  return word == "-" ? unknown : std::stoll(word);
+}
+
+// tests/flights/vectors.txt: the flights contract read, and what the display computes from it.
+void flights_vectors(const std::string &file) {
+  std::ifstream in(file);
+  if (!in) {
+    fail(file, "cannot be read");
+    return;
+  }
+  std::string line;
+  int number = 0, count = 0;
+  while (std::getline(in, line)) {
+    number++;
+    if (line.empty() || line[0] == '#')
+      continue;
+    const std::string where = file + ":" + std::to_string(number);
+    const std::vector<std::string> f = fields(line);
+    if (f.size() != 3) {
+      fail(where, "not three fields");
+      continue;
+    }
+    std::istringstream words(f[1]);
+    std::vector<std::string> in_words;
+    for (std::string word; words >> word;)
+      in_words.push_back(word);
+    std::string got;
+    if (f[0] == "parse") {
+      flights::Reading reading;
+      std::string why;
+      got = flights::parse(unescape(f[1]), reading, &why) ? flights_dump(reading) : "refused " + why;
+    } else if (f[0] == "move" && in_words.size() == 6) {
+      flights::Aircraft a;
+      a.east_hm = int32_t(std::stoll(in_words[0]));
+      a.north_hm = int32_t(std::stoll(in_words[1]));
+      a.track = int(flights_input(in_words[2], flights::kUnknown));
+      a.speed_kt = int(flights_input(in_words[3], flights::kUnknown));
+      const flights::Position p = flights::position_at(a, std::stoll(in_words[4]), std::stoll(in_words[5]));
+      got = std::to_string(p.east_m) + " " + std::to_string(p.north_m);
+    } else if (f[0] == "blend" && in_words.size() == 6) {
+      flights::Position from, to;
+      from.east_m = int32_t(std::stoll(in_words[0]));
+      from.north_m = int32_t(std::stoll(in_words[1]));
+      to.east_m = int32_t(std::stoll(in_words[2]));
+      to.north_m = int32_t(std::stoll(in_words[3]));
+      const flights::Position p = flights::blend(from, to, std::stoll(in_words[4]), std::stoll(in_words[5]));
+      got = std::to_string(p.east_m) + " " + std::to_string(p.north_m);
+    } else if (f[0] == "approach" && in_words.size() == 4) {
+      flights::Aircraft a;
+      a.track = int(flights_input(in_words[2], flights::kUnknown));
+      a.speed_kt = int(flights_input(in_words[3], flights::kUnknown));
+      flights::Position p;
+      p.east_m = int32_t(std::stoll(in_words[0]));
+      p.north_m = int32_t(std::stoll(in_words[1]));
+      const flights::Approach result = flights::approach(a, p);
+      got = result.known ? std::to_string(result.time_ms) + " " + std::to_string(result.miss_m) + " " +
+                               std::to_string(result.along_m)
+                         : std::string("unknown");
+    } else if ((f[0] == "distance" || f[0] == "compass") && in_words.size() == 2) {
+      flights::Position p;
+      p.east_m = int32_t(std::stoll(in_words[0]));
+      p.north_m = int32_t(std::stoll(in_words[1]));
+      got = std::to_string(f[0] == "distance" ? flights::distance_m(p) : flights::compass8(p));
+    } else if (f[0] == "heading" && in_words.size() == 1) {
+      got = std::to_string(flights::heading8(std::stoi(in_words[0])));
+    } else if (f[0] == "sin" && in_words.size() == 1) {
+      const int degrees = std::stoi(in_words[0]);
+      got = std::to_string(flights::sin_q14(degrees)) + " " + std::to_string(flights::cos_q14(degrees));
+    } else {
+      fail(where, "unknown line");
+      continue;
+    }
+    if (got != f[2])
+      fail(where, f[0] + ": " + got + "; expected " + f[2]);
+    count++;
+  }
+  g_checked += count;
+  std::printf("flights contract: %d vector(s)\n", count);
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -697,6 +833,7 @@ int main(int argc, char **argv) {
   image_vectors(tests);
   icon_image_vectors(tests);
   media_position_vectors(tests + "/media-position/vectors.txt");
+  flights_vectors(tests + "/flights/vectors.txt");
   std::printf("contracts: %d vector(s), %d failure(s)\n", g_checked, g_failures);
   return g_failures == 0 ? 0 : 1;
 }

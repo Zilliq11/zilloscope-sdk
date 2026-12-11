@@ -1,0 +1,146 @@
+# The flights contract, version 1 (components/zilloscope_mode_flights/flights_contract.h), checked by
+# tests/contracts_test.cpp natively and in WebAssembly, and by the integration's tests
+# (integrations/zilloscope-flights/tests/test_contract.py). Written by make_vectors.py from the integration's
+# contract.py (its writer makes the texts; its reader and its integer arithmetic the expected values); edit the cases
+# there, not here. Fields separated by |; \s a space, \xHH a byte, \| a bar, \\ a backslash; - empty.
+#
+#   parse | <text> | <time> <radius> <state> <resume> <tracked> <count> [/ <hex> <east> <north> <track> <speed>
+#                    <altitude> <vertical> <callsign> <registration> <type> <operator> <from> <to> <category>
+#                    <flags>]...                                         or: refused <why>
+#   move | <east hm> <north hm> <track> <speed kt> <time ms> <epoch ms> | <east m> <north m>
+#   blend | <from east> <from north> <to east> <to north> <since ms> <blend ms> | <east m> <north m>
+#   approach | <east m> <north m> <track> <speed kt> | <time ms> <miss m> <along m>     or: unknown
+#   distance | <east m> <north m> | <m>
+#   compass | <east m> <north m> | <eighth>
+#   heading | <track> | <eighth>
+#   sin | <degrees> | <sin x 16384> <cos x 16384>
+
+# the writer: an airliner, a glider, a light aircraft on the ground; ordered by distance, the tracked index following its aircraft
+parse | v1;1765467000000;40;ok;;2\x0add1f07,18,-9,95,45,2600,200,FCLGS,F-CLGS,GLID,,,,B1,\x0a3a51c2,25,3,,,G,,,F-GHRT,DR40,,,,A1,\x0a39856f,-123,456,271,450,35000,-64,AFR1234,F-GKXA,A320,Air\sFrance,CDG,LIS,A3, | 1765467000000 40 ok - 2 3 / dd1f07 18 -9 95 45 2600 200 FCLGS F-CLGS GLID - - - B1 - / 3a51c2 25 3 - - G - - F-GHRT DR40 - - - A1 - / 39856f -123 456 271 450 35000 -64 AFR1234 F-GKXA A320 Air\sFrance CDG LIS A3 -
+# an emergency and a military aircraft; nothing tracked
+parse | v1;1765467010000;80;ok;;\x0a4ca1f0,-100,180,160,290,9000,-1800,RYR81FD,EI-DWL,B738,Ryanair,STN,MAD,A3,E\x0a3b7543,-300,300,140,330,18000,0,CTM2041,F-RAJA,A400,French\sAir\sForce,EVX,TLS,A5,M | 1765467010000 80 ok - - 2 / 4ca1f0 -100 180 160 290 9000 -1800 RYR81FD EI-DWL B738 Ryanair STN MAD A3 E / 3b7543 -300 300 140 330 18000 0 CTM2041 F-RAJA A400 French\sAir\sForce EVX TLS A5 M
+# the source refuses until a time: limit and resume
+parse | v1;1765467020000;40;limit;1765470600000;\x0a39856f,-123,456,271,450,35000,-64,AFR1234,F-GKXA,A320,Air\sFrance,CDG,LIS,A3, | 1765467020000 40 limit 1765470600000 - 1 / 39856f -123 456 271 450 35000 -64 AFR1234 F-GKXA A320 Air\sFrance CDG LIS A3 -
+# the source cannot be read: error, the last aircraft
+parse | v1;1765467030000;40;error;;0\x0add1f07,18,-9,95,45,2600,200,FCLGS,F-CLGS,GLID,,,,B1, | 1765467030000 40 error - 0 1 / dd1f07 18 -9 95 45 2600 200 FCLGS F-CLGS GLID - - - B1 -
+# the switch is off: no aircraft
+parse | v1;1765467040000;40;off;; | 1765467040000 40 off - - 0
+# nobody in the perimeter
+parse | v1;1765467050000;500;ok;; | 1765467050000 500 ok - - 0
+# 20 aircraft: the writer keeps the 16 closest
+parse | v1;1765467060000;120;ok;;7\x0a400009,0,-13,180,209,9000,0,TST9,,,,,,,\x0a400008,-100,-6,160,208,8000,0,TST8,,,,,,,\x0a40000a,100,-20,200,210,10000,0,TST10,,,,,,,\x0a400007,-200,1,140,207,7000,0,TST7,,,,,,,\x0a40000b,200,-27,220,211,11000,0,TST11,,,,,,,\x0a400006,-300,8,120,206,6000,0,TST6,,,,,,,\x0a40000c,300,-34,240,212,12000,0,TST12,,,,,,,\x0a400005,-400,15,100,205,5000,0,TST5,,,,,,,\x0a40000d,400,-41,260,213,13000,0,TST13,,,,,,,\x0a400004,-500,22,80,204,4000,0,TST4,,,,,,,\x0a40000e,500,-48,280,214,14000,0,TST14,,,,,,,\x0a400003,-600,29,60,203,3000,0,TST3,,,,,,,\x0a40000f,600,-55,300,215,15000,0,TST15,,,,,,,\x0a400002,-700,36,40,202,2000,0,TST2,,,,,,,\x0a400010,700,-62,320,216,16000,0,TST16,,,,,,,\x0a400001,-800,43,20,201,1000,0,TST1,,,,,,, | 1765467060000 120 ok - 7 16 / 400009 0 -13 180 209 9000 0 TST9 - - - - - - - / 400008 -100 -6 160 208 8000 0 TST8 - - - - - - - / 40000a 100 -20 200 210 10000 0 TST10 - - - - - - - / 400007 -200 1 140 207 7000 0 TST7 - - - - - - - / 40000b 200 -27 220 211 11000 0 TST11 - - - - - - - / 400006 -300 8 120 206 6000 0 TST6 - - - - - - - / 40000c 300 -34 240 212 12000 0 TST12 - - - - - - - / 400005 -400 15 100 205 5000 0 TST5 - - - - - - - / 40000d 400 -41 260 213 13000 0 TST13 - - - - - - - / 400004 -500 22 80 204 4000 0 TST4 - - - - - - - / 40000e 500 -48 280 214 14000 0 TST14 - - - - - - - / 400003 -600 29 60 203 3000 0 TST3 - - - - - - - / 40000f 600 -55 300 215 15000 0 TST15 - - - - - - - / 400002 -700 36 40 202 2000 0 TST2 - - - - - - - / 400010 700 -62 320 216 16000 0 TST16 - - - - - - - / 400001 -800 43 20 201 1000 0 TST1 - - - - - - -
+# the writer cleans and cuts the texts
+parse | v1;1765467070000;100;ok;;\x0a440005,9999,-9999,359,2000,99999,20000,ABCDEFGH,REG-123456,LONG,Operator\s\swith\s\sseparato,LFPG,LIRF,A3, | 1765467070000 100 ok - - 1 / 440005 9999 -9999 359 2000 99999 20000 ABCDEFGH REG-123456 LONG Operator\s\swith\s\sseparato LFPG LIRF A3 -
+# an accent in an operator, cut by the writer between characters
+parse | v1;1765467080000;40;ok;;\x0a3c6dd4,40,-360,350,410,24000,2100,EZY43MP,G-UZHA,A20N,Soci\xc3\xa9t\xc3\xa9\sA\xc3\xa9ronautique\s,BOD,LGW,A3, | 1765467080000 40 ok - - 1 / 3c6dd4 40 -360 350 410 24000 2100 EZY43MP G-UZHA A20N Soci\xc3\xa9t\xc3\xa9\sA\xc3\xa9ronautique\s BOD LGW A3 -
+# a line that is not an aircraft is left out, the tracked index follows the lines written
+parse | v1;1765467090000;40;ok;;2\x0a39856f,-123,456,271,450,35000,-64,AFR1234,,,,,,,\x0azzzzzz,1,1,,,,,,,,,,,,\x0add1f07,18,-9,95,45,2600,200,FCLGS,,,,,,, | 1765467090000 40 ok - 1 2 / 39856f -123 456 271 450 35000 -64 AFR1234 - - - - - - - / dd1f07 18 -9 95 45 2600 200 FCLGS - - - - - - -
+# the tracked aircraft's line left out: none tracked
+parse | v1;1765467090000;40;ok;;1\x0a39856f,-123,456,271,450,35000,-64,AFR1234,,,,,,,\x0add1f07,99999,0,,,,,,,,,,,, | 1765467090000 40 ok - - 1 / 39856f -123 456 271 450 35000 -64 AFR1234 - - - - - - -
+# fields after the last ones (a later v1), and Windows line ends
+parse | v1;1765467090000;40;ok;;0;later\x0d\x0a39856f,-123,456,271,450,35000,-64,AFR1234,F-GKXA,A320,Air\sFrance,CDG,LIS,A3,EX,later,more\x0d\x0a | 1765467090000 40 ok - 0 1 / 39856f -123 456 271 450 35000 -64 AFR1234 F-GKXA A320 Air\sFrance CDG LIS A3 E
+# a track, a speed, an altitude out of their ranges: the line left out
+parse | v1;1765467090000;40;ok;;\x0a39856f,0,0,360,450,35000,,,,,,,,,\x0a39856f,0,0,0,2001,0,,,,,,,,,\x0a39856f,0,0,0,0,100000,,,,,,,,,\x0a39856f,0,0,0,0,-2001,,,,,,,,,\x0a39856f,10001,0,,,,,,,,,,,, | 1765467090000 40 ok - - 0
+# a non-ICAO address (TIS-B), an upper case one (left out), unknown flags
+parse | v1;1765467090000;40;ok;;\x0a~4ca1f0,5,5,,,,,,,,,,,,XZ\x0a4CA1F0,5,5,,,,,,,,,,,, | 1765467090000 40 ok - - 1 / ~4ca1f0 5 5 - - - - - - - - - - - -
+# too few fields: left out
+parse | v1;1765467090000;40;ok;;\x0a39856f,1,2,3 | 1765467090000 40 ok - - 0
+# a text cut inside a character by another writer: the display cuts the bytes
+parse | v1;1765467090000;40;ok;;\x0a39856f,1,2,,,,,,,,ABCDEFGHIJKLMNOPQRSTUVW\xc3\xa9,,,, | 1765467090000 40 ok - - 1 / 39856f 1 2 - - - - - - - ABCDEFGHIJKLMNOPQRSTUVW\xc3 - - - -
+# an empty text
+parse |  | refused empty
+# another version
+parse | v2;1765467090000;40;ok;; | refused version
+# not a header
+parse | 39856f,1,2,,,,,,,,,,,, | refused header
+# a header too short
+parse | v1;1765467090000;40;ok | refused header
+# a radius out of its range
+parse | v1;1765467090000;0;ok;; | refused header
+# a time that is not a number
+parse | v1;soon;40;ok;; | refused header
+# an unknown state
+parse | v1;1765467090000;40;paused;; | refused state
+# a text too long
+parse | v1;1765467090000;40;ok;;\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a39856f,1,2,,,,,,,,,,,,\x0a | refused size
+
+# an aircraft moved forward: along its track at its speed, 0 to 150 s; as measured without a track
+move | 0 0 0 450 1000 11000 | 0 2315
+move | 0 0 90 450 1000 11000 | 2315 0
+move | -123 456 271 450 1000 31000 | -19244 45721
+move | 18 -9 95 45 1000 61000 | 3184 -1021
+move | 5000 -5000 225 120 0 150000 | 493452 -506548
+move | 5000 -5000 225 120 0 400000 | 493452 -506548
+move | 0 0 45 300 50000 10000 | 0 0
+move | 10 20 - 300 0 60000 | 1000 2000
+move | 10 20 30 - 0 60000 | 1000 2000
+move | -10000 10000 359 2000 0 150000 | -1002694 1154314
+move | 7 -3 180 1 0 33 | 700 -300
+
+# from the previous reading's position to the new one's
+blend | 0 0 1000 -2000 0 1000 | 0 0
+blend | 0 0 1000 -2000 500 1000 | 500 -1000
+blend | 0 0 1000 -2000 333 1000 | 333 -666
+blend | 0 0 1000 -2000 1000 1000 | 1000 -2000
+blend | 0 0 1000 -2000 -50 1000 | 0 0
+blend | 5 5 7 9 100 0 | 7 9
+blend | -4000 3000 2000 -1000 2999 3000 | 1998 -999
+
+# the closest approach to the home
+approach | 0 -5000 0 450 | 21598 0 -5000
+approach | 0 5000 0 450 | -21598 0 5000
+approach | 3000 -4000 0 120 | 64795 3000 -4000
+approach | -2000 0 90 95 | 40923 0 -2000
+approach | 100 100 45 300 | -916 0 141
+approach | 0 0 270 200 | 0 0 0
+approach | 12000 34000 200 452 | 155049 353 -36054
+approach | -95000 1000 90 1 | 184824903 1000 -95000
+approach | -999999 5 90 1 | 1000000000 485999 -514000
+approach | 500 500 - 300 | unknown
+approach | 500 500 90 0 | unknown
+approach | 99999 -99999 135 2000 | -137452 0 141420
+
+# distance and direction from the home; an aircraft's drawing
+distance | 0 0 | 0
+distance | 3000 4000 | 5000
+distance | -1 0 | 1
+distance | 1000000 1000000 | 1414213
+distance | -7 -7 | 9
+compass | 0 0 | 0
+compass | 0 100 | 0
+compass | 41 100 | 0
+compass | 42 100 | 1
+compass | 100 100 | 1
+compass | 100 42 | 1
+compass | 100 -41 | 2
+compass | 0 -1 | 4
+compass | -100 -100 | 5
+compass | -100 0 | 6
+compass | -41 100 | 0
+compass | -42 100 | 7
+heading | 0 | 0
+heading | 22 | 0
+heading | 23 | 1
+heading | 44 | 1
+heading | 45 | 1
+heading | 67 | 1
+heading | 68 | 2
+heading | 180 | 4
+heading | 337 | 7
+heading | 338 | 0
+heading | 359 | 0
+sin | 0 | 0 16384
+sin | 1 | 286 16382
+sin | 30 | 8192 14189
+sin | 45 | 11585 11585
+sin | 89 | 16382 286
+sin | 90 | 16384 0
+sin | 91 | 16382 -286
+sin | 135 | 11585 -11585
+sin | 180 | 0 -16384
+sin | 200 | -5604 -15396
+sin | 270 | -16384 0
+sin | 300 | -14189 8192
+sin | 359 | -286 16382
+sin | 360 | 0 16384
+sin | -90 | -16384 0
