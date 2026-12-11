@@ -10,6 +10,7 @@
 #include <map>
 
 #include "frame.h"
+#include "zilloscope/hash.h"
 #include "noise.h"
 #include "proto.h"
 
@@ -161,14 +162,7 @@ void log(const char *format, ...) {
 }
 
 // ESPHome's fnv1_hash: entity and service keys.
-uint32_t fnv1(const std::string &text) {
-  uint32_t hash = 2166136261u;
-  for (unsigned char c : text) {
-    hash *= 16777619u;
-    hash ^= c;
-  }
-  return hash;
-}
+using zilloscope::fnv1;
 
 Connection *find(int id) {
   if (id < 0 || id >= kMaxConnections || !g_connections[id].used)

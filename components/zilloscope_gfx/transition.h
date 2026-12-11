@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <string>
 
+#include "../zilloscope/hash.h"
 #include "canvas.h"
 
 namespace zilloscope {
@@ -27,15 +28,5 @@ const char *transition_name(Transition transition);
 // neither of the others).
 void compose_transition(Canvas &out, const Canvas &from, const Canvas &to, Transition transition, uint32_t elapsed_ms,
                         uint32_t duration_ms, uint32_t seed);
-
-// The hash that orders the dissolve's pixels (lowbias32): the same 32 bits on every platform.
-inline uint32_t transition_hash(uint32_t x) {
-  x ^= x >> 16;
-  x *= 0x7feb352dU;
-  x ^= x >> 15;
-  x *= 0x846ca68bU;
-  x ^= x >> 16;
-  return x;
-}
 
 }  // namespace zilloscope

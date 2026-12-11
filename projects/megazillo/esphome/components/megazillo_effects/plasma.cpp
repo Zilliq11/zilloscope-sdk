@@ -24,15 +24,6 @@ constexpr int kInverseSteps = 8;  // per unit^2
 constexpr int kWaxLevels = 1024, kWaxSteps = 64;  // field values 0 .. 16, in steps of 1/64
 constexpr int kDistanceSteps = 16;  // per unit
 
-// Angle reached after `now` ms turning at `rate` thousandths of a table step per second, kept within one turn as whole
-// thousandths of a step: exact whatever the time (the Zillominee's plasma.cpp).
-float phase(uint64_t now, uint64_t rate) { return float(now * rate / 1000 % 256000) / 1000.0f; }
-
-float smoothstep(float a, float b, float v) {
-  const float t = std::clamp((v - a) / (b - a), 0.0f, 1.0f);
-  return t * t * (3 - 2 * t);
-}
-
 float unit_of(uint32_t seed, uint32_t blob, uint32_t key) { return float(hash32(seed, blob, key) >> 8) / 16777216.0f; }
 
 uint8_t channel(float v) { return uint8_t(std::clamp(fx::round_js(v), 0, 255)); }
@@ -76,7 +67,7 @@ void PlasmaEffect::start(Canvas &canvas, Rng &rng) {
       const float k = heat < 0.5f ? heat / 0.5f : (heat - 0.5f) / 0.5f;
       const float r = heat < 0.5f ? 200 + 55 * k : 255.0f, g = heat < 0.5f ? 40 + 70 * k : 110 + 100 * k,
                   b = heat < 0.5f ? 0.0f : 60 * k;
-      wax_[i] = {channel(r), channel(g), channel(b), uint16_t(fx::round_js(smoothstep(0.8f, 1.15f, v) * 256))};
+      wax_[i] = {channel(r), channel(g), channel(b), uint16_t(fx::round_js(fx::smoothstep(0.8f, 1.15f, v) * 256))};
     }
     field_.resize(size_t(width) * height);
   } else if (style_ == Style::NEON) {
@@ -131,7 +122,7 @@ void PlasmaEffect::lava_(Canvas &canvas, uint64_t now) {
   for (const Blob &blob : blobs_) {
     const float u = float((now * 256000 / blob.period + uint64_t(blob.start * 256000)) % 256000) / 1000.0f;
     const float by = 12 + 9 * fx::wave(u + 64);
-    const float bx = blob.column + blob.amplitude * fx::wave(phase(now, blob.sway) + blob.start * 7 * 64);
+    const float bx = blob.column + blob.amplitude * fx::wave(fx::table_phase(now, blob.sway) + blob.start * 7 * 64);
     const int x0 = std::max(0, int((bx - kReach) / kUnit)), x1 = std::min(width - 1, int((bx + kReach) / kUnit) + 1);
     for (int x = x0; x <= x1; x++) {
       const float dx = (float(x) + 0.5f) * kUnit - bx;
@@ -171,9 +162,9 @@ void PlasmaEffect::neon_(Canvas &canvas, uint64_t now) {
   const int width = canvas.width(), height = canvas.height();
   // The Zillominee's field: three waves on tables, a fourth ringing around a centre that wanders over the whole width
   const uint64_t t = now * 7 / 10;
-  const float p1 = phase(t, 24446), p2 = phase(t, 18335), p3 = phase(t, 20372), p4 = phase(t, 36669);
-  const float cx = kUnitsWide / 2 + (kUnitsWide / 2 - 6) * fx::wave(phase(t, 9371));
-  const float cy = 12 + 8 * fx::wave(phase(t, 12631) + 64);
+  const float p1 = fx::table_phase(t, 24446), p2 = fx::table_phase(t, 18335), p3 = fx::table_phase(t, 20372), p4 = fx::table_phase(t, 36669);
+  const float cx = kUnitsWide / 2 + (kUnitsWide / 2 - 6) * fx::wave(fx::table_phase(t, 9371));
+  const float cy = 12 + 8 * fx::wave(fx::table_phase(t, 12631) + 64);
   const int centre_x = std::clamp(int(cx / kUnit), 0, width - 1), centre_y = std::clamp(int(cy / kUnit), 0, height - 1);
   for (int x = 0; x < width; x++)
     columns_[x] = fx::wave((float(x) + 0.5f) * kUnit * 8.5562f + p1);
@@ -184,7 +175,7 @@ void PlasmaEffect::neon_(Canvas &canvas, uint64_t now) {
   for (size_t k = 0; k < rings_.size(); k++)
     rings_[k] = fx::wave(float(k) / kDistanceSteps * 13.4454f - p4);
   // The colour, magenta to blue, changes slowly: one per 4 x 4 block
-  const float hue_phase = phase(now, 6112);
+  const float hue_phase = fx::table_phase(now, 6112);
   const int blocks = (width + 3) / 4;
   for (int by = 0; by < (height + 3) / 4; by++)
     for (int bx = 0; bx < blocks; bx++) {

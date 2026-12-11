@@ -74,4 +74,9 @@ int64_t step_epoch_ms(uint64_t now_ms, const WallClock &clock);
 // A state the format cannot read as a number (or a timestamp, for a countdown) is written as it is.
 std::string format_value(const std::string &state, const ValueFormat &format, uint64_t now_ms = 0);
 
+// A duration in seconds as a clock: 0:45, 4:05, 1:02:03 (hours past 24 go on); DurationStyle::CLOCK.
+std::string clock_text(int64_t seconds);
+// ASCII letters in capitals; any other byte (UTF-8 included) as it is.
+std::string upper_text(std::string text);
+
 }  // namespace zilloscope

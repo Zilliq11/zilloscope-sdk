@@ -253,4 +253,11 @@ int Canvas::text(int x, int y, const Font &font, const char *text, Rgb color, in
   return width >= 0 ? width : pen - x;
 }
 
+void draw_rows(Canvas &canvas, const char *const *rows, size_t count, int x, int y, Rgb color, int scale) {
+  for (size_t j = 0; j < count; j++)
+    for (int i = 0; rows[j][i] != '\0'; i++)
+      if (rows[j][i] == '#')
+        canvas.fill_rect(x + i * scale, y + int(j) * scale, scale, scale, color);
+}
+
 }  // namespace zilloscope

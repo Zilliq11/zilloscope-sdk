@@ -77,4 +77,12 @@ class Canvas {
   std::vector<uint8_t> pixels_;
 };
 
+// A small picture written as rows of characters, '#' lit, any other character dark (kept as it is): each lit cell a
+// `scale` x `scale` square, the first row's first cell at (x, y).
+void draw_rows(Canvas &canvas, const char *const *rows, size_t count, int x, int y, Rgb color, int scale = 1);
+template <size_t N>
+void draw_rows(Canvas &canvas, const char *const (&rows)[N], int x, int y, Rgb color, int scale = 1) {
+  draw_rows(canvas, rows, N, x, y, color, scale);
+}
+
 }  // namespace zilloscope

@@ -14,20 +14,11 @@ using namespace kit;
 
 namespace {
 
-// Angle reached after `now` ms turning at `rate` thousandths of a table step per second, kept within one turn as whole
-// thousandths of a step: exact whatever the time.
-float phase(uint64_t now, uint64_t rate) { return float(now * rate / 1000 % 256000) / 1000.0f; }
-
-float smoothstep(float a, float b, float v) {
-  const float t = std::clamp((v - a) / (b - a), 0.0f, 1.0f);
-  return t * t * (3 - 2 * t);
-}
-
 // The classic plasma: four waves, the last one rings around a centre wandering over the display. -4 to 4.
 struct Field {
   explicit Field(uint64_t t)
-      : p1(phase(t, 24446)), p2(phase(t, 18335)), p3(phase(t, 20372)), p4(phase(t, 36669)),
-        cx(17 + 12 * wave(phase(t, 9371))), cy(12 + 8 * wave(phase(t, 12631) + kUnits)) {}
+      : p1(fx::table_phase(t, 24446)), p2(fx::table_phase(t, 18335)), p3(fx::table_phase(t, 20372)), p4(fx::table_phase(t, 36669)),
+        cx(17 + 12 * wave(fx::table_phase(t, 9371))), cy(12 + 8 * wave(fx::table_phase(t, 12631) + kUnits)) {}
   float at(float x, float y) const {
     const float dx = x - cx, dy = y - cy;
     return wave(x * 8.5562f + p1) + wave(y * 11.0008f - p2) + wave((x + y) * 6.1115f + p3) +
@@ -125,7 +116,7 @@ void PlasmaEffect::lava_(Canvas &canvas, uint64_t now) {
     by[b] = 12 + 9 * wave(u + 64);
     const uint64_t sway_rate = 12800 + uint64_t(hashf(b, 3) * 15360);  // 0.05 to 0.11 turn per second
     const float column = 3 + (float(b) + 0.2f + hashf(b, 1) * 0.6f) * 29 / kBlobs;
-    bx[b] = column + (1.5f + hashf(b, 2) * 2.5f) * wave(phase(now, sway_rate) + start * 7 * kUnits);
+    bx[b] = column + (1.5f + hashf(b, 2) * 2.5f) * wave(fx::table_phase(now, sway_rate) + start * 7 * kUnits);
     const float r = 2.1f + hashf(b, 6) * 1.6f;
     r2[b] = r * r;
   }
@@ -140,7 +131,7 @@ void PlasmaEffect::lava_(Canvas &canvas, uint64_t now) {
       const float heat = std::clamp((field - 1) / 3, 0.0f, 1.0f);
       const Color wax = heat < 0.5f ? mix(rgb(200, 40, 0), rgb(255, 110, 0), heat / 0.5f)
                                     : mix(rgb(255, 110, 0), rgb(255, 210, 60), (heat - 0.5f) / 0.5f);
-      f.put(x, y, mix(glass, wax, smoothstep(0.8f, 1.15f, field)));
+      f.put(x, y, mix(glass, wax, fx::smoothstep(0.8f, 1.15f, field)));
     }
   }
   f.out(canvas);
@@ -152,7 +143,7 @@ void PlasmaEffect::neon_(Canvas &canvas, uint64_t now) {
   Frame f(light_, w, h);
   const Field field(now * 7 / 10);
   const float drift = float(now % 5000) / 5000.0f;  // the lines move up one level every 5 s
-  const float hue_phase = phase(now, 6112);
+  const float hue_phase = fx::table_phase(now, 6112);
   constexpr float kSub[2] = {0.25f, 0.75f};  // 2 x 2 samples per LED
   // Field::at, its terms computed once each: the waves of x, of y and of x + y (sample positions are exact in a
   // float, x + y is a whole number of halves), and the squared distances to the centre. Same floats, same pixels.

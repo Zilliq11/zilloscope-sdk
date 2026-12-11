@@ -7,6 +7,8 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "hash.h"
+#include "value_format.h"
 #include "setup_screen.h"
 
 namespace zilloscope {
@@ -27,16 +29,6 @@ std::string cut_utf8(const std::string &text, size_t max) {
   while (end > 0 && (uint8_t(text[end]) & 0xC0) == 0x80)  // a continuation byte: back to its character's start
     end--;
   return text.substr(0, end);
-}
-
-
-uint32_t fnv1a(uint32_t hash, const void *data, size_t length) {
-  const uint8_t *p = static_cast<const uint8_t *>(data);
-  for (size_t i = 0; i < length; i++) {
-    hash ^= p[i];
-    hash *= 16777619u;
-  }
-  return hash;
 }
 
 }  // namespace
@@ -336,10 +328,7 @@ void Controller::end_setup_() {
 void Controller::render_setup_() {
   SetupProcedure *procedure = setup_procedure_(setup_extension_);
   if (procedure == nullptr || procedure->info().steps.empty()) {
-    std::string title = setup_extension_;
-    for (char &c : title)
-      c = char(std::toupper(static_cast<unsigned char>(c)));
-    draw_setup(canvas_, title, setup_step_, 0, "");
+    draw_setup(canvas_, upper_text(setup_extension_), setup_step_, 0, "");
     return;
   }
   const SetupInfo &info = procedure->info();
@@ -648,7 +637,7 @@ void Controller::setup() {
 }
 
 Rng Controller::scene_rng_(const char *scene, uint32_t since) const {
-  uint32_t h = fnv1a(2166136261u, &config_.seed, sizeof(config_.seed));
+  uint32_t h = fnv1a(kFnvOffset, &config_.seed, sizeof(config_.seed));
   h = fnv1a(h, scene, std::char_traits<char>::length(scene));
   const uint32_t origin = since - seed_shift_;  // unchanged by a time jump (seed_shift_)
   h = fnv1a(h, &origin, sizeof(origin));

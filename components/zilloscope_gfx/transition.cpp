@@ -87,7 +87,7 @@ void compose_transition(Canvas &out, const Canvas &from, const Canvas &to, Trans
       const uint32_t done = progress(elapsed_ms, duration_ms, 65536);
       const uint32_t pixels = uint32_t(width) * uint32_t(height);
       for (uint32_t i = 0; i < pixels; i++) {
-        const uint8_t *source = (transition_hash(seed ^ (i * 0x9E3779B9U)) >> 16) < done ? b : a;
+        const uint8_t *source = (lowbias32(seed ^ (i * 0x9E3779B9U)) >> 16) < done ? b : a;
         std::memcpy(dst + size_t(i) * 3, source + size_t(i) * 3, 3);
       }
       break;

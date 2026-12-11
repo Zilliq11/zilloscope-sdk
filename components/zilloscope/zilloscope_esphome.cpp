@@ -1,5 +1,6 @@
 #include "zilloscope_esphome.h"
 #include "service_adapter_esphome.h"
+#include "hash.h"
 
 #include <algorithm>
 #include <array>
@@ -428,9 +429,8 @@ void ZilloscopeComponent::serve_icons_() {
                  unsigned(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024));
       if (const ::zilloscope::Picture *picture = this->controller_->remote_icons().picture(request.name)) {
         // Its pixels' FNV-1a, to compare with a decoding of the same bytes elsewhere.
-        uint32_t hash = 2166136261u;
-        for (size_t i = 0; i < picture->colors.size(); i++)
-          hash = (hash ^ picture->colors[i] ^ (uint32_t(picture->opaque[i]) << 16)) * 16777619u;
+        uint32_t hash = ::zilloscope::fnv1a(::zilloscope::kFnvOffset, picture->colors.data(), picture->colors.size() * 2);
+        hash = ::zilloscope::fnv1a(hash, picture->opaque.data(), picture->opaque.size());
         ESP_LOGD(TAG, "Picture %s: %u x %u, pixels %08x", request.name.c_str(), unsigned(picture->width),
                  unsigned(picture->height), unsigned(hash));
       }

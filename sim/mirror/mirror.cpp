@@ -11,6 +11,7 @@
 #include <string>
 
 #include "../lab.h"
+#include "zilloscope/hash.h"
 #include "zilloscope_web/live_feature.h"
 #include "zilloscope_config.h"
 
@@ -162,12 +163,7 @@ EMSCRIPTEN_KEEPALIVE const char *zsm_led() { return zilloscope_config::kLedLook;
 EMSCRIPTEN_KEEPALIVE uint32_t zsm_frame_hash() {
   const uint8_t *p = g_controller->canvas().data();
   const size_t n = size_t(g_controller->canvas().width()) * g_controller->canvas().height() * 3;
-  uint32_t h = 2166136261u;
-  for (size_t i = 0; i < n; i++) {
-    h ^= p[i];
-    h *= 16777619u;
-  }
-  return h;
+  return zilloscope::fnv1a(zilloscope::kFnvOffset, p, n);
 }
 
 }  // extern "C"

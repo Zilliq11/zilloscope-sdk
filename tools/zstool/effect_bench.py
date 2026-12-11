@@ -27,8 +27,9 @@ BENCH = ROOT / "tools" / "effect_bench"
 OUT = ROOT / "build" / "effect-bench"
 CORE_SOURCES = ("zilloscope_fx", "zilloscope_gfx", "zilloscope_fonts")  # their .cpp are compiled; the others' headers
 # The few sources of the other core folders that every effect links with: Effect::render_unavailable, the base class's
-# only virtual function defined out of line.
-CORE_FILES = {"zilloscope": ("unavailable.cpp",)}
+# only virtual function defined out of line; the byte reader's refill (bytes.cpp), which the picture decoders of
+# zilloscope_gfx call.
+CORE_FILES = {"zilloscope": ("unavailable.cpp", "bytes.cpp")}
 REGISTER = re.compile(r"^\s*void\s+(register_\w+)\s*\(\s*zilloscope::Registry\s*&", re.M)
 ADD_EFFECT = re.compile(r'effects\(\)\s*\.add\(\s*"(\w+)"')
 NAMESPACE = re.compile(r"^namespace\s+(\w+)\s*\{", re.M)

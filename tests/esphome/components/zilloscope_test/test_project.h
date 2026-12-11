@@ -9,6 +9,7 @@
 #include <string>
 
 #include "../zilloscope/controller.h"
+#include "../zilloscope/value_format.h"
 #include "../zilloscope_fonts/fonts.h"
 #include "../zilloscope_gfx/radar.h"
 #include "../zilloscope_mode_clock/clock_mode.h"
@@ -174,14 +175,8 @@ class TestMediaView : public MediaView {
   }
 
  private:
-  // m:ss, or "-" when unknown.
-  static std::string time_text(int64_t ms) {
-    if (ms < 0)
-      return "-";
-    char text[24];
-    std::snprintf(text, sizeof(text), "%d:%02d", int(ms / 60000), int(ms / 1000 % 60));
-    return text;
-  }
+  // m:ss (h:mm:ss from an hour), or "-" when unknown.
+  static std::string time_text(int64_t ms) { return ms < 0 ? "-" : zilloscope::clock_text(ms / 1000); }
 };
 
 // The flights view of the test project: the radar kit on a 64 x 64 radar at the left (rings, the sweep, each

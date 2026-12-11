@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <string>
 
+#include "../zilloscope/value_format.h"
 #include "../zilloscope_fonts/fonts.h"
 #include "../zilloscope_gfx/transition.h"
 #include "style.h"
@@ -30,32 +31,8 @@ constexpr const char *kPlay[] = {"#......", "###....", "#####..", "#######", "##
 constexpr const char *kPause[] = {".##.##.", ".##.##.", ".##.##.", ".##.##.", ".##.##.", ".##.##.", ".##.##."};
 constexpr const char *kSpeaker[] = {"...#...", "..##.#.", "####..#", "####..#", "####..#", "..##.#.", "...#..."};
 
-template <size_t N>
-void sprite(Canvas &canvas, const char *const (&rows)[N], int x, int y, Rgb color, int scale = 1) {
-  for (size_t j = 0; j < N; j++)
-    for (int i = 0; rows[j][i] != '\0'; i++)
-      if (rows[j][i] == '#')
-        canvas.fill_rect(x + i * scale, y + int(j) * scale, scale, scale, color);
-}
-
-std::string upper(std::string text) {
-  for (char &c : text)
-    c = char(std::toupper(static_cast<unsigned char>(c)));
-  return text;
-}
-
 // m:ss, or h:mm:ss from an hour; "-:--" when unknown.
-std::string time_text(int64_t ms) {
-  if (ms < 0)
-    return "-:--";
-  const int64_t s = ms / 1000;
-  char text[24];
-  if (s >= 3600)
-    std::snprintf(text, sizeof(text), "%d:%02d:%02d", int(s / 3600), int(s / 60 % 60), int(s % 60));
-  else
-    std::snprintf(text, sizeof(text), "%d:%02d", int(s / 60), int(s % 60));
-  return text;
-}
+std::string time_text(int64_t ms) { return ms < 0 ? "-:--" : clock_text(ms / 1000); }
 
 // A text at (x, y) in a column of `width`: as is when it fits; otherwise held at its start for kScrollHoldMs, then
 // scrolled to the left in a loop (a gap, then the text again), from `since_ms` ago. Drawn whole: the caller clears
@@ -95,9 +72,9 @@ void buffering_dots(Canvas &canvas, int x, int y, uint64_t now_ms) {
 // The progress row: the state, the elapsed time, then the bar and the duration, or a radio's equaliser.
 void progress(Canvas &canvas, const MediaItem &item, int x0, int x1, int y, uint64_t now_ms) {
   if (item.state == MediaState::PLAYING)
-    sprite(canvas, kPlay, x0, y + 1, kGreen);
+    draw_rows(canvas, kPlay, x0, y + 1, kGreen);
   else if (item.state == MediaState::PAUSED)
-    sprite(canvas, kPause, x0, y + 1, kAmber);
+    draw_rows(canvas, kPause, x0, y + 1, kAmber);
   else
     buffering_dots(canvas, x0, y + 4, now_ms);
   const std::string elapsed = time_text(item.position_ms);
@@ -122,7 +99,7 @@ void progress(Canvas &canvas, const MediaItem &item, int x0, int x1, int y, uint
     const int ex = tx + elapsed_w + 6;
     const uint32_t beat = uint32_t(now_ms / 132);
     for (int i = 0; i < 7; i++) {
-      const int h = item.state == MediaState::PLAYING ? 1 + int(transition_hash(beat * 8 + uint32_t(i)) % 7) : 1;
+      const int h = item.state == MediaState::PLAYING ? 1 + int(lowbias32(beat * 8 + uint32_t(i)) % 7) : 1;
       canvas.fill_rect(ex + i * 3, y + 8 - h, 2, h, kPalette[i % kPaletteSize]);
     }
   }
@@ -133,7 +110,7 @@ void volume(Canvas &canvas, const MediaItem &item) {
   const int w = 100, h = 22, x = (64 + 192) / 2 - w / 2, y = 21;
   canvas.fill_rect(x, y, w, h, Rgb());
   canvas.rect(x, y, w, h, kKhaki);
-  sprite(canvas, kSpeaker, x + 6, y + 7, item.muted ? kRed : kKhaki);
+  draw_rows(canvas, kSpeaker, x + 6, y + 7, item.muted ? kRed : kKhaki);
   if (item.muted)
     for (int i = 0; i < 5; i++) {
       canvas.set(x + 15 + i, y + 8 + i, kRed);
@@ -170,13 +147,13 @@ void MediaView::render(Canvas &canvas, const MediaItem &item, const ViewContext 
     scrolled(canvas, kTextLeft, 33, width, fonts::PIXELMIX_8, item.album, kDimKhaki, item.text_ms);
   canvas.fill_rect(0, 12, kTextLeft, 32, Rgb());
   canvas.fill_rect(kTextRight, 12, canvas.width() - kTextRight, 32, Rgb());
-  canvas.text(kTextLeft, 1, fonts::PIXELMIX_8, upper(item.name).c_str(), kDimKhaki);
+  canvas.text(kTextLeft, 1, fonts::PIXELMIX_8, upper_text(item.name).c_str(), kDimKhaki);
   // The cover (the mode's cover option), else its place with a note.
   if (item.cover != nullptr) {
     zilloscope::draw_picture(canvas, kCoverLeft, kCoverTop, *item.cover);
   } else {
     canvas.rect(kCoverLeft, kCoverTop, kCoverSize, kCoverSize, kDimKhaki);
-    sprite(canvas, kNote, kCoverLeft + (kCoverSize - 33) / 2, kCoverTop + (kCoverSize - 33) / 2, kKhaki, 3);
+    draw_rows(canvas, kNote, kCoverLeft + (kCoverSize - 33) / 2, kCoverTop + (kCoverSize - 33) / 2, kKhaki, 3);
   }
   dots(canvas, kCoverLeft + kCoverSize / 2, 56, item.count, item.index);
   progress(canvas, item, kTextLeft, kTextRight, kProgressTop, ctx.now_ms);
@@ -187,7 +164,7 @@ void MediaView::render(Canvas &canvas, const MediaItem &item, const ViewContext 
 
 void MediaView::render_idle(Canvas &canvas, const MediaIdle &idle, const ViewContext &ctx) {
   canvas.clear();
-  sprite(canvas, kNote, 16, 11, kDimKhaki, 3);
+  draw_rows(canvas, kNote, 16, 11, kDimKhaki, 3);
   if (clock_ && idle.clock.valid) {
     char time[16];
     std::snprintf(time, sizeof(time), "%d:%02d", int(idle.clock.hour) % 24, int(idle.clock.minute) % 60);

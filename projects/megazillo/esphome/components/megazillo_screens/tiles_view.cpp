@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "../zilloscope/value_format.h"
 #include "../zilloscope_fonts/fonts.h"
 #include "style.h"
 
@@ -36,12 +37,6 @@ Fit fit(const std::string &text, int width) {
     if (text_width(*candidate.font, text.c_str(), candidate.scale) <= width)
       return candidate;
   return {&fonts::PIXELMIX_8, 1};
-}
-
-std::string upper(std::string text) {
-  for (char &c : text)
-    c = char(std::toupper(static_cast<unsigned char>(c)));
-  return text;
 }
 
 // The value, and its unit after a narrow space when `with_unit`; "--" when unavailable.
@@ -85,9 +80,9 @@ void draw_confetti(Canvas &canvas, int cx, int cy, const TileRow &row, uint64_t 
     return;
   const int64_t age = int64_t(row.change_age_ms);
   const uint64_t changed = now_ms - row.change_age_ms;
-  const uint32_t seed = transition_hash(uint32_t(changed) ^ transition_hash(uint32_t(changed >> 32)));
+  const uint32_t seed = lowbias32(uint32_t(changed) ^ lowbias32(uint32_t(changed >> 32)));
   for (int i = 0; i < kConfettiCount; i++) {
-    const uint32_t h = transition_hash(seed ^ (uint32_t(i) * 0x9E3779B9u));
+    const uint32_t h = lowbias32(seed ^ (uint32_t(i) * 0x9E3779B9u));
     const int64_t vx = (int64_t(h & 0xff) - 128) * 80 / 128;  // pixels per second
     const int64_t vy = -15 - int64_t((h >> 8) & 0x1f);
     const int x = cx + int(vx * age / 1000);
@@ -164,13 +159,13 @@ void TilesView::render(Canvas &canvas, const TileItem &item, const ViewContext &
     const int y = size.scale == 3 ? 6 : size.scale == 2 ? 10 : 14;
     draw_value(canvas, 128, y, *size.font, size.scale, Align::CENTER, row, text, color);
     const std::string below = unit_below ? row.unit : row.label;
-    canvas.text(128, 36, fonts::PIXELMIX_8, upper(below).c_str(), kKhaki, 1, Align::CENTER);
-    canvas.text(128, 48, fonts::PIXELMIX_8, upper(item.label).c_str(), kDimKhaki, 1, Align::CENTER);
+    canvas.text(128, 36, fonts::PIXELMIX_8, upper_text(below).c_str(), kKhaki, 1, Align::CENTER);
+    canvas.text(128, 48, fonts::PIXELMIX_8, upper_text(item.label).c_str(), kDimKhaki, 1, Align::CENTER);
     draw_confetti(canvas, 128, y + size.font->line_height * size.scale / 2, row, ctx.now_ms);
   } else {
     // Rows: columns sized on the content, the longest label, then the values (at least "100%"), then the gauge to
     // the edge; the detail under the gauge.
-    canvas.text(128, 4, fonts::PIXELMIX_8, upper(item.label).c_str(), kKhaki, 1, Align::CENTER);
+    canvas.text(128, 4, fonts::PIXELMIX_8, upper_text(item.label).c_str(), kKhaki, 1, Align::CENTER);
     int label_width = 0, value_width = text_width(fonts::PRESS_START_8, "100%");
     for (const TileRow &row : item.rows) {
       label_width = std::max(label_width, text_width(fonts::PIXELMIX_8, row.label.c_str()));

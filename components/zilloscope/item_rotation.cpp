@@ -128,7 +128,7 @@ uint8_t ItemRotation::position(int item, const std::vector<int> &showable) {
 }
 
 uint32_t ItemRotation::seed_(const RotationShown &shown) {
-  return transition_hash(uint32_t(shown.since_ms) ^ transition_hash(uint32_t(shown.since_ms >> 32)));
+  return lowbias32(uint32_t(shown.since_ms) ^ lowbias32(uint32_t(shown.since_ms >> 32)));
 }
 
 }  // namespace zilloscope

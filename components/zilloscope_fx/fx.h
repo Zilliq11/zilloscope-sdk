@@ -3,6 +3,7 @@
 // repository) so that its animations port line by line: the same pixel helpers (set, saturating add, per-channel max), Bresenham line,
 // midpoint circles, string sprites with palettes, gradient tables, the 256-step sine table and the 5x7 font.
 // Everything works on the RGB888 buffer of a Canvas, or on a one-byte mask for text.
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <initializer_list>
@@ -65,6 +66,18 @@ template<typename A, typename B> constexpr std::common_type_t<A, B> max(A a, B b
 
 // The lab's Math.round: halves round up (toward +infinity), also for negative values.
 inline int round_js(float v) { return int(floor(v + 0.5f)); }
+
+// The smooth step 3t^2 - 2t^3 of t in [0, 1].
+inline float smoothstep(float t) { return t * t * (3 - 2 * t); }
+// The same of v between a and b: 0 up to a, 1 from b.
+inline float smoothstep(float a, float b, float v) {
+  const float t = std::clamp((v - a) / (b - a), 0.0f, 1.0f);
+  return t * t * (3 - 2 * t);
+}
+
+// Angle reached after `now` ms turning at `rate` thousandths of a table step per second, kept within one turn as whole
+// thousandths of a step: exact whatever the time (an argument of isin / wave).
+inline float table_phase(uint64_t now, uint64_t rate) { return float(now * rate / 1000 % 256000) / 1000.0f; }
 
 // Integer in [0, n) as an int (the lab's rng.below, for signed arithmetic).
 inline int below(Rng &rng, int n) { return int(rng.below(uint32_t(n))); }

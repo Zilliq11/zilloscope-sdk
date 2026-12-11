@@ -76,11 +76,7 @@ bool NotificationScreen::render(Canvas &canvas, const Notification &n, const Scr
       break;
     case Style::ICON:
       if (labelled && !(n.type == 2 && (e / 300) % 2 == 1)) {
-        const char *const *icon = kIcons[n.type == 1 ? 1 : n.type == 2 ? 2 : 0];
-        for (int j = 0; j < 7; j++)
-          for (int i = 0; i < 7; i++)
-            if (icon[j][i] == '#')
-              canvas.set(14 + i, 1 + j, color);
+        draw_rows(canvas, kIcons[n.type == 1 ? 1 : n.type == 2 ? 2 : 0], 14, 1, color);
       }
       running = body(canvas, n, e, labelled ? 11 : 8, 1, 20, true);
       break;

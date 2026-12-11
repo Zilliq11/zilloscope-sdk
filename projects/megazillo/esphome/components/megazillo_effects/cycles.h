@@ -7,19 +7,13 @@
 // particle coming back on a period of its own.
 #include <cstdint>
 
+#include "../zilloscope/hash.h"
 #include "../zilloscope_gfx/rng.h"
 
 namespace megazillo {
 
-// murmur3's finalizer: every bit of the input moves every bit of the output.
-inline uint32_t mix32(uint32_t h) {
-  h ^= h >> 16;
-  h *= 0x85ebca6bu;
-  h ^= h >> 13;
-  h *= 0xc2b2ae35u;
-  h ^= h >> 16;
-  return h;
-}
+// murmur3's finalizer (components/zilloscope/hash.h): every bit of the input moves every bit of the output.
+using zilloscope::mix32;
 
 // A hash of the seed and of up to three numbers (a particle, its cycle, a draw).
 inline uint32_t hash32(uint32_t seed, uint32_t a, uint32_t b = 0, uint32_t c = 0) {

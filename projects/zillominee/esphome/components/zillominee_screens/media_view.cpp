@@ -6,6 +6,7 @@
 #include <memory>
 #include <string>
 
+#include "../zilloscope/hash.h"
 #include "../zilloscope_fonts/fonts.h"
 #include "../zilloscope_gfx/icon.h"
 #include "../zillominee_effects/kit.h"
@@ -30,14 +31,6 @@ constexpr const char *kNote[] = {"...########", "...########", "...#......#", ".
                                  "####...####", "####...####", ".##.....##."};  // 11 x 11
 constexpr const char *kSpeaker[] = {"..#..", "###.#", "###.#", "###.#", "..#.."};
 
-template <size_t N>
-void sprite(Canvas &canvas, const char *const (&rows)[N], int x, int y, Rgb color, int scale = 1) {
-  for (size_t j = 0; j < N; j++)
-    for (int i = 0; rows[j][i] != '\0'; i++)
-      if (rows[j][i] == '#')
-        canvas.fill_rect(x + i * scale, y + int(j) * scale, scale, scale, color);
-}
-
 // The mock-up's colour arithmetic, each channel rounded once.
 uint8_t channel(float v) { return uint8_t(std::min(255, std::max(0, fx::round_js(v)))); }
 Rgb scaled(Rgb c, float f) { return Rgb(channel(c.r * f), channel(c.g * f), channel(c.b * f)); }
@@ -45,22 +38,11 @@ Rgb mixed(Rgb a, Rgb b, float f) {
   return Rgb(channel(a.r + (b.r - a.r) * f), channel(a.g + (b.g - a.g) * f), channel(a.b + (b.b - a.b) * f));
 }
 
-uint32_t mix32(uint32_t h) {
-  h ^= h >> 16;
-  h *= 0x85ebca6bu;
-  h ^= h >> 13;
-  h *= 0xc2b2ae35u;
-  h ^= h >> 16;
-  return h;
-}
 uint32_t hash(uint32_t a, uint32_t b) { return mix32(a * 0x9e3779b9u ^ mix32(b + 0x632be5abu)); }
 
 // The label's colour, drawn from the title: the same for a track wherever it is drawn.
 Rgb label_color(const std::string &title) {
-  uint32_t h = 2166136261u;
-  for (char c : title)
-    h = (h ^ uint8_t(c)) * 16777619u;
-  return style::kPalette[hash(h, 3) % style::kPaletteSize];
+  return style::kPalette[hash(fnv1a(title), 3) % style::kPaletteSize];
 }
 
 // With a cover, the light's colour: the cover's average, as bright as it goes (the same hue).
@@ -173,7 +155,7 @@ void bottom_row(Canvas &canvas, const MediaItem &item, uint64_t now_ms) {
 // The volume over the bottom rows: the speaker (red when muted) and the gauge.
 void volume(Canvas &canvas, const MediaItem &item) {
   canvas.fill_rect(0, 18, canvas.width(), 7, Rgb());
-  sprite(canvas, kSpeaker, 1, 19, item.muted ? kRed : kKhaki);
+  draw_rows(canvas, kSpeaker, 1, 19, item.muted ? kRed : kKhaki);
   canvas.fill_rect(8, 20, 26, 3, kGaugeEmpty);
   if (item.volume_permille > 0)
     canvas.fill_rect(8, 20, fx::round_js(26.0f * float(item.volume_permille) / 1000.0f), 3,
@@ -216,9 +198,9 @@ void MediaView::render_idle(Canvas &canvas, const MediaIdle &idle, const ViewCon
     char time[16];
     std::snprintf(time, sizeof(time), "%d:%02d", int(idle.clock.hour) % 24, int(idle.clock.minute) % 60);
     canvas.text(canvas.width() / 2, 1, fonts::HUD_5, time, scaled(kAmber, 0.8f), 1, Align::CENTER);
-    sprite(canvas, kNote, 12, 11, kDimKhaki);
+    draw_rows(canvas, kNote, 12, 11, kDimKhaki);
   } else {
-    sprite(canvas, kNote, 6, 1, kDimKhaki, 2);
+    draw_rows(canvas, kNote, 6, 1, kDimKhaki, 2);
   }
 }
 

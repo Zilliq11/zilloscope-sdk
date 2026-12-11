@@ -375,4 +375,13 @@ int64_t step_epoch_ms(uint64_t now_ms, const WallClock &clock) {
   return ms >= wall_ms - int64_t(kStepMs) && ms < wall_ms + 1000 ? ms : wall_ms;
 }
 
+std::string clock_text(int64_t seconds) { return duration_text(seconds, DurationStyle::CLOCK, Locale::EN); }
+
+std::string upper_text(std::string text) {
+  for (char &c : text)
+    if (c >= 'a' && c <= 'z')
+      c = char(c - 'a' + 'A');
+  return text;
+}
+
 }  // namespace zilloscope

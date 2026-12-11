@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <string>
 
+#include "../zilloscope/value_format.h"
 #include "../zilloscope_fonts/fonts.h"
 #include "style.h"
 #include "weather_icons.h"
@@ -26,9 +27,9 @@ void WeatherView::render(Canvas &canvas, const WeatherData &weather, const ViewC
     std::snprintf(text, sizeof(text), "%d\xc2\xb0", int(std::lround(temperature)));
     canvas.text(128, 6, fonts::PRESS_START_8, text, kAmber, 3, Align::CENTER);
   }
-  std::string label = condition.empty() ? std::string("--") : condition;
+  std::string label = upper_text(condition.empty() ? std::string("--") : condition);
   for (auto &c : label)
-    c = c == '-' ? ' ' : char(std::toupper(c));
+    c = c == '-' ? ' ' : c;
   if (label == "PARTLYCLOUDY")
     label = "PARTLY CLOUDY";
   canvas.text(128, 36, fonts::PIXELMIX_8, label.c_str(), kKhaki, 1, Align::CENTER);
