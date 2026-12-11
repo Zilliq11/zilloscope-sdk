@@ -1,5 +1,6 @@
-/* The icons a display downloads (components/zilloscope/remote_icons.h): its module asks for them, each request once,
-   numbered by a generation ("name\tgeneration\turl\tetag" lines, zs_icon_requests / zsm_icon_requests); whoever runs it
+/* The icons a display downloads (components/zilloscope/remote_icons.h), and its modes' pictures (a media player's
+   cover): its module asks for them, each request once, numbered by a generation ("name\tgeneration\turl\tetag\tlocal"
+   lines, zs_icon_requests / zsm_icon_requests); whoever runs it
    (the simulator's server, the page's and the card's mirrors) fetches the bytes and hands them back. The module
    decodes them itself (image_decoder.h): the same bytes, the same pixels. Shared by the server (Node) and the
    browsers. */
@@ -9,6 +10,13 @@ export interface IconRequest {
   generation: number;
   url: string;
   etag: string;  // of the image held: a conditional request (If-None-Match), 304 keeping it
+  local: string;  // a picture's same image on Home Assistant's origin (entity_picture_local), or empty: a card's choice
+}
+
+/* An address relative to Home Assistant ("/api/media_player_proxy/..."): the simulator puts Home Assistant's before
+   it, a card fetches it from its own origin */
+export function relativeToHomeAssistant(url: string): boolean {
+  return url.startsWith('/');
 }
 
 export type IconFetch =
@@ -20,9 +28,9 @@ export function parseIconRequests(text: string | undefined): IconRequest[] {
   const out: IconRequest[] = [];
   for (const line of (text ?? '').split('\n')) {
     if (!line) continue;
-    const [name, generation, url, etag] = line.split('\t');
+    const [name, generation, url, etag, local] = line.split('\t');
     if (!name || !url) continue;
-    out.push({ name, generation: Number(generation) >>> 0, url, etag: etag ?? '' });
+    out.push({ name, generation: Number(generation) >>> 0, url, etag: etag ?? '', local: local ?? '' });
   }
   return out;
 }
@@ -69,13 +77,17 @@ export function deliverIcon(m: IconModule, prefix: 'zs' | 'zsm', request: IconRe
   }
 }
 
-/* Serves a module's requests, each fetched once; `log` gets each outcome. Returns when they are all handed back. */
+/* Serves a module's requests, each fetched once; `log` gets each outcome. Returns when they are all handed back.
+   `preferLocal`: a picture fetched at its address on Home Assistant's origin when it has one (a card: the same bytes,
+   without asking another server, which may refuse the card's origin). */
 export async function serveIcons(m: IconModule, prefix: 'zs' | 'zsm', fetcher: typeof fetch = fetch,
-  log?: (request: IconRequest, outcome: string) => void, seen?: (request: IconRequest) => void): Promise<void> {
+  log?: (request: IconRequest, outcome: string) => void, seen?: (request: IconRequest) => void,
+  preferLocal = false): Promise<void> {
   const requests = parseIconRequests(m.ccall(`${prefix}_icon_requests`, 'string', [], []) as string | undefined);
   await Promise.all(requests.map(async (request) => {
     seen?.(request);
-    const fetched = await fetchIcon(request.url, request.etag, fetcher);
+    const url = preferLocal && request.local ? request.local : request.url;
+    const fetched = await fetchIcon(url, request.etag, fetcher);
     const outcome = deliverIcon(m, prefix, request, fetched);
     log?.(request, outcome);
   }));

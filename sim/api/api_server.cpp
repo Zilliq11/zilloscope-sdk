@@ -851,6 +851,11 @@ bool finished(int id) {
   return c == nullptr || (c->finished && c->out.empty());
 }
 
+std::string client_name(int id) {
+  Connection *c = find(id);
+  return c != nullptr && c->hello ? std::string(c->client) : std::string();
+}
+
 void closed(int id) {
   Connection *c = find(id);
   if (c != nullptr) {

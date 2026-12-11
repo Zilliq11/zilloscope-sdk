@@ -417,6 +417,7 @@ class Controller {
   Registry &registry_;
   RemoteIcons remote_icons_{registry_.icons()};
   std::vector<IconRequest> icon_requests_;  // asked, not taken yet (icon_requests)
+  std::vector<PictureWant> picture_wants_;  // the mode shown's, at each step (advance_icons_)
   bool icons_started_{false};
   std::string icons_mode_;
   std::vector<std::pair<std::string, std::string>> icon_reload_keys_;  // input key, mode

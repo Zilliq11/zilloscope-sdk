@@ -157,6 +157,8 @@ void volume(Canvas &canvas, const MediaItem &item) {
 
 MediaView::MediaView(const Params &params) : clock_(param_bool(params, "clock", false)) {}
 
+uint16_t MediaView::cover_size() const { return kCoverSize; }
+
 void MediaView::render(Canvas &canvas, const MediaItem &item, const ViewContext &ctx) {
   canvas.clear();
   // The texts first, whole; then what spilled out of their column is cleared.
@@ -169,9 +171,13 @@ void MediaView::render(Canvas &canvas, const MediaItem &item, const ViewContext 
   canvas.fill_rect(0, 12, kTextLeft, 32, Rgb());
   canvas.fill_rect(kTextRight, 12, canvas.width() - kTextRight, 32, Rgb());
   canvas.text(kTextLeft, 1, fonts::PIXELMIX_8, upper(item.name).c_str(), kDimKhaki);
-  // The cover's place.
-  canvas.rect(kCoverLeft, kCoverTop, kCoverSize, kCoverSize, kDimKhaki);
-  sprite(canvas, kNote, kCoverLeft + (kCoverSize - 33) / 2, kCoverTop + (kCoverSize - 33) / 2, kKhaki, 3);
+  // The cover (the mode's cover option), else its place with a note.
+  if (item.cover != nullptr) {
+    zilloscope::draw_picture(canvas, kCoverLeft, kCoverTop, *item.cover);
+  } else {
+    canvas.rect(kCoverLeft, kCoverTop, kCoverSize, kCoverSize, kDimKhaki);
+    sprite(canvas, kNote, kCoverLeft + (kCoverSize - 33) / 2, kCoverTop + (kCoverSize - 33) / 2, kKhaki, 3);
+  }
   dots(canvas, kCoverLeft + kCoverSize / 2, 56, item.count, item.index);
   progress(canvas, item, kTextLeft, kTextRight, kProgressTop, ctx.now_ms);
   draw_color_line(canvas, canvas.height() - 2, 2, ctx.now_ms);

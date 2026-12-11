@@ -1,7 +1,8 @@
 // Native tests of the media mode (components/zilloscope_mode_media/media_mode.h): the players shown (those that play,
 // else those paused, else the "nothing playing" screen), what the view gets (name, state, texts, position, duration,
 // volume and its change, the scrolling texts' start, page dots), a player chosen from Home Assistant, and the inputs
-// the mode declares. Its options are written as media_config.py writes them. The position itself:
+// the mode declares, the covers (cover: true: the pictures it asks for, remote_icons.h, and the one the view gets). Its
+// options are written as media_config.py writes them. The position itself:
 // tests/media-position/vectors.txt (tests/contracts_test.cpp).
 #include <cstdio>
 #include <memory>
@@ -26,13 +27,16 @@ void check(bool ok, const std::string &what) {
 // Remembers what it is asked to draw.
 class RecordingView : public MediaView {
  public:
-  RecordingView(std::vector<MediaItem> *drawn, int *idle) : drawn_(drawn), idle_(idle) {}
+  RecordingView(std::vector<MediaItem> *drawn, int *idle, uint16_t cover = 0)
+      : drawn_(drawn), idle_(idle), cover_(cover) {}
+  uint16_t cover_size() const override { return cover_; }
   void render(Canvas &canvas, const MediaItem &item, const ViewContext &) override { drawn_->push_back(item); }
   void render_idle(Canvas &, const MediaIdle &, const ViewContext &) override { (*idle_)++; }
 
  private:
   std::vector<MediaItem> *drawn_;
   int *idle_;
+  uint16_t cover_;
 };
 
 // Three players, as media_config.params writes them: the second with its own name and dwell.
@@ -54,18 +58,18 @@ struct Fixture {
   WallClock clock{};
   Rng rng{1};
 
-  explicit Fixture(Params params = test_params()) {
-    mode.reset(new MediaMode(std::unique_ptr<MediaView>(new RecordingView(&drawn, &idle)), params));
+  explicit Fixture(Params params = test_params(), uint16_t cover = 0) {
+    mode.reset(new MediaMode(std::unique_ptr<MediaView>(new RecordingView(&drawn, &idle, cover)), params));
     mode->set_name("media");
   }
   void set(const std::string &key, const char *value, uint64_t ms) {
     inputs.set("media." + key, value, uint32_t(ms / kStepMs));
   }
-  void render(uint64_t now_ms) {
+  void render(uint64_t now_ms, const RemoteIcons *images = nullptr) {
     Canvas canvas{16, 8};
     drawn.clear();
     idle = 0;
-    mode->render(canvas, ModeContext{now_ms, kStepMs, clock, inputs, rng});
+    mode->render(canvas, ModeContext{now_ms, kStepMs, clock, inputs, rng, nullptr, images});
   }
 };
 
@@ -197,6 +201,102 @@ void test_inputs() {
   check(!office_name, "inputs: no friendly_name for a player with its name:");
 }
 
+// A white pixel.
+const uint8_t kWhiteGif[] = {'G', 'I', 'F', '8', '9', 'a', 1, 0, 1, 0, 0x80, 0, 0, 0xFF, 0xFF, 0xFF, 0, 0, 0,
+                             ',', 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, 'D', 1, 0, ';'};
+
+void test_picture_identity() {
+  check(picture_identity("/api/media_player_proxy/media_player.tv?token=abc&cache=f00") ==
+            "/api/media_player_proxy/media_player.tv?cache=f00",
+        "identity: Home Assistant's proxy, its cache= without the token");
+  check(picture_identity("/api/media_player_proxy/media_player.tv?cache=f00&token=x") ==
+            picture_identity("/api/media_player_proxy/media_player.tv?token=y&cache=f00"),
+        "identity: whatever the parameters' order");
+  check(picture_identity("http://ma.local:8097/imageproxy?path=a&cache=1&size=0") ==
+            "http://ma.local:8097/imageproxy?path=a&cache=1&size=0",
+        "identity: another server's address, whole");
+  check(picture_identity("/api/media_player_proxy/media_player.tv?token=abc") ==
+            "/api/media_player_proxy/media_player.tv?token=abc",
+        "identity: no cache=, the whole address");
+  check(picture_identity("").empty(), "identity: none");
+}
+
+void test_cover() {
+  Params params = test_params();
+  check(Fixture(params, 4).mode->inputs().size() == 29, "cover: no picture inputs without the option");
+  params["cover"] = "true";
+  check(Fixture(params, 0).mode->inputs().size() == 29, "cover: none for a view that draws no cover");
+  Fixture f(params, 4);
+  const std::vector<InputSpec> specs = f.mode->inputs();
+  check(specs.size() == 35 && specs[10].key == "media.i0.picture" && specs[10].attribute == "entity_picture" &&
+            specs[11].key == "media.i0.picture_local" && specs[11].attribute == "entity_picture_local",
+        "cover: entity_picture and entity_picture_local of each player");
+
+  IconTable table;
+  RemoteIcons images(table);
+  auto want = [&]() {
+    std::vector<PictureWant> wants;
+    f.mode->pictures(f.inputs, wants);
+    for (const PictureWant &w : wants)
+      images.want_picture(w);
+    return wants;
+  };
+  f.set("i0.state", "playing", 0);
+  f.set("i0.title", "Hoppipolla", 0);
+  std::vector<PictureWant> wants = want();
+  check(wants.size() == 3 && wants[0].name == "media.cover0" && wants[0].size == 4 && wants[0].url.empty(),
+        "cover: a picture for each player, at the view's size");
+  check(images.requests().empty(), "cover: nothing asked without an address");
+  f.set("i0.picture", "/api/media_player_proxy/media_player.living_room?token=t1&cache=c1", 0);
+  f.set("i0.picture_local", "/local/c1.jpg", 0);
+  want();
+  std::vector<IconRequest> asked = images.requests();
+  check(asked.size() == 1 && asked[0].name == "media.cover0" && asked[0].generation == 1 &&
+            asked[0].url == "/api/media_player_proxy/media_player.living_room?token=t1&cache=c1" &&
+            asked[0].local == "/local/c1.jpg",
+        "cover: asked once its address is known, with its local address");
+  want();
+  check(images.requests().empty(), "cover: asked once");
+  f.render(1000, &images);
+  check(f.drawn.size() == 1 && f.drawn[0].cover == nullptr, "cover: none until decoded");
+  check(images.deliver("media.cover0", 1, kWhiteGif, sizeof(kWhiteGif)) == ImageResult::OK, "cover: decoded");
+  f.render(1000, &images);
+  const Picture *cover = f.drawn.empty() ? nullptr : f.drawn[0].cover;
+  check(cover != nullptr && cover->width == 4 && cover->height == 4 && cover->colors[0] == 0xFFFF && cover->opaque[15] == 1,
+        "cover: the view gets it, at its size");
+  // A new token alone: the same picture, not asked again.
+  f.set("i0.picture", "/api/media_player_proxy/media_player.living_room?token=t2&cache=c1", 33);
+  want();
+  check(images.requests().empty() && images.picture("media.cover0") != nullptr, "cover: a new token alone, kept");
+  // Another track: asked, with the last token; the cover held until the next one is decoded.
+  f.set("i0.picture", "/api/media_player_proxy/media_player.living_room?token=t2&cache=c2", 66);
+  want();
+  asked = images.requests();
+  check(asked.size() == 1 && asked[0].generation == 2 && asked[0].url.find("token=t2&cache=c2") != std::string::npos &&
+            images.picture("media.cover0") != nullptr,
+        "cover: another track's asked, the one held still shown");
+  check(images.deliver("media.cover0", 1, kWhiteGif, sizeof(kWhiteGif)) == ImageResult::STOPPED,
+        "cover: an older delivery dropped");
+  images.failed("media.cover0", 2);
+  check(images.picture("media.cover0") == nullptr, "cover: a failed download shows none, not the last track's");
+  f.set("i0.picture", "/api/media_player_proxy/media_player.living_room?token=t2&cache=c3", 99);
+  want();
+  asked = images.requests();
+  check(asked.size() == 1 && images.deliver("media.cover0", asked[0].generation, kWhiteGif, 10) != ImageResult::OK &&
+            images.picture("media.cover0") == nullptr,
+        "cover: an image that cannot be decoded shows none");
+  f.set("i0.picture", "/api/media_player_proxy/media_player.living_room?token=t2&cache=c4", 132);
+  want();
+  asked = images.requests();
+  images.deliver("media.cover0", asked[0].generation, kWhiteGif, sizeof(kWhiteGif));
+  f.set("i0.picture", "None", 165);  // Home Assistant's text for a missing attribute
+  f.set("i0.picture_local", "None", 165);
+  want();
+  check(images.picture("media.cover0") == nullptr && images.requests().empty(), "cover: none when the player gives none");
+  check(images.find("media.cover0") == nullptr && table.find("media.cover0") == nullptr,
+        "cover: a picture is not an icon");
+}
+
 }  // namespace
 
 int main() {
@@ -205,6 +305,8 @@ int main() {
   test_show_volume_off();
   test_chosen();
   test_inputs();
+  test_picture_identity();
+  test_cover();
   std::printf("media: %d failure(s)\n", g_failures);
   return g_failures == 0 ? 0 : 1;
 }

@@ -42,6 +42,9 @@ struct MediaItem {
   uint64_t text_ms{0};   // since it came on screen or its title changed, the later: where a scrolling text starts
   uint8_t index{0};      // among the players shown, and their count (for page dots)
   uint8_t count{1};
+  // Its cover at the view's cover_size() (the mode's cover option), its centred square; nullptr until one is decoded,
+  // and when the player gives none.
+  const Picture *cover{nullptr};
 };
 
 // What the "nothing playing" screen gets.
@@ -55,6 +58,8 @@ class MediaView {
   // How long the view shows the volume after it changed (decision 7 of the media study).
   static constexpr uint32_t kVolumeMs = 2000;
   virtual ~MediaView() = default;
+  // The side of the cover it draws (0: none): the size the mode's cover option downloads it at.
+  virtual uint16_t cover_size() const { return 0; }
   virtual void render(Canvas &canvas, const MediaItem &item, const ViewContext &ctx) = 0;
   // Nothing to show: no player plays nor is paused, or the player chosen from Home Assistant plays nothing.
   virtual void render_idle(Canvas &canvas, const MediaIdle &idle, const ViewContext &ctx) = 0;
@@ -66,6 +71,7 @@ class MediaMode : public Mode {
   const char *type() const override { return "media"; }
   void render(Canvas &canvas, const ModeContext &ctx) override;
   std::vector<InputSpec> inputs() const override;
+  void pictures(const Inputs &inputs, std::vector<PictureWant> &out) const override;
   std::vector<std::string> item_names() const override { return rotation_.names(); }
   int shown_item(uint64_t now_ms, const Inputs &inputs, const ItemChoice &choice) override;
   int step_item(int from, int step, const Inputs &inputs) override;
@@ -76,11 +82,28 @@ class MediaMode : public Mode {
   // What render() shows at `now_ms` (ItemRotation::shown). For the tests.
   RotationShown shown(uint64_t now_ms, const Inputs &inputs, const ItemChoice &choice = ItemChoice());
   // The player `index` as the view gets it at `now_ms`. For the tests.
-  MediaItem item(int index, uint64_t since_ms, uint64_t now_ms, const WallClock &clock, const Inputs &inputs);
+  MediaItem item(int index, uint64_t since_ms, uint64_t now_ms, const WallClock &clock, const Inputs &inputs,
+                 const RemoteIcons *images = nullptr);
+  // The name of player `index`'s cover among the pictures (remote_icons.h). For the tests.
+  std::string cover_name(int index) const;
 
  private:
   // A player's inputs, "<name>.i<k>.<field>".
-  enum Field { STATE, TITLE, ARTIST, ALBUM, DURATION, POSITION, POSITION_AT, VOLUME, MUTED, FRIENDLY_NAME, FIELDS };
+  enum Field {
+    STATE,
+    TITLE,
+    ARTIST,
+    ALBUM,
+    DURATION,
+    POSITION,
+    POSITION_AT,
+    VOLUME,
+    MUTED,
+    FRIENDLY_NAME,
+    PICTURE,        // the cover option's
+    PICTURE_LOCAL,  // the same, on Home Assistant's origin (Music Assistant's players)
+    FIELDS
+  };
   struct Player {
     std::string entity;
     std::string label;  // its name: option; empty: its friendly_name
@@ -91,12 +114,14 @@ class MediaMode : public Mode {
   static std::vector<std::string> default_names_(const Params &params);
   void build_keys_() const;
   void fill_(MediaItem &out, int index, uint64_t since_ms, uint8_t position, uint8_t count, uint64_t now_ms,
-             int64_t epoch_ms, const Inputs &inputs) const;
+             int64_t epoch_ms, const Inputs &inputs, const RemoteIcons *images) const;
+  bool covers_() const { return cover_ && view_->cover_size() > 0; }
 
   std::unique_ptr<MediaView> view_;
   std::vector<Player> players_;
   ItemRotation rotation_;
   bool show_volume_{true};
+  bool cover_{false};
   mutable std::string keys_name_;
   std::vector<int> showable_;  // reused at every step
   MediaItem item_;

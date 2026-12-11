@@ -103,6 +103,8 @@ void sent(int id, size_t length);
 // The device ended the connection: close the socket once the output is sent.
 bool finished(int id);
 void closed(int id);
+// The name the client gave in its hello ("Home Assistant 2026.12.1"), empty before it.
+std::string client_name(int id);
 
 // The light announced to Home Assistant (before init), and its state.
 void set_light(const Light &light);

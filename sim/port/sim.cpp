@@ -865,6 +865,11 @@ EMSCRIPTEN_KEEPALIVE uint32_t zs_api_output_length(int id) {
 EMSCRIPTEN_KEEPALIVE void zs_api_sent(int id, uint32_t length) { zsapi::sent(id, length); }
 EMSCRIPTEN_KEEPALIVE int zs_api_finished(int id) { return zsapi::finished(id) ? 1 : 0; }
 EMSCRIPTEN_KEEPALIVE void zs_api_closed(int id) { zsapi::closed(id); }
+// The client's name, from its hello (the server finds Home Assistant's connection by it: a cover's address).
+EMSCRIPTEN_KEEPALIVE const char *zs_api_client_name(int id) {
+  g_json = zsapi::client_name(id);
+  return g_json.c_str();
+}
 EMSCRIPTEN_KEEPALIVE int zs_api_clients() { return zsapi::connected_clients(); }
 EMSCRIPTEN_KEEPALIVE const char *zs_api_txt() {
   g_json = zsapi::mdns_txt();

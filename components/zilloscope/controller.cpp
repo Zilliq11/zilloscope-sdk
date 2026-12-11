@@ -873,6 +873,15 @@ std::vector<IconRequest> Controller::icon_requests(IconWhere where) {
 }
 
 void Controller::advance_icons_() {
+  // The pictures of the mode shown, from its inputs (a player's cover): a new request when one changes.
+  if (state_ == State::MAIN) {
+    if (const Mode *mode = current_mode_()) {
+      picture_wants_.clear();
+      mode->pictures(inputs_, picture_wants_);
+      for (const PictureWant &want : picture_wants_)
+        remote_icons_.want_picture(want);
+    }
+  }
   if (remote_icons_.size() == 0)
     return;
   if (state_ != State::MAIN)
@@ -1082,7 +1091,7 @@ void Controller::render_mode_() {
   // From black at every step, whatever the mode drew before: a mirror that joins late draws the same.
   canvas_.clear();
   Rng rng = scene_rng_(mode->name().c_str(), step_);
-  const ModeContext ctx{now_ms, kStepMs, clock_, inputs_, rng, &item_choice_};
+  const ModeContext ctx{now_ms, kStepMs, clock_, inputs_, rng, &item_choice_, &remote_icons_};
   mode->render(canvas_, ctx);
   if (!mirror_)
     publish_item_();

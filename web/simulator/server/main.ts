@@ -21,6 +21,7 @@ import { deviceSettings, PROJECT, projectConfig, SERVED_FILES, simulatorSettings
 import { originCheck } from './access.js';
 import { LiveCache, liveToText } from '../../common/live-cache.js';
 import { fetchKeptIcon, keptIconPlace } from '../../common/kept-icons.js';
+import { relativeToHomeAssistant } from '../../common/remote-icons.js';
 
 const config = projectConfig();
 const settings = simulatorSettings();
@@ -117,8 +118,25 @@ const vite = await createViteServer({
 /* The addresses of the icons the simulated device downloaded (remote_icons.h): the page's mirror fetches the same
    through /zilloscope/icon (a server of icons may refuse another origin: CORS); no other address */
 const iconUrls = new Set<string>();
+/* Home Assistant's address, for a picture it serves (a cover's relative entity_picture), as the device finds it:
+   ZS_HA_URL, the simulator.json's homeassistant_url, else http://<the API client "Home Assistant"'s address>:8123 (in
+   a container, the client's address is the container network's: give ZS_HA_URL) */
+function homeAssistantUrl(): string | undefined {
+  const given = process.env.ZS_HA_URL || settings.homeassistant_url;
+  if (given) return given.replace(/\/$/, '');
+  const host = api.homeAssistantHost();
+  return host ? `http://${host}:8123` : undefined;
+}
 async function relayIcon(url: string, etag: string | undefined, res: import('node:http').ServerResponse): Promise<void> {
   try {
+    if (relativeToHomeAssistant(url)) {
+      const base = homeAssistantUrl();
+      if (!base) {
+        res.writeHead(503, { 'content-type': 'text/plain' }).end('Home Assistant not connected');
+        return;
+      }
+      url = base + url;
+    }
     const response = await fetch(url, etag ? { headers: { 'If-None-Match': etag } } : undefined);
     const headers: Record<string, string> = { 'cache-control': 'no-store' };
     const tag = response.headers.get('ETag');
@@ -375,7 +393,7 @@ setInterval(() => {
   }
   void otaTick(now);
   firmware.step(dt, epochMs);
-  firmware.serveIcons((request) => iconUrls.add(request.url), (line) => console.log(line));
+  firmware.serveIcons((request) => iconUrls.add(request.url), (line) => console.log(line), homeAssistantUrl);
   const key = firmware.apiTakeKey();
   if (key.startsWith('set:')) {
     mkdirSync(join(KEY_FILE, '..'), { recursive: true });

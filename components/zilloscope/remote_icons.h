@@ -12,12 +12,22 @@
 //
 // Reloaded (decision 27) when the controller starts, when a mode that shows it is entered, and when a reloading input
 // changes (a mode's reload_entity_id; its first value does not count).
+//
+// Pictures too (picture.h: a media player's cover, the media mode's study § 4.2): their address is a Home Assistant
+// value, given at each step by the mode shown (Mode::pictures). A new image is asked only when it changes the picture
+// (picture_identity: the cache= of Home Assistant's proxy, its token may change alone), with the last address given;
+// the picture held is shown until the next one is decoded. An empty address, a failed download or an image that
+// cannot be decoded shows none. The address may be relative to Home Assistant (/api/...): the device and the
+// simulator complete it with Home Assistant's address, a card fetches it from its own origin; a request carries the
+// player's entity_picture_local too, which a card prefers (same origin: an absolute address of another server, as
+// Music Assistant's, may refuse the card's).
 #include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "../zilloscope_gfx/icon.h"
+#include "../zilloscope_gfx/picture.h"
 #include "../zilloscope_gfx/remote_icon.h"
 
 namespace zilloscope {
@@ -27,7 +37,22 @@ struct IconRequest {
   std::string url;
   std::string etag;  // of the image held, for a conditional request (If-None-Match); empty: none
   uint32_t generation{0};
+  std::string local;  // a picture's other address of the same bytes, relative to Home Assistant (a card's); or empty
 };
+
+// A picture a mode shows (Mode::pictures): `name` unique (the mode's name, then its own), its side in pixels, its
+// address (entity_picture) and the same image's on Home Assistant's origin (entity_picture_local; or empty).
+struct PictureWant {
+  std::string name;
+  uint16_t size{0};
+  std::string url, local;
+};
+
+// What makes a picture another: the address of Home Assistant's media player proxy without its token (its path and
+// cache= parameter), else the whole address.
+std::string picture_identity(const std::string &url);
+// An address relative to Home Assistant ("/api/..."): the device and the simulator put Home Assistant's before it.
+inline bool relative_to_home_assistant(const std::string &url) { return !url.empty() && url[0] == '/'; }
 
 // Where a request's image is: on the network (an http or https URL: the device's downloader, the simulator's server),
 // or kept by the display (storage:<name> on its flash volume, sd:<name> on its memory card: zilloscope_web's storage
@@ -35,8 +60,8 @@ struct IconRequest {
 enum class IconWhere : uint8_t { ANY, NETWORK, KEPT };
 bool icon_kept(const std::string &url);  // storage: or sd:
 
-// Requests as text, one a line: "name\tgeneration\turl\tetag" (the simulator's and the mirrors' modules give them so
-// to their JavaScript; neither field has a tab nor a line break: names are [a-z0-9_], URLs and ETags are encoded).
+// Requests as text, one a line: "name\tgeneration\turl\tetag\tlocal" (the simulator's and the mirrors' modules give
+// them so to their JavaScript; no field has a tab nor a line break: names are [a-z0-9_.], URLs and ETags are encoded).
 std::string icon_requests_text(const std::vector<IconRequest> &requests);
 
 class RemoteIcons {
@@ -48,7 +73,12 @@ class RemoteIcons {
   bool add(const std::string &name, const std::string &url, uint16_t size, const std::string &mode,
            const std::string &reload_key);
 
-  // Asks again for the icons a mode shows (empty: every icon).
+  // A picture of the mode shown, at each step (created at its first): a new request when its identity changes.
+  void want_picture(const PictureWant &want);
+  // The picture held, nullptr if none.
+  const Picture *picture(const std::string &name) const;
+
+  // Asks again for the icons a mode shows (empty: every icon); pictures are not.
   void reload(const std::string &mode);
   // Asks again for the icons of that address (a file kept by the display, sent anew).
   void reload_url(const std::string &url);
@@ -70,12 +100,16 @@ class RemoteIcons {
   // Whether an image of it was decoded.
   bool loaded(const std::string &name) const;
   // Of the image last shown: "a 32 x 32 image, resized to 48 x 48" when its own size is not the icon's (its pixels
-  // then blurred or lost: worth drawing at the icon's size), else empty. For the logs of the device and the simulator.
+  // then blurred or lost: worth drawing at the icon's size), else empty (a picture: always). For the logs of the device
+  // and the simulator.
   std::string resized_note(const std::string &name) const;
 
  private:
   struct Entry {
+    bool is_picture{false};
     OwnedIcon owned;
+    Picture image;                 // a picture's
+    std::string identity, local;   // a picture's
     std::string url, etag;
     uint16_t size{0};
     std::vector<std::string> modes, reload_keys;

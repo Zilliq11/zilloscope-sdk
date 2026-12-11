@@ -244,6 +244,10 @@ CONFIG_SCHEMA = cv.All(
                     cv.Optional("base_url"): cv.url,
                 }
             ),
+            # Home Assistant's address, for a picture it serves (a media player's cover, entity_picture relative to it):
+            # by default http://<the address of the API client named "Home Assistant">:8123; this one for https,
+            # another port or a proxy.
+            cv.Optional("homeassistant_url"): cv.url,
             # Stream mode: first E1.31 universe, as the senders and the relay use it.
             cv.Optional(CONF_E131_UNIVERSE, default=1): cv.int_range(min=1, max=63999),
             # Estimated power of a full white frame at full brightness (0: no estimate).
@@ -417,18 +421,23 @@ async def to_code(config):
         registry.emit_register(var, ref["kind"], ref["type"])
         cg.add(var.set_screen(slot, ref["type"], registry.params_expression(ref["options"])))
     # The icons it downloads (remote_icons.h), declared before the modes that show them; then the downloader
-    # (icon_downloader_esphome.h), with ESP-IDF's HTTP client and the certificate bundle (https).
+    # (icon_downloader_esphome.h), with ESP-IDF's HTTP client and the certificate bundle (https). A mode's pictures
+    # (the media mode's covers, cover: true) go through it too.
     remote = [call for call in identity.calls if call[0] == "add_remote_icon"]
     for _, name, url, params in remote:
         cg.add(var.add_remote_icon(name, url, registry.params_expression(params)))
-    if remote and CORE.is_esp32:
+    covers = any(call[0] == "add_mode" and call[3].get("cover") == "true" for call in identity.calls)
+    if "homeassistant_url" in config:
+        cg.add(var.set_homeassistant_url(config["homeassistant_url"].rstrip("/")))
+    if (remote or covers) and CORE.is_esp32:
         from esphome.components import esp32
 
         cg.add_define("USE_ZILLOSCOPE_REMOTE_ICONS")
         esp32.request_http_client()
         esp32.require_certificate_bundle()
-    elif remote:
-        _LOGGER.warning("zilloscope: downloaded icons are fetched on the ESP32 only, none will show on this platform")
+    elif remote or covers:
+        _LOGGER.warning("zilloscope: downloaded icons and covers are fetched on the ESP32 only, none will show on this "
+                        "platform")
     # The extensions without hardware the shared YAML compiles (their component's block): registered and added; then
     # the entities the YAML declares for every compiled extension, the core's included, and their services
     # (extension.py).

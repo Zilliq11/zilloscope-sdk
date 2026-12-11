@@ -30,8 +30,8 @@ bool true_of(const std::string *text) {
   return text != nullptr && (*text == "on" || *text == "true" || *text == "True" || *text == "1");
 }
 
-const char *const kFieldNames[] = {"state",    "title",  "artist", "album", "duration",
-                                   "position", "position_at", "volume", "muted", "friendly_name"};
+const char *const kFieldNames[] = {"state",       "title",  "artist", "album",         "duration", "position",
+                                   "position_at", "volume", "muted",  "friendly_name", "picture",  "picture_local"};
 const char *const kAttributes[] = {"",
                                    "media_title",
                                    "media_artist",
@@ -41,7 +41,9 @@ const char *const kAttributes[] = {"",
                                    "media_position_updated_at",
                                    "volume_level",
                                    "is_volume_muted",
-                                   "friendly_name"};
+                                   "friendly_name",
+                                   "entity_picture",
+                                   "entity_picture_local"};
 
 }  // namespace
 
@@ -66,7 +68,8 @@ std::vector<std::string> MediaMode::default_names_(const Params &params) {
 MediaMode::MediaMode(std::unique_ptr<MediaView> view, const Params &params)
     : view_(std::move(view)),
       rotation_(params, default_names_(params)),
-      show_volume_(param_bool(params, "show_volume", true)) {
+      show_volume_(param_bool(params, "show_volume", true)),
+      cover_(param_bool(params, "cover", false)) {
   for (size_t i = 0; i < rotation_.size(); i++) {
     const std::string at = "i" + std::to_string(i) + ".";
     Player player;
@@ -90,9 +93,25 @@ std::vector<InputSpec> MediaMode::inputs() const {
   std::vector<InputSpec> specs;
   for (const Player &player : players_)
     for (int field = 0; field < FIELDS; field++)
-      if (field != FRIENDLY_NAME || player.label.empty())
+      if ((field != FRIENDLY_NAME || player.label.empty()) &&
+          ((field != PICTURE && field != PICTURE_LOCAL) || covers_()))
         specs.push_back({player.keys[field], player.entity, kAttributes[field]});
   return specs;
+}
+
+std::string MediaMode::cover_name(int index) const { return name() + ".cover" + std::to_string(index); }
+
+void MediaMode::pictures(const Inputs &inputs, std::vector<PictureWant> &out) const {
+  if (!covers_())
+    return;
+  build_keys_();
+  const uint16_t size = view_->cover_size();
+  for (size_t i = 0; i < players_.size(); i++) {
+    const std::string *url = inputs.usable(players_[i].keys[PICTURE]);
+    const std::string *local = inputs.usable(players_[i].keys[PICTURE_LOCAL]);
+    out.push_back({cover_name(int(i)), size, url != nullptr ? *url : std::string(),
+                   local != nullptr ? *local : std::string()});
+  }
 }
 
 const std::vector<int> &MediaMode::showable(const Inputs &inputs) {
@@ -124,16 +143,16 @@ int MediaMode::step_item(int from, int step, const Inputs &inputs) {
 }
 
 MediaItem MediaMode::item(int index, uint64_t since_ms, uint64_t now_ms, const WallClock &clock,
-                          const Inputs &inputs) {
+                          const Inputs &inputs, const RemoteIcons *images) {
   showable(inputs);
   MediaItem out;
   fill_(out, index, since_ms, ItemRotation::position(index, showable_), uint8_t(showable_.size()), now_ms,
-        step_epoch_ms(now_ms, clock), inputs);
+        step_epoch_ms(now_ms, clock), inputs, images);
   return out;
 }
 
 void MediaMode::fill_(MediaItem &out, int index, uint64_t since_ms, uint8_t position, uint8_t count, uint64_t now_ms,
-                      int64_t epoch_ms, const Inputs &inputs) const {
+                      int64_t epoch_ms, const Inputs &inputs, const RemoteIcons *images) const {
   const Player &player = players_[size_t(index)];
   auto value = [&](Field field) { return inputs.usable(player.keys[field]); };
   auto text = [&](Field field) {
@@ -174,6 +193,7 @@ void MediaMode::fill_(MediaItem &out, int index, uint64_t since_ms, uint8_t posi
     out.text_ms = now_ms >= title_changed ? now_ms - title_changed : 0;
   out.index = position;
   out.count = count;
+  out.cover = covers_() && images != nullptr ? images->picture(cover_name(index)) : nullptr;
 }
 
 void MediaMode::render(Canvas &canvas, const ModeContext &ctx) {
@@ -186,7 +206,8 @@ void MediaMode::render(Canvas &canvas, const ModeContext &ctx) {
   const int64_t epoch_ms = step_epoch_ms(ctx.now_ms, ctx.clock);
   const uint8_t count = uint8_t(showable_.size());
   rotation_.render(canvas, shown, [&](Canvas &target, int index, uint64_t since_ms) {
-    fill_(item_, index, since_ms, ItemRotation::position(index, showable_), count, ctx.now_ms, epoch_ms, ctx.inputs);
+    fill_(item_, index, since_ms, ItemRotation::position(index, showable_), count, ctx.now_ms, epoch_ms, ctx.inputs,
+          ctx.images);
     // A player chosen from Home Assistant that plays nothing: the "nothing playing" screen.
     if (item_.state == MediaState::IDLE)
       view_->render_idle(target, MediaIdle{ctx.clock}, view_ctx);

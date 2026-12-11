@@ -13,6 +13,7 @@
 #include "../zilloscope_gfx/rng.h"
 #include "display_state.h"
 #include "inputs.h"
+#include "remote_icons.h"
 #include "types.h"
 
 namespace zilloscope {
@@ -25,6 +26,7 @@ struct ModeContext {
   const Inputs &inputs;  // a mode reads its own under its name: "<name>.<field>"
   Rng &rng;              // seeded from (seed, mode name, step): the same draws at the same step everywhere
   const ItemChoice *choice = nullptr;  // a mode shown item by item: Home Assistant's choice (nullptr: none)
+  const RemoteIcons *images = nullptr;  // the pictures it asked for (pictures()), each once decoded (nullptr: none)
 };
 
 // What a view receives besides its mode's data. A view keeps no state from one step to the next.
@@ -47,6 +49,10 @@ class Mode {
   virtual const char *type() const = 0;
   virtual void render(Canvas &canvas, const ModeContext &ctx) = 0;
   virtual std::vector<InputSpec> inputs() const { return {}; }
+  // The pictures it shows that the platform downloads (remote_icons.h: a player's cover), asked at each step it is
+  // shown, before it renders; it finds them in ModeContext::images under their names. Their addresses come from its
+  // inputs: the same requests on the device and in the mirrors.
+  virtual void pictures(const Inputs &inputs, std::vector<PictureWant> &out) const {}
   // False for a mode drawn from data the mirrors do not receive (the paint mode's canvas, sent by the web page to the
   // device only): a mirror then cannot know the frame (Controller::frame_known) and shows a placeholder.
   virtual bool mirrored() const { return true; }

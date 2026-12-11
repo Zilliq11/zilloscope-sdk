@@ -48,6 +48,9 @@ export interface SimulatorSettings {
   /* Origins whose pages may drive the simulator (its WebSocket /ws), besides its own page and Home Assistant's
      (ZS_SIM_ORIGINS): "http://host:port" */
   origins?: string[];
+  /* Home Assistant's address for a picture it serves (a cover's relative entity_picture), as the device's
+     homeassistant_url: ZS_HA_URL before it; neither: http://<its API connection's address>:8123 */
+  homeassistant_url?: string;
 }
 
 function chooseProject(): string {

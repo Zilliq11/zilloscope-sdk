@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { deliverIcon, fetchIcon, parseIconRequests, serveIcons, type IconModule } from './remote-icons.js';
+import {
+  deliverIcon, fetchIcon, parseIconRequests, relativeToHomeAssistant, serveIcons, type IconModule,
+} from './remote-icons.js';
 
 /* A module that asks for what `requests` says and records what it is given (its memory: 64 bytes) */
 function fakeModule(requests: string, result = 0) {
@@ -28,10 +30,13 @@ function fakeModule(requests: string, result = 0) {
 const reply = (status: number, body = '', etag?: string): typeof fetch =>
   async () => new Response(status === 304 ? null : body, { status, headers: etag ? { ETag: etag } : {} });
 
-test('the requests as the modules give them: name, generation, URL, ETag', () => {
-  assert.deepEqual(parseIconRequests('logo_16\t3\thttps://x.org/logo_16.gif\t"abc"\nstar_8\t1\thttp://h/s.gif\t\n'), [
-    { name: 'logo_16', generation: 3, url: 'https://x.org/logo_16.gif', etag: '"abc"' },
-    { name: 'star_8', generation: 1, url: 'http://h/s.gif', etag: '' },
+test('the requests as the modules give them: name, generation, URL, ETag, local address', () => {
+  assert.deepEqual(parseIconRequests('logo_16\t3\thttps://x.org/logo_16.gif\t"abc"\t\nstar_8\t1\thttp://h/s.gif\t\n' +
+    'media.cover0\t2\thttp://ma:8097/i?x=1\t\t/api/media_player_proxy/m?token=t&cache=c\n'), [
+    { name: 'logo_16', generation: 3, url: 'https://x.org/logo_16.gif', etag: '"abc"', local: '' },
+    { name: 'star_8', generation: 1, url: 'http://h/s.gif', etag: '', local: '' },
+    { name: 'media.cover0', generation: 2, url: 'http://ma:8097/i?x=1', etag: '',
+      local: '/api/media_player_proxy/m?token=t&cache=c' },
   ]);
   assert.deepEqual(parseIconRequests(''), []);
   assert.deepEqual(parseIconRequests(undefined), []);
@@ -53,7 +58,7 @@ test('a fetch: the bytes and the ETag, a 304 kept, a failure said', async () => 
 
 test('the bytes copied into the module, its result named; a failure told to it', () => {
   const { m, calls } = fakeModule('', 5);
-  const request = { name: 'logo_16', generation: 2, url: 'u', etag: '' };
+  const request = { name: 'logo_16', generation: 2, url: 'u', etag: '', local: '' };
   assert.equal(deliverIcon(m, 'zsm', request, { status: 'ok', bytes: Uint8Array.from([1, 2, 3]), etag: '"e"' }), 'too_large');
   assert.deepEqual([...m.HEAPU8.subarray(8, 11)], [1, 2, 3]);
   assert.deepEqual(calls.at(-1), { name: 'zsm_icon_bytes', args: ['logo_16', 2, 8, 3, '"e"'] });
@@ -73,4 +78,13 @@ test('each request served once, with what it gave', async () => {
   assert.deepEqual(outcomes.sort(), ['a_8 ok', 'b_8 failed: HTTP 404']);
   await serveIcons(m, 'zsm', fetcher, (request, outcome) => outcomes.push(`${request.name} ${outcome}`));
   assert.equal(outcomes.length, 2, 'no request the second time');
+});
+
+test('a card fetches a cover at its local address when it has one, the others at theirs', async () => {
+  const { m } = fakeModule('media.cover0\t1\thttp://ma:8097/i\t\t/api/media_player_proxy/m?cache=1\nlogo_8\t1\thttp://h/l.gif\t\t\n');
+  const asked: string[] = [];
+  const fetcher: typeof fetch = async (url) => { asked.push(String(url)); return new Response(null, { status: 404 }); };
+  await serveIcons(m, 'zsm', fetcher, undefined, undefined, true);
+  assert.deepEqual(asked.sort(), ['/api/media_player_proxy/m?cache=1', 'http://h/l.gif']);
+  assert.ok(relativeToHomeAssistant('/api/x') && !relativeToHomeAssistant('http://h/x'));
 });

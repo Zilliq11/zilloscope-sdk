@@ -156,6 +156,7 @@ zilloscope_mode:
   - platform: zilloscope_mode_media
     name: media
     view: megazillo_media
+    cover: true  # each player's cover (entity_picture), fetched from Home Assistant at the view's 48 x 48
     players:
       - entity_id: media_player.tv_salon
       - entity_id: media_player.tv_chambre

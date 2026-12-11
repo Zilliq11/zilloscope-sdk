@@ -163,6 +163,8 @@ class ZilloscopeComponent : public Component,
   void add_mode(const std::string &name, const std::string &type, const ::zilloscope::Params &params) {
     this->modes_.push_back({name, type, params});
   }
+  // Home Assistant's address for a relative picture address (a cover); empty: the API client's (serve_icons_).
+  void set_homeassistant_url(const std::string &url) { this->homeassistant_url_ = url; }
   // An icon the display downloads (remote_icons.h), declared before the modes.
   void add_remote_icon(const std::string &name, const std::string &url, const ::zilloscope::Params &params) {
     this->remote_icons_.push_back({name, url, params});
@@ -344,6 +346,7 @@ class ZilloscopeComponent : public Component,
   HighFrequencyLoopRequester high_frequency_;
   // effect_timing: loop ticks and those that caught up more than one step, since the last report (ms)
   bool effect_timing_{false};
+  std::string homeassistant_url_;
   uint32_t timing_ticks_{0}, timing_late_{0}, timing_since_{0};
   void report_effect_timing_(uint32_t step);
   std::function<void(uint8_t)> brightness_writer_;
@@ -365,7 +368,10 @@ class ZilloscopeComponent : public Component,
 #ifdef USE_ZILLOSCOPE_REMOTE_ICONS
   // The icons it downloads: the controller's requests given to the downloader, its results handed back (one a loop).
   void serve_icons_();
+  // Home Assistant's address (homeassistant_url_, else the API client's), "" while none is known.
+  std::string homeassistant_base_() const;
   IconDownloader icon_downloader_;
+  std::vector<::zilloscope::IconRequest> waiting_icons_;  // relative to Home Assistant, its address not known yet
 #endif
 };
 

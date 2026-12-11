@@ -101,5 +101,15 @@ export async function startApi(options: ApiOptions, firmware: () => Firmware) {
     reset() {
       for (const c of connections) c.socket.destroy();
     },
+    /* The address of the client named "Home Assistant" (as the device finds it, zilloscope_esphome.cpp), undefined
+       while none is connected */
+    homeAssistantHost(): string | undefined {
+      for (const c of connections) {
+        if (c.firmware !== firmware() || !c.firmware.apiClientName(c.id).startsWith('Home Assistant')) continue;
+        const address = (c.socket.remoteAddress ?? '').replace(/^::ffff:/, '');
+        if (address) return address.includes(':') ? `[${address}]` : address;
+      }
+      return undefined;
+    },
   };
 }

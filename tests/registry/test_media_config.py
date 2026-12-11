@@ -47,10 +47,10 @@ class Options(unittest.TestCase):
             "i1.dwell_ms": "12000", "i1.transition": "fade",
         })
 
-    def test_cover_false_only_for_now(self):
-        self.assertEqual(validated([{"entity_id": "media_player.a"}], cover=False)["cover"], False)
-        with self.assertRaises(cv.Invalid):
-            validated([{"entity_id": "media_player.a"}], cover=True)
+    def test_cover(self):
+        self.assertEqual(validated([{"entity_id": "media_player.a"}])["cover"], False)
+        self.assertNotIn("cover", params([{"entity_id": "media_player.a"}]))
+        self.assertEqual(params([{"entity_id": "media_player.a"}], cover=True)["cover"], "true")
 
 
 class Refused(unittest.TestCase):

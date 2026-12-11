@@ -9,8 +9,70 @@ bool icon_kept(const std::string &url) { return url.rfind("storage:", 0) == 0 ||
 std::string icon_requests_text(const std::vector<IconRequest> &requests) {
   std::string out;
   for (const IconRequest &request : requests)
-    out += request.name + "\t" + std::to_string(request.generation) + "\t" + request.url + "\t" + request.etag + "\n";
+    out += request.name + "\t" + std::to_string(request.generation) + "\t" + request.url + "\t" + request.etag + "\t" +
+           request.local + "\n";
   return out;
+}
+
+std::string picture_identity(const std::string &url) {
+  const size_t query = url.find('?');
+  if (query == std::string::npos || url.find("/api/media_player_proxy/") == std::string::npos)
+    return url;
+  size_t at = query + 1;
+  while (at < url.size()) {
+    size_t end = url.find('&', at);
+    if (end == std::string::npos)
+      end = url.size();
+    if (url.compare(at, 6, "cache=") == 0)
+      return url.substr(0, query) + "?" + url.substr(at, end - at);
+    at = end + 1;
+  }
+  return url;
+}
+
+namespace {
+// An address: relative to Home Assistant or with a scheme; else none (Home Assistant sends "None" for a missing
+// attribute).
+std::string picture_address(const std::string &value) {
+  return relative_to_home_assistant(value) || value.find("://") != std::string::npos ? value : std::string();
+}
+}  // namespace
+
+void RemoteIcons::want_picture(const PictureWant &given) {
+  PictureWant want = given;
+  want.url = picture_address(want.url);
+  want.local = picture_address(want.local);
+  Entry *entry = entry_(want.name);
+  if (entry == nullptr) {
+    if (want.name.empty() || want.size == 0 || table_.find(want.name) != nullptr)
+      return;
+    icons_.emplace_back(new Entry());
+    entry = icons_.back().get();
+    entry->is_picture = true;
+    entry->owned.name = want.name;
+    entry->size = want.size;
+  } else if (!entry->is_picture) {
+    return;
+  }
+  const std::string identity = picture_identity(want.url.empty() ? want.local : want.url);
+  entry->url = want.url.empty() ? want.local : want.url;  // the last address given: its token the latest
+  entry->local = want.local;
+  if (identity == entry->identity)
+    return;
+  entry->identity = identity;
+  entry->etag.clear();
+  if (identity.empty()) {  // no picture: none shown, the requests still on their way dropped
+    entry->loaded = false;
+    entry->image = Picture();
+    entry->asked = entry->wanted = entry->asked + 1;
+    return;
+  }
+  entry->wanted = entry->asked + 1;
+}
+
+const Picture *RemoteIcons::picture(const std::string &name) const {
+  const Entry *entry = entry_(name);
+  return entry != nullptr && entry->is_picture && entry->loaded ? &entry->image : nullptr;
 }
 
 RemoteIcons::Entry *RemoteIcons::entry_(const std::string &name) const {
@@ -48,15 +110,16 @@ bool RemoteIcons::add(const std::string &name, const std::string &url, uint16_t 
 }
 
 void RemoteIcons::reload(const std::string &mode) {
-  for (const auto &entry : icons_)
-    if (mode.empty() || std::find(entry->modes.begin(), entry->modes.end(), mode) != entry->modes.end())
-      if (entry->wanted <= entry->asked)
-        entry->wanted = entry->asked + 1;
+  for (const auto &entry : icons_) {
+    const bool shows = mode.empty() || std::find(entry->modes.begin(), entry->modes.end(), mode) != entry->modes.end();
+    if (!entry->is_picture && shows && entry->wanted <= entry->asked)
+      entry->wanted = entry->asked + 1;
+  }
 }
 
 void RemoteIcons::reload_url(const std::string &url) {
   for (const auto &entry : icons_)
-    if (entry->url == url && entry->wanted <= entry->asked)
+    if (!entry->is_picture && entry->url == url && entry->wanted <= entry->asked)
       entry->wanted = entry->asked + 1;
 }
 
@@ -77,7 +140,8 @@ std::vector<IconRequest> RemoteIcons::requests() {
   for (const auto &entry : icons_)
     if (entry->wanted > entry->asked) {
       entry->asked = entry->wanted;
-      out.push_back({entry->owned.name, entry->url, entry->loaded ? entry->etag : std::string(), entry->asked});
+      out.push_back({entry->owned.name, entry->url, entry->loaded ? entry->etag : std::string(), entry->asked,
+                     entry->local});
     }
   return out;
 }
@@ -87,6 +151,16 @@ ImageResult RemoteIcons::deliver(const std::string &name, uint32_t generation, c
   Entry *entry = entry_(name);
   if (entry == nullptr || generation != entry->asked)
     return ImageResult::STOPPED;  // unknown, or an older request's
+  if (entry->is_picture) {
+    const ImageResult result = picture_from_image(data, size, entry->size, entry->image);
+    entry->loaded = result == ImageResult::OK;  // another track's cover is not shown in place of this one's
+    entry->etag = entry->loaded ? etag : std::string();
+    if (!entry->loaded)
+      entry->image = Picture();
+    if (!image_size(data, size, entry->image_width, entry->image_height))
+      entry->image_width = entry->image_height = 0;
+    return result;
+  }
   const ImageResult result = icon_from_image(data, size, entry->size, entry->owned);
   if (result == ImageResult::OK) {
     entry->loaded = true;
@@ -99,11 +173,17 @@ ImageResult RemoteIcons::deliver(const std::string &name, uint32_t generation, c
 
 void RemoteIcons::not_modified(const std::string &name, uint32_t generation) {}
 
-void RemoteIcons::failed(const std::string &name, uint32_t generation) {}
+void RemoteIcons::failed(const std::string &name, uint32_t generation) {
+  Entry *entry = entry_(name);
+  if (entry != nullptr && entry->is_picture && generation == entry->asked) {
+    entry->loaded = false;  // the previous track's cover is not this one's
+    entry->image = Picture();
+  }
+}
 
 const Icon *RemoteIcons::find(const std::string &name) const {
   const Entry *entry = entry_(name);
-  return entry != nullptr ? &entry->owned.icon : nullptr;
+  return entry != nullptr && !entry->is_picture ? &entry->owned.icon : nullptr;
 }
 
 bool RemoteIcons::loaded(const std::string &name) const {
@@ -113,7 +193,7 @@ bool RemoteIcons::loaded(const std::string &name) const {
 
 std::string RemoteIcons::resized_note(const std::string &name) const {
   const Entry *entry = entry_(name);
-  if (entry == nullptr || !entry->loaded || entry->image_width == 0 ||
+  if (entry == nullptr || entry->is_picture || !entry->loaded || entry->image_width == 0 ||
       (entry->image_width == entry->size && entry->image_height == entry->size))
     return std::string();
   const std::string size = std::to_string(entry->size);

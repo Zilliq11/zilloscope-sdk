@@ -265,7 +265,8 @@ class ZilloscopeCard extends HTMLElement {
       this.failed = undefined;
       this.mirror = mirror;
       // The icons the display keeps (sources storage and sd): from the relay, which reads them on the display; the
-      // others where they are
+      // others where they are; a cover at its address on Home Assistant (this card's origin) when it has one
+      mirror.preferLocalPictures = true;
       mirror.iconFetcher = (input, init) => {
         const url = String(input);
         if (!keptIconPlace(url)) return fetch(input, init);

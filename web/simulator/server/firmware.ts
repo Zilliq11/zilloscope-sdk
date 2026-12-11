@@ -6,7 +6,9 @@ import { labText, type Description, type Sensed } from '../shared/messages.js';
 import { firmwareCrypto } from './crypto.js';
 import { parseEvents } from './events.js';
 import { SIM_MODULE } from './project.js';
-import { serveIcons, type IconRequest } from '../../common/remote-icons.js';
+import {
+  deliverIcon, fetchIcon, parseIconRequests, relativeToHomeAssistant, type IconRequest,
+} from '../../common/remote-icons.js';
 import type { StorageAsk } from '../../common/kept-icons.js';
 import { Client, HEADER, Type, VERSION } from '../../common/protocol.js';
 
@@ -61,15 +63,40 @@ export class Firmware {
     this.wasm.ccall('zs_tick', null, ['number', 'number'], [epochMs, dtMs]);
   }
 
-  /* The icons it asks for (remote_icons.h): fetched and handed back; `seen` gets each request (the page's mirror may
-     then fetch the same addresses through this server) */
-  serveIcons(seen: (request: IconRequest) => void, log: (line: string) => void): void {
-    void serveIcons(this.wasm, 'zs', fetch, (request, outcome) => {
-      log(`icon: ${request.name} #${request.generation} ${request.url}: ${outcome}`);
-      const resized = outcome === 'ok' ? this.wasm.ccall('zs_icon_resized', 'string', ['string'], [request.name]) as string : '';
-      if (resized) log(`warning: icon ${request.name}: ${resized}, draw it at that size for sharp pixels (${request.url})`);
-    }, seen);
+  /* The icons it asks for (remote_icons.h), and its modes' pictures: fetched and handed back; `seen` gets each request
+     (the page's mirror may then fetch the same addresses through this server). An address relative to Home Assistant
+     is put after `homeAssistant()`; while it is unknown, the request waits (as on the device). */
+  serveIcons(seen: (request: IconRequest) => void, log: (line: string) => void,
+    homeAssistant: () => string | undefined = () => undefined): void {
+    const requests = [...this.waitingIcons];
+    this.waitingIcons = [];
+    for (const request of parseIconRequests(this.wasm.ccall('zs_icon_requests', 'string', [], []) as string)) {
+      const same = requests.findIndex((r) => r.name === request.name);
+      if (same >= 0) requests[same] = request;  // a newer one replaces it
+      else requests.push(request);
+    }
+    for (const request of requests) {
+      let url = request.url;
+      if (relativeToHomeAssistant(url)) {
+        const base = homeAssistant();
+        if (!base) {
+          this.waitingIcons.push(request);
+          continue;
+        }
+        url = base + url;
+      }
+      seen(request);
+      void fetchIcon(url, request.etag).then((fetched) => {
+        const outcome = deliverIcon(this.wasm, 'zs', request, fetched);
+        log(`icon: ${request.name} #${request.generation} ${url}: ${outcome}`);
+        const resized = outcome === 'ok'
+          ? this.wasm.ccall('zs_icon_resized', 'string', ['string'], [request.name]) as string : '';
+        if (resized) log(`warning: icon ${request.name}: ${resized}, draw it at that size for sharp pixels (${url})`);
+      });
+    }
   }
+
+  private waitingIcons: IconRequest[] = [];
 
   stepIndex(): number {
     return (this.wasm.ccall('zs_step_index', 'number', [], []) as number) >>> 0;
@@ -303,6 +330,11 @@ export class Firmware {
 
   apiFinished(id: number): boolean {
     return (this.wasm.ccall('zs_api_finished', 'number', ['number'], [id]) as number) === 1;
+  }
+
+  /* The client's name, from its hello ("Home Assistant 2026.12.1"), '' before it */
+  apiClientName(id: number): string {
+    return this.wasm.ccall('zs_api_client_name', 'string', ['number'], [id]) as string;
   }
 
   apiClosed(id: number): void {

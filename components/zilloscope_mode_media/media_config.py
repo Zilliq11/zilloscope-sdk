@@ -9,12 +9,15 @@ text, params.h). Imported by the platform (zilloscope_mode.py), and on its own b
         transition: slide_left       # cut, slide_left, slide_up, fade, wipe, dissolve
         transition_ms: 400ms
         show_volume: true            # a gauge for 2 s when the volume changes (the view draws it)
+        cover: true                  # the player's cover (entity_picture), downloaded at the view's size
         players:
           - entity_id: media_player.living_room
           - entity_id: media_player.everywhere
             name: Everywhere         # shown, and chosen from Home Assistant by it; else its friendly_name is shown
 
 The players that play (or buffer) are shown in turn, else those paused, else the view's "nothing playing" screen.
+The cover is fetched by the device from Home Assistant (a relative entity_picture completed with its address: the
+API client named "Home Assistant", or zilloscope: homeassistant_url:), by the mirrors from where they run.
 The rotation's options are the core's (components/zilloscope/item_rotation.py), shared with the tiles mode.
 """
 import esphome.config_validation as cv
@@ -40,19 +43,12 @@ def media_player(value):
     return value
 
 
-def _cover(value):
-    """The cover: not drawn yet (PLAN-MODE-MEDIA, MD7), so only false."""
-    if cv.boolean(value):
-        raise cv.Invalid("cover: true is not available yet (the mode shows no cover for now)")
-    return False
-
-
 PLAYER_SCHEMA = cv.Schema({cv.Required(CONF_ENTITY_ID): media_player, **_rotation.ITEM_OPTIONS})
 
 MODE_OPTIONS = {
     **_rotation.MODE_OPTIONS,
     cv.Optional(CONF_SHOW_VOLUME, default=True): cv.boolean,
-    cv.Optional(CONF_COVER, default=False): _cover,
+    cv.Optional(CONF_COVER, default=False): cv.boolean,
     cv.Required(CONF_PLAYERS): cv.All(cv.ensure_list(PLAYER_SCHEMA), cv.Length(min=1, max=MAX_PLAYERS)),
 }
 
@@ -76,6 +72,8 @@ def params(config):
         "show_volume": "true" if config[CONF_SHOW_VOLUME] else "false",
         "players": str(len(config[CONF_PLAYERS])),
     }
+    if config[CONF_COVER]:
+        out["cover"] = "true"
     for index, player in enumerate(config[CONF_PLAYERS]):
         _rotation.item_params(out, index, player, player_name(player, index))
         out[f"i{index}.entity"] = player[CONF_ENTITY_ID]

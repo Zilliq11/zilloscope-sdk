@@ -82,6 +82,8 @@ export class Mirror {
   /* How the icons the display downloads are fetched (remote-icons.ts): fetch, or through a server (the simulator
      page's, CORS); and what each fetch gave, for the page */
   iconFetcher: typeof fetch = (input, init) => fetch(input, init);
+  /* A picture (a cover) fetched at its address on Home Assistant's origin when it has one: a card's */
+  preferLocalPictures = false;
 
   /* The icons of `url` asked again (an icon the display keeps, sent anew: the display reloads it at once); a module
      built before this call does nothing */
@@ -336,7 +338,7 @@ export class Mirror {
     // Optional calls (a module built before them has none): the version of the calls stays the same.
     if (typeof (this.m as unknown as Record<string, unknown>)._zsm_icon_requests === 'function')
       void serveIcons(this.m as unknown as IconModule, 'zsm', this.iconFetcher,
-        (request, outcome) => this.onIcon?.(request.name, outcome));
+        (request, outcome) => this.onIcon?.(request.name, outcome), undefined, this.preferLocalPictures);
     // A frame the mirror cannot know (paint mode) is not compared with the device's
     if (this.frameKnown) this.hashes.set(step, (this.m.ccall('zsm_frame_hash', 'number', [], []) as number) >>> 0);
     if (this.hashes.size > 256) this.hashes.delete(this.hashes.keys().next().value as number);

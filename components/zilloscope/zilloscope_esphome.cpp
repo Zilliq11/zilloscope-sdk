@@ -2,6 +2,7 @@
 #include "service_adapter_esphome.h"
 
 #include <algorithm>
+#include <array>
 #include <cerrno>
 #include <cmath>
 #include <cstdlib>
@@ -350,8 +351,51 @@ void ZilloscopeComponent::loop() {
 }
 
 #ifdef USE_ZILLOSCOPE_REMOTE_ICONS
+std::string ZilloscopeComponent::homeassistant_base_() const {
+  if (!this->homeassistant_url_.empty())
+    return this->homeassistant_url_;
+#ifdef USE_API
+  // The API client Home Assistant connects as ("Home Assistant 2026.12.1"), on its usual port; not the dashboard's
+  // log reader nor another client of the API.
+  if (api::global_api_server == nullptr)
+    return std::string();
+  for (const auto &client : api::global_api_server->active_clients()) {
+    const char *name = client->get_name();
+    if (name == nullptr || std::strncmp(name, "Home Assistant", 14) != 0)
+      continue;
+    std::array<char, socket::SOCKADDR_STR_LEN> peer{};
+    client->get_peername_to(peer);
+    if (peer[0] == '\0')
+      continue;
+    const std::string host(peer.data());
+    return "http://" + (host.find(':') != std::string::npos ? "[" + host + "]" : host) + ":8123";
+  }
+#endif
+  return std::string();
+}
+
 void ZilloscopeComponent::serve_icons_() {
-  for (const ::zilloscope::IconRequest &request : this->controller_->icon_requests(::zilloscope::IconWhere::NETWORK)) {
+  std::vector<::zilloscope::IconRequest> requests;
+  requests.swap(this->waiting_icons_);
+  for (::zilloscope::IconRequest &request : this->controller_->icon_requests(::zilloscope::IconWhere::NETWORK)) {
+    auto same = std::find_if(requests.begin(), requests.end(),
+                             [&](const ::zilloscope::IconRequest &r) { return r.name == request.name; });
+    if (same != requests.end())
+      *same = std::move(request);  // a newer one replaces it
+    else
+      requests.push_back(std::move(request));
+  }
+  std::string base;
+  for (::zilloscope::IconRequest &request : requests) {
+    if (::zilloscope::relative_to_home_assistant(request.url)) {
+      if (base.empty())
+        base = this->homeassistant_base_();
+      if (base.empty()) {  // Home Assistant not connected: it waits
+        this->waiting_icons_.push_back(std::move(request));
+        continue;
+      }
+      request.url = base + request.url;
+    }
     ESP_LOGD(TAG, "Icon %s: fetching %s", request.name.c_str(), request.url.c_str());
     this->icon_downloader_.submit(request);
   }
