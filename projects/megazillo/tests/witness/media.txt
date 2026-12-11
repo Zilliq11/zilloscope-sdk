@@ -1,9 +1,10 @@
-# Megazillo's media mode (its view megazillo_media, the players of esphome/devices/megazillo.yaml: Music Assistant,
-# then Cast): nothing playing, a track with a long accented title that scrolls, both players in turn (Cast as a radio,
-# without duration), the volume and the mute, a pause, buffering then the next track, a player chosen from Home
-# Assistant, then nothing again. The wall clock agrees with the steps (the step 330 starts at 07:59:40.890): the
-# position advances to the millisecond. tests/witness_test.cpp replays it and must give the image fingerprints of
-# megazillo-media.witness (commands: scenario.txt). Inputs are named as the mode names them: media.i<player>.<field>.
+# Megazillo's media mode (its view megazillo_media, the players of esphome/devices/megazillo.yaml: the living room's
+# TV, then the bedroom's): nothing playing, a track with a long accented title that scrolls, both players in turn (the
+# bedroom's as a radio, without duration), the volume and the mute, a pause, buffering then the next track, a player
+# chosen from Home Assistant, then nothing again. The wall clock agrees with the steps (the step 330 starts at
+# 07:59:40.890): the position advances to the millisecond. tests/witness_test.cpp replays it and must give the image
+# fingerprints of megazillo-media.witness (commands: scenario.txt). Inputs are named as the mode names them:
+# media.i<player>.<field>.
 
 section boot
 clock on
@@ -23,6 +24,7 @@ input media.i0.position 62
 input media.i0.position_at 2026-11-26T07:59:41.500+00:00
 input media.i0.volume 0.4
 input media.i0.muted off
+input media.i0.friendly_name "TV Salon"
 run 300
 section two_players
 input media.i1.state playing
@@ -31,6 +33,7 @@ input media.i1.artist "Radio France"
 input media.i1.position 3725
 input media.i1.position_at 2026-11-26T07:00:00Z
 input media.i1.volume 0.5
+input media.i1.friendly_name "TV Chambre"
 run 520
 section volume
 input media.i0.volume 0.45
@@ -55,7 +58,7 @@ input media.i0.position_at 2026-11-26T08:00:30.250+00:00
 run 150
 section chosen
 input media.i1.state playing
-call item name=Cast
+call item name=media_player.tv_chambre
 run 90
 call item_rotation on=false
 run 300
