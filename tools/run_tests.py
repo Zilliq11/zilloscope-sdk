@@ -13,7 +13,8 @@ generator, gradient); the core's contracts (tests/contracts_test.cpp: the text o
 tests/format/vectors.txt), natively and built to WebAssembly in build/wasm/ (Emscripten, run by Node); the pixel witnesses and the late mirror of each project (--record-witness rewrites the
 witnesses after a deliberate change). Then the add-on's Rust tests (cargo test in addon/: the relay, its web channel
 client against the same shared messages, the messages it exchanges with the cards and its gallery's list
-(tests/relay-card/vectors.txt), the same arbitration scenarios; the cast; then clippy and cargo fmt --check), and in
+(tests/relay-card/vectors.txt), the same arbitration scenarios; the cast; then clippy and cargo fmt --check), the
+Home Assistant integrations' tests (pytest in integrations/<name>/, with their own venv), and in
 web/ the TypeScript tests (npm test:
 the page's paint operations and its web channel messages against the same vectors, the card's relay link and the
 page's gallery against the relay's) and the type check (npm run check: the card, the page, the simulator).
@@ -33,7 +34,7 @@ import sys
 
 import zstool
 from zstool import ROOT, toolchain
-from zstool.locate import WINDOWS, emsdk_environment, require_esphome_python
+from zstool.locate import WINDOWS, emsdk_environment, ha_test_python, require_esphome_python
 from zstool.run import run
 
 USAGE = "usage: run_tests.py [--record-witness] [--strict] [--sanitize]"
@@ -122,6 +123,21 @@ def rust_tests() -> None:
     print(f"rust: {sum(int(count) for count in counts)} tests, 0 failure(s), clippy and format clean", flush=True)
 
 
+def integration_tests() -> None:
+    """pytest in each Home Assistant integration (integrations/<name>/), with the Python of their own venv: one line
+    each when they pass; skipped without that venv."""
+    python = ha_test_python()
+    if python is None:
+        skip("integrations", "no venv for them: integrations/zilloscope-flights/requirements_test.txt says how")
+        return
+    for folder in sorted(path.parent for path in (ROOT / "integrations").glob("*/pyproject.toml")):
+        suite = f"integration {folder.name}"
+        # Without pytest-sugar's drawing and without a .pytest_cache in the repository.
+        result = quiet(suite, [python, "-m", "pytest", "-q", "-p", "no:sugar", "-p", "no:cacheprovider"], folder)
+        summary = result.stdout.strip().splitlines()[-1].strip("= ")
+        print(f"{suite}: {summary.split(' in ')[0]}", flush=True)
+
+
 def web_tests() -> None:
     """npm test then npm run check in web/: one line when they pass; skipped without node_modules."""
     if not (ROOT / "web" / "node_modules").is_dir():
@@ -203,6 +219,7 @@ def main(argv) -> None:
              *(["--record"] if "--record-witness" in argv else []))
     wasm_contracts()
     rust_tests()
+    integration_tests()
     web_tests()
     finish(strict)
 

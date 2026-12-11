@@ -1,0 +1,148 @@
+# Home Assistant integration: Zilloscope Flights
+
+The aircraft flying around the home, read from several ADS-B sources: their number, the closest, the ten closest.
+It is useful without a display; the Zilloscope displays will show it in their `flights` mode.
+
+Forked on 2026-12-11 from [ADSB Nearby Aircraft](https://github.com/matthewgall/homeassistant-nearbyaircraft) by
+Matthew Gall (v1.7.4, commit `2b0ef13`, MIT: `LICENSE` keeps his notice). Renamed `zilloscope_flights`, as every
+Home Assistant integration of this repository is named `zilloscope_<name>`. Its behaviour is still the original's;
+what changed so far: the domain and the names, the User-Agent of the requests (`zilloscope-flights/<version>`,
+nothing about the installation), the tests adapted to a recent Home Assistant.
+
+| Path | Content |
+|---|---|
+| `custom_components/zilloscope_flights/` | **the integration as Home Assistant reads it**: the only folder that goes to Home Assistant (`config/custom_components/`) |
+| `tests/` | its tests (pytest, `pytest-homeassistant-custom-component`) |
+| `requirements_test.txt` | the tests' packages, in a venv of their own; how to make it is in its header |
+| `pyproject.toml` | pytest's settings |
+
+## Tests
+
+`tools/run_tests.py` runs them with the others. Alone, from this folder:
+
+```bash
+~/.cache/zilloscope/venv-ha-test/bin/python -m pytest -q
+```
+
+## Installation
+
+Copy `custom_components/zilloscope_flights/` into Home Assistant's `config/custom_components/`, restart Home
+Assistant, then add the integration: **Settings** → **Devices & services** → **Add integration** → "Zilloscope
+Flights", and select a data source.
+
+## Configuration
+
+### Source: adsb.lol (default)
+
+| Option | Description | Example |
+|--------|-------------|---------|
+| **Radius** | Maximum distance from your home location | `50` (miles or km based on HA settings) |
+| **Update Interval** | How often to refresh data (seconds) | `10` |
+
+No host, port, or API key required. The integration automatically queries the adsb.lol API using your Home Assistant home location coordinates. This is the fastest way to get started.
+
+### Source: adsb.fi
+
+| Option | Description | Example |
+|--------|-------------|---------|
+| **Radius** | Maximum distance from your home location | `50` (miles or km based on HA settings) |
+| **Update Interval** | How often to refresh data (seconds) | `10` |
+
+No host, port, or API key required. The integration uses the [adsb.fi Open Data API](https://opendata.adsb.fi/) and your Home Assistant home location coordinates.
+
+> **Rate limits:** adsb.fi Open Data public endpoints are rate limited to **1 request per second**. The default update interval of 10 seconds keeps the integration well within this limit. Excessive invalid requests may result in a temporary IP address restriction.
+
+### Source: airplanes.live
+
+| Option | Description | Example |
+|--------|-------------|---------|
+| **Radius** | Maximum distance from your home location | `50` (miles or km based on HA settings) |
+| **Update Interval** | How often to refresh data (seconds) | `10` |
+
+No host, port, or API key required. The integration uses the [airplanes.live API](https://api.airplanes.live/) and your Home Assistant home location coordinates. Radius is sent to the API in nautical miles.
+
+### Source: Local dump1090 / tar1090
+
+| Option | Description | Example |
+|--------|-------------|---------|
+| **Host** | IP address or hostname of your ADSB feeder | `192.168.0.6` |
+| **Protocol** | HTTP or HTTPS | `HTTP` |
+| **Port** | Port number your feeder listens on | `80` |
+| **Path** | Path to the `aircraft.json` endpoint | `/tar1090/data/aircraft.json` |
+| **Radius** | Maximum distance from your home location | `50` (miles or km based on HA settings) |
+| **Update Interval** | How often to refresh data (seconds) | `10` |
+| **Verify SSL** | Enable/disable SSL certificate verification | `true` |
+
+### Source: ADS-B Exchange
+
+| Option | Description | Example |
+|--------|-------------|---------|
+| **API Key** | Your ADS-B Exchange API key | `your-api-key-here` |
+| **Radius** | Maximum distance from your home location | `50` (miles or km based on HA settings) |
+| **Update Interval** | How often to refresh data (seconds) | `10` |
+
+Requires an API key from ADS-B Exchange. Obtain one from their [Developer Hub](https://www.adsbexchange.com/api/).
+
+### Common Local Configurations
+
+| Feeder | Host | Protocol | Port | Path |
+|--------|------|----------|------|------|
+| tar1090 (default) | `192.168.0.6` | HTTP | `80` | `/data/aircraft.json` |
+| tar1090 (subpath) | `192.168.0.6` | HTTP | `80` | `/tar1090/data/aircraft.json` |
+| dump1090 | `192.168.0.6` | HTTP | `8080` | `/data/aircraft.json` |
+| Readsb | `adsb.example.com` | HTTPS | `443` | `/data/aircraft.json` |
+
+## Sensors
+
+The integration creates the following sensors:
+
+- **Closest Aircraft**: The nearest aircraft to your home location, with detailed attributes
+- **Aircraft in Range**: Total number of aircraft within the configured radius
+- **Nearest Aircraft**: List of up to 10 nearest aircraft with full details in attributes
+
+## Aircraft JSON Format
+
+### Local Source (dump1090 / tar1090)
+
+The integration expects data in the standard dump1090/tar1090 `aircraft.json` format:
+
+```json
+{
+  "now": 1779134579.1,
+  "messages": 3911783,
+  "aircraft": [
+    {
+      "hex": "440005",
+      "flight": "EJU92XV",
+      "alt_baro": 11050,
+      "gs": 320.7,
+      "track": 108.5,
+      "lat": 50.794510,
+      "lon": -1.161878,
+      "rssi": -23.1
+    }
+  ]
+}
+```
+
+### adsb.lol / adsb.fi / airplanes.live / ADS-B Exchange
+
+These online APIs return pre-filtered aircraft data with distance and direction already calculated from your home location.
+
+## Requirements
+
+- Home Assistant 2024.1.0 or newer
+- For **local**: a dump1090, tar1090, or readsb instance accessible from your Home Assistant server
+- For **adsb.lol**: no additional requirements (free, public API)
+- For **adsb.fi**: no additional requirements (free, public API; respect the 1 req/s rate limit)
+- For **airplanes.live**: no additional requirements (free, public API)
+- For **ADS-B Exchange**: an active API key from ADS-B Exchange
+
+## Troubleshooting
+
+- **Connection refused** (local): Verify the host and port, and ensure the ADSB feeder is running and accessible
+- **Timeout**: Check network connectivity between Home Assistant and the data source
+- **SSL errors** (local): If using HTTPS with a self-signed certificate, disable SSL verification
+- **No aircraft** (local): Verify the path to `aircraft.json` is correct and the URL returns valid JSON with an `aircraft` array
+- **No aircraft in range**: Increase the radius or verify your Home Assistant home location is set correctly
+- **Invalid API key** (ADS-B Exchange): Verify your key is correct and your subscription is active

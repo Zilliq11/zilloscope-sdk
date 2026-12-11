@@ -34,8 +34,8 @@ HOME = "/home/zs"
 HOME_VOLUME = "zilloscope-home"
 # Not passed to the container: the image has its own Python and emsdk, and the guard of zstool.interpreter belongs
 # to this machine's Python.
-NOT_PASSED = frozenset({"ZS_PYTHON", "ESPHOME_PYTHON", "EMSDK_DIR", "ZS_TOOLCHAIN", "ZS_TOOLS_PYTHON", INSIDE,
-                        IMAGE_KEY})
+NOT_PASSED = frozenset({"ZS_PYTHON", "ESPHOME_PYTHON", "ZS_HA_TEST_PYTHON", "EMSDK_DIR", "ZS_TOOLCHAIN",
+                        "ZS_TOOLS_PYTHON", INSIDE, IMAGE_KEY})
 PASSED = ("SOURCE_DATE_EPOCH", "CI")  # CI: run_tests.py --strict
 # What the image is built from, besides its Dockerfile: the versions (toolchain.versions), the venv
 # (requirements.lock: requirements.txt resolved, with hashes; tests/tools check they agree), Rust (the add-on's

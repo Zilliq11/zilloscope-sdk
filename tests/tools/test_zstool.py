@@ -4,6 +4,7 @@
 """
 import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -103,6 +104,23 @@ class Locate(unittest.TestCase):
         with mock.patch.dict(os.environ, {"LOCALAPPDATA": "C:/Users/u/AppData/Local"}), \
                 mock.patch.object(locate, "WINDOWS", True):
             self.assertEqual(locate.cache_dir(), Path("C:/Users/u/AppData/Local/zilloscope"))
+
+
+    def test_ha_test_python(self):
+        with tempfile.TemporaryDirectory() as folder:
+            python = Path(folder) / "python"
+            with mock.patch.object(locate.env, "get", lambda key: str(python) if key == "ZS_HA_TEST_PYTHON" else ""):
+                self.assertIsNone(locate.ha_test_python())  # set but missing
+                python.touch()
+                self.assertEqual(locate.ha_test_python(), python)
+            with mock.patch.object(locate.env, "get", lambda key: ""), \
+                    mock.patch.object(locate, "cache_dir", lambda: Path(folder)), \
+                    mock.patch.object(locate, "WINDOWS", False):
+                self.assertIsNone(locate.ha_test_python())
+                venv = Path(folder) / "venv-ha-test" / "bin"
+                venv.mkdir(parents=True)
+                (venv / "python").touch()
+                self.assertEqual(locate.ha_test_python(), venv / "python")
 
 
 class Versions(unittest.TestCase):

@@ -92,4 +92,5 @@ Docs: `dev/custom/component-extension` (and `component-effect`, `component-mode`
 | `sim/`, `web/` | the simulator (WebAssembly and its Node server), the display's page, the Home Assistant card, the mirror |
 | `tools/` | the Python tools: builds, simulators, tests, code generation, new display, copies to Home Assistant |
 | `addon/` | the Home Assistant add-on "Zilloscope Cast": E1.31 relay, DLNA casting |
+| `integrations/<name>/` | the Home Assistant integrations, named `zilloscope-<name>` (domain `zilloscope_<name>`): `zilloscope-flights`, the aircraft around the home |
 | `tests/` | native tests, the tools' tests, shared vectors, the test display (`testbed`), the reference lists |

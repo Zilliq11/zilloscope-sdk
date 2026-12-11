@@ -1,0 +1,13 @@
+{
+  "domain": "zilloscope_flights",
+  "name": "Zilloscope Flights",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/docteurzoidberg/zilloscope-sdk/tree/main/integrations/zilloscope-flights",
+  "integration_type": "hub",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/docteurzoidberg/zilloscope-sdk/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

@@ -157,6 +157,7 @@ sim/  web/      simulator (WebAssembly + Node server), page, HA card, mirror
 tools/          Python tools: machine check, builds, simulators, tests, fonts,
                 new display, copy of the card and of the add-on to HA, /setup
 addon/          Home Assistant add-on "Zilloscope Cast": E1.31 relay, DLNA casting
+integrations/   Home Assistant integrations: zilloscope-flights (aircraft nearby)
 tests/          native tests, tests of the tools, the core's test display
                 (testbed, 192 x 64)
 docker/         image of the build tools, if /setup chooses it (ZS_TOOLCHAIN=docker)
@@ -177,6 +178,7 @@ build/          everything built or generated (out of git): WebAssembly, card,
 python3 tools/run_tests.py           # tools and native tests
 (cd web && npm run test:mirror)      # mirrors
 (cd addon && cargo test)             # relay and casting
+(cd integrations/zilloscope-flights && ~/.cache/zilloscope/venv-ha-test/bin/python -m pytest -q)
 ```
 
 </details>

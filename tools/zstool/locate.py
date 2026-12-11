@@ -39,6 +39,14 @@ def require_esphome_python(why: str = "") -> Path:
     return python
 
 
+def ha_test_python() -> Path | None:
+    """The Python of the Home Assistant integrations' tests (integrations/*/requirements_test.txt), a venv of its
+    own: ZS_HA_TEST_PYTHON, else venv-ha-test in cache_dir(). None when it does not exist."""
+    setting = env.get("ZS_HA_TEST_PYTHON")
+    candidate = Path(setting).expanduser() if setting else _venv_python(cache_dir() / "venv-ha-test")
+    return candidate if candidate.exists() else None
+
+
 def emsdk_dir() -> Path | None:
     """emsdk's directory: EMSDK_DIR, else EMSDK (set by emsdk_env), else ~/sdk/emsdk or ~/emsdk."""
     for setting in (env.get("EMSDK_DIR"), os.environ.get("EMSDK")):

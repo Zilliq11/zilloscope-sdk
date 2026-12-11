@@ -37,6 +37,11 @@ class Skipped(unittest.TestCase):
             self.assertIn("web: skipped (no web/node_modules", self.run_quietly(run_tests.web_tests))
         self.assertEqual(run_tests.skipped, ["web"])
 
+    def test_without_ha_test_venv(self):
+        with mock.patch.object(run_tests, "ha_test_python", lambda: None):
+            self.assertIn("integrations: skipped (no venv", self.run_quietly(run_tests.integration_tests))
+        self.assertEqual(run_tests.skipped, ["integrations"])
+
     def test_listed_at_the_end(self):
         run_tests.skipped.extend(["rust", "web"])
         self.assertEqual(self.run_quietly(run_tests.finish, False), "skipped: rust, web\n")
