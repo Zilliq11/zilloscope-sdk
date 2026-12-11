@@ -72,6 +72,15 @@ zilloscope_mode:
     name: effects
   - platform: zilloscope_mode_paint
     name: paint  # drawn from the display's web page; kept until the display restarts
+  # What Home Assistant's media players play (components/zilloscope_mode_media/media_config.py): a record turning
+  # with the track, the title crossing once, the progress on the bottom row; the players that play in turn, else
+  # those paused, else a note. Not the display's own players (the add-on's): what they play comes as a pixel stream.
+  - platform: zilloscope_mode_media
+    name: media
+    view: zillominee_media
+    players:
+      - entity_id: media_player.tv_salon
+      - entity_id: media_player.tv_chambre
 
 # The paint extension: the paint mode above, the Paint tab of the display's page (draw from a browser, keep images),
 # and Home Assistant's entities and services (paint_clear, paint_show: an image the display keeps, by its name).

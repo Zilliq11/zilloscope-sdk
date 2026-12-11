@@ -78,6 +78,9 @@ WITNESSES = [
      "projects/megazillo/tests/witness/media.txt", "projects/megazillo/tests/witness/megazillo-media.witness"),
     ("zillominee", "projects/zillominee/esphome/devices/zillominee.yaml",
      "projects/zillominee/tests/witness/scenario.txt", "projects/zillominee/tests/witness/zillominee.witness"),
+    # Its media mode (its view zillominee_media).
+    ("zillominee", "projects/zillominee/esphome/devices/zillominee.yaml",
+     "projects/zillominee/tests/witness/media.txt", "projects/zillominee/tests/witness/zillominee-media.witness"),
     *((f"zillominee_{style}", f"projects/zillominee/tests/witness/styles-{style}/zillominee.yaml",
        "projects/zillominee/tests/witness/styles.txt", f"projects/zillominee/tests/witness/styles-{style}/zillominee.witness")
       for style in ("icon", "big")),

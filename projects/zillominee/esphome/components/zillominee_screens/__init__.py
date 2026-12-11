@@ -95,4 +95,11 @@ registry.register_view(
     }),
 )
 
+# The media mode's view (media_view.h): its sources compiled only when the YAML has a media mode. `clock: true`: the
+# time on the "nothing playing" screen.
+registry.register_view("media", "zillominee_media", "zillominee::register_media_view", sizes=_SIZE,
+                       sources=("media_view.cpp", "media_view.h"), component=__name__,
+                       schema=cv.Schema({cv.Optional("clock"): cv.boolean}))
+
+FILTER_SOURCE_FILES = registry.source_filter(__name__)
 CONFIG_SCHEMA = cv.Schema({})
