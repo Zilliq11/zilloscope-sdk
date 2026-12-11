@@ -1,5 +1,7 @@
 #include "image_decoder.h"
 
+#include "jpeg_decoder.h"
+
 #include <algorithm>
 #include <cstring>
 #include <vector>
@@ -59,11 +61,22 @@ uint32_t crc32(const uint8_t *data, size_t size) {
 // ---------------------------------------------------------------------------------------------------------------------
 // Resizing: a source picture given row by row (RGBA, 8 bits a channel) to the sink's rows. The source's pixel x spans
 // [x * ow, (x + 1) * ow) and the output's pixel x' spans [x' * sw, (x' + 1) * sw), on a scale where both widths are
-// sw * ow; the same for the rows. Each output pixel sums its sources' colours weighted by area and opacity.
+// sw * ow; the same for the rows. Each output pixel sums its sources' colours weighted by area and opacity. The source
+// may be cropped first (ImageCrop): only its window is resized, the rows outside it skipped.
+struct Window {
+  uint32_t x, y, width, height;
+};
+Window window_of(uint32_t width, uint32_t height, ImageCrop crop) {
+  if (crop != ImageCrop::CENTER_SQUARE)
+    return {0, 0, width, height};
+  const uint32_t side = width < height ? width : height;
+  return {(width - side) / 2, (height - side) / 2, side, side};
+}
+
 class Resampler {
  public:
-  void setup(uint32_t sw, uint32_t sh, uint32_t ow, uint32_t oh, ImageSink *sink) {
-    sw_ = sw, sh_ = sh, ow_ = ow, oh_ = oh, sink_ = sink;
+  void setup(const Window &window, uint32_t ow, uint32_t oh, ImageSink *sink) {
+    x0_ = window.x, y0_ = window.y, sw_ = window.width, sh_ = window.height, ow_ = ow, oh_ = oh, sink_ = sink;
     across_.assign(size_t(ow) * 4, 0);
     sums_.assign(size_t(ow) * 4, 0);
     colors_.assign(ow, 0);
@@ -72,10 +85,15 @@ class Resampler {
   void start_frame() {
     oy_ = 0;
     sy_ = 0;
+    row_ = 0;
     std::fill(sums_.begin(), sums_.end(), 0);
   }
   // The next source row; false when the sink stops.
   bool push(const uint8_t *rgba) {
+    const uint32_t row = row_++;
+    if (row < y0_ || row - y0_ >= sh_)
+      return true;
+    rgba += size_t(x0_) * 4;
     // Across: each output pixel's sum of the row's pixels it covers (colour x opacity x width, opacity x width).
     std::fill(across_.begin(), across_.end(), 0);
     uint32_t ox = 0;
@@ -138,7 +156,7 @@ class Resampler {
     return sink_->row(uint16_t(oy_++), colors_.data(), opaque_.data());
   }
 
-  uint32_t sw_{0}, sh_{0}, ow_{0}, oh_{0}, oy_{0}, sy_{0};
+  uint32_t x0_{0}, y0_{0}, sw_{0}, sh_{0}, ow_{0}, oh_{0}, oy_{0}, sy_{0}, row_{0};
   ImageSink *sink_{nullptr};
   std::vector<uint32_t> across_;
   std::vector<uint64_t> sums_;
@@ -601,7 +619,8 @@ bool png_header(const uint8_t *data, size_t size, PngHeader &h) {
 
 uint16_t output_side(uint16_t asked, uint32_t source) { return asked != 0 ? asked : uint16_t(source); }
 
-ImageResult decode_png(const uint8_t *data, size_t size, uint16_t width, uint16_t height, ImageSink &sink) {
+ImageResult decode_png(const uint8_t *data, size_t size, uint16_t width, uint16_t height, ImageCrop crop,
+                       ImageSink &sink) {
   PngHeader h;
   if (!png_header(data, size, h))
     return size >= 8 && std::memcmp(data, kPngSignature, 8) == 0 ? ImageResult::TRUNCATED : ImageResult::NOT_AN_IMAGE;
@@ -672,11 +691,12 @@ ImageResult decode_png(const uint8_t *data, size_t size, uint16_t width, uint16_
   if (idat.empty())
     return ImageResult::CORRUPT;
 
-  const uint16_t ow = output_side(width, h.width), oh = output_side(height, h.height);
+  const Window window = window_of(h.width, h.height, crop);
+  const uint16_t ow = output_side(width, window.width), oh = output_side(height, window.height);
   if (!sink.begin(ow, oh) || !sink.frame(0))
     return ImageResult::STOPPED;
   Resampler resampler;
-  resampler.setup(h.width, h.height, ow, oh, &sink);
+  resampler.setup(window, ow, oh, &sink);
   resampler.start_frame();
   PngRows rows(h, palette, palette_size, alphas, alphas_size, has_key, key, resampler);
   BitReader bits(idat);
@@ -693,7 +713,7 @@ class GifDecoder {
  public:
   GifDecoder(const uint8_t *data, size_t size) : data_(data), size_(size) {}
 
-  ImageResult run(uint16_t width, uint16_t height, ImageSink &sink) {
+  ImageResult run(uint16_t width, uint16_t height, ImageCrop crop, ImageSink &sink) {
     if (size_ < 13)
       return ImageResult::TRUNCATED;
     screen_w_ = le16(data_ + 6);
@@ -715,10 +735,11 @@ class GifDecoder {
     prefix_.assign(4096, 0);
     suffix_.assign(4096, 0);
     stack_.assign(4097, 0);
-    const uint16_t ow = output_side(width, screen_w_), oh = output_side(height, screen_h_);
+    const Window window = window_of(screen_w_, screen_h_, crop);
+    const uint16_t ow = output_side(width, window.width), oh = output_side(height, window.height);
     if (!sink.begin(ow, oh))
       return ImageResult::STOPPED;
-    resampler_.setup(screen_w_, screen_h_, ow, oh, &sink);
+    resampler_.setup(window, ow, oh, &sink);
     uint32_t frames = 0;
     for (;;) {
       if (at_ >= size_)
@@ -948,21 +969,81 @@ bool is_gif(const uint8_t *data, size_t size) {
   return size >= 6 && (std::memcmp(data, "GIF87a", 6) == 0 || std::memcmp(data, "GIF89a", 6) == 0);
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// JPEG (jpeg_decoder.h): decoded at the smallest scale (1/8, 1/4, 1/2 or 1) whose picture, cropped, still has at least
+// the output's size, then resized as the others.
+class JpegToResampler : public JpegRows {
+ public:
+  JpegToResampler(uint16_t width, uint16_t height, ImageCrop crop, ImageSink &sink)
+      : width_(width), height_(height), crop_(crop), sink_(sink) {}
+  bool begin(uint16_t width, uint16_t height) override {
+    const Window window = window_of(width, height, crop_);
+    if (!sink_.begin(output_side(width_, window.width), output_side(height_, window.height)) || !sink_.frame(0))
+      return false;
+    resampler_.setup(window, output_side(width_, window.width), output_side(height_, window.height), &sink_);
+    resampler_.start_frame();
+    rgba_.assign(size_t(width) * 4, 255);
+    source_width_ = width;
+    return true;
+  }
+  bool row(const uint8_t *rgb) override {
+    for (uint32_t x = 0; x < source_width_; x++) {
+      rgba_[4 * x] = rgb[3 * x];
+      rgba_[4 * x + 1] = rgb[3 * x + 1];
+      rgba_[4 * x + 2] = rgb[3 * x + 2];
+    }
+    return resampler_.push(rgba_.data());
+  }
+
+ private:
+  uint16_t width_, height_;
+  ImageCrop crop_;
+  ImageSink &sink_;
+  Resampler resampler_;
+  std::vector<uint8_t> rgba_;
+  uint32_t source_width_{0};
+};
+
+ImageResult decode_jpeg_image(const uint8_t *data, size_t size, uint16_t width, uint16_t height, ImageCrop crop,
+                              ImageSink &sink) {
+  uint16_t sw = 0, sh = 0;
+  const ImageResult header = jpeg_size(data, size, sw, sh);
+  if (header != ImageResult::OK)
+    return header;
+  const Window whole = window_of(sw, sh, crop);
+  const uint32_t ow = output_side(width, whole.width), oh = output_side(height, whole.height);
+  int scale = 1;
+  for (int s = 8; s > 1; s /= 2) {
+    const Window scaled = window_of((sw + s - 1) / s, (sh + s - 1) / s, crop);
+    if (scaled.width >= ow && scaled.height >= oh) {
+      scale = s;
+      break;
+    }
+  }
+  JpegToResampler rows(width, height, crop, sink);
+  return decode_jpeg(data, size, scale, rows);
+}
+
 }  // namespace
 
-ImageResult decode_image(const uint8_t *data, size_t size, uint16_t width, uint16_t height, ImageSink &sink) {
+ImageResult decode_image(const uint8_t *data, size_t size, uint16_t width, uint16_t height, ImageSink &sink,
+                         ImageCrop crop) {
   if (data == nullptr || size == 0)
     return ImageResult::NOT_AN_IMAGE;
   if (size >= 8 && std::memcmp(data, kPngSignature, 8) == 0)
-    return decode_png(data, size, width, height, sink);
+    return decode_png(data, size, width, height, crop, sink);
   if (is_gif(data, size)) {
     GifDecoder gif(data, size);
-    return gif.run(width, height, sink);
+    return gif.run(width, height, crop, sink);
   }
+  if (is_jpeg(data, size))
+    return decode_jpeg_image(data, size, width, height, crop, sink);
   return ImageResult::NOT_AN_IMAGE;
 }
 
 bool image_size(const uint8_t *data, size_t size, uint16_t &width, uint16_t &height) {
+  if (is_jpeg(data, size))
+    return jpeg_size(data, size, width, height) == ImageResult::OK;
   PngHeader h;
   if (data != nullptr && png_header(data, size, h)) {
     width = uint16_t(h.width > 65535 ? 65535 : h.width);

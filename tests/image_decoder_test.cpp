@@ -79,7 +79,9 @@ class Sink : public ImageSink {
 
 const char *const kFiles[] = {"gray1.png", "gray16_key.png", "rgb8_key.png", "palette4.png", "rgba16.png",
                               "fixed.png", "split.png", "photo.png", "still.gif", "disposal.gif",
-                              "interlaced.gif", "two_colors.gif", "pillow.gif"};
+                              "interlaced.gif", "two_colors.gif", "pillow.gif", "enc_420.jpg", "enc_440.jpg",
+                              "enc_mixed.jpg", "enc_restart.jpg", "enc_gray22.jpg", "enc_no_tables.jpg",
+                              "pillow_420.jpg", "pillow_444_optimized.jpg"};
 
 std::vector<uint8_t> read(const std::string &path) {
   std::ifstream in(path, std::ios::binary);
@@ -106,23 +108,26 @@ int main(int argc, char **argv) {
     Sink full;
     check(decode_image(whole.data(), whole.size(), 0, 0, full) == ImageResult::OK && full.ordered,
           std::string(name) + ": decoded whole");
-    // Cut at every length: never OK before the end of a PNG; a result always.
+    // Cut at every length: never OK before the end of a PNG, nor before a JPEG's EOI; a result always.
     for (size_t length = 0; length < whole.size(); length++) {
       Sink sink;
       const ImageResult result = decode_image(whole.data(), length, 7, 5, sink);
       decodings++;
       check(sink.ordered, std::string(name) + ": rows in order, cut at " + std::to_string(length));
-      if (std::string(name).find(".png") != std::string::npos)
+      if (std::string(name).find(".png") != std::string::npos ||
+          (std::string(name).find(".jpg") != std::string::npos && length + 2 < whole.size()))
         check(result != ImageResult::OK, std::string(name) + ": cut at " + std::to_string(length) + " is not OK");
     }
-    // Bytes changed: 300 tries of 1 to 4 bytes, at two sizes.
+    // Bytes changed: 300 tries of 1 to 4 bytes, at three sizes (a JPEG at 1/8, and with its centred square).
     for (int attempt = 0; attempt < 300; attempt++) {
       std::vector<uint8_t> data = whole;
       const int changes = 1 + int(random() % 4);
       for (int c = 0; c < changes; c++)
         data[random() % data.size()] = uint8_t(random());
       Sink sink;
-      decode_image(data.data(), data.size(), attempt % 2 ? 0 : 9, attempt % 2 ? 0 : 4, sink);
+      const int kind = attempt % 3;
+      decode_image(data.data(), data.size(), kind == 0 ? 9 : kind == 1 ? 0 : 3, kind == 0 ? 4 : kind == 1 ? 0 : 3, sink,
+                   kind == 2 ? ImageCrop::CENTER_SQUARE : ImageCrop::NONE);
       decodings++;
       check(sink.ordered, std::string(name) + ": rows in order, changed bytes, try " + std::to_string(attempt));
     }
@@ -135,17 +140,21 @@ int main(int argc, char **argv) {
   struct Measure {
     const char *file;
     uint16_t width, height;
+    ImageCrop crop = ImageCrop::NONE;
   };
   const Measure kMeasures[] = {{"../../../projects/megazillo/assets/icons/youtube_views_48.gif", 0, 0},
                                {"photo.png", 0, 0},
                                {"photo.png", 48, 48},
-                               {"window.png", 64, 64}};
+                               {"window.png", 64, 64},
+                               {"enc_thumbnail.jpg", 0, 0},
+                               {"enc_thumbnail.jpg", 48, 48, ImageCrop::CENTER_SQUARE},
+                               {"pillow_420.jpg", 0, 0}};
   for (const Measure &m : kMeasures) {
     const std::vector<uint8_t> data = read(folder + m.file);
     Sink sink;
     const size_t before = g_held;
     g_peak = g_held;
-    const ImageResult result = decode_image(data.data(), data.size(), m.width, m.height, sink);
+    const ImageResult result = decode_image(data.data(), data.size(), m.width, m.height, sink, m.crop);
     check(result == ImageResult::OK, std::string("measure ") + m.file);
     std::printf("memory: %s at %ux%u, %zu bytes at the peak\n", m.file, unsigned(m.width), unsigned(m.height),
                 g_peak - before);

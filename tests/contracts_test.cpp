@@ -504,6 +504,11 @@ void image_vectors(const std::string &tests) {
     std::string path, result;
     int width = 0, height = 0;
     words >> path >> width >> height >> result;
+    ImageCrop crop = ImageCrop::NONE;
+    if (result == "square") {
+      crop = ImageCrop::CENTER_SQUARE;
+      words >> result;
+    }
     std::ifstream image(tests + "/" + path, std::ios::binary);
     if (!image) {
       fail(where, path + " cannot be read");
@@ -511,7 +516,7 @@ void image_vectors(const std::string &tests) {
     }
     const std::vector<uint8_t> data((std::istreambuf_iterator<char>(image)), std::istreambuf_iterator<char>());
     FrameCrcs sink;
-    const ImageResult got = decode_image(data.data(), data.size(), uint16_t(width), uint16_t(height), sink);
+    const ImageResult got = decode_image(data.data(), data.size(), uint16_t(width), uint16_t(height), sink, crop);
     sink.finish();
     count++;
     if (result != image_result_name(got)) {

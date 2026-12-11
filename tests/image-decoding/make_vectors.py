@@ -3,11 +3,13 @@
 (components/zilloscope_gfx/image_decoder.h), natively and in WebAssembly; and icons.txt, the icons read from images
 (remote_icon.h): for the projects' icons, the arrays components/zilloscope/icons.py compiles in.
 
-The files are written here, by a PNG writer and a GIF writer of this script (every colour type and bit depth, each
-filter, stored, fixed and dynamic blocks, split IDATs; palettes, transparency, interlacing, disposals, LZW tables that
-fill up), and a few by Pillow (the project's icons among them). The pixels expected are the pictures the files were
-made from (or, for Pillow's files, Pillow's decoding of them), resized by a separate implementation of the decoder's
-box filter (below): the C++ is not consulted.
+The files are written here, by a PNG writer, a GIF writer and a baseline JPEG writer of this script (every colour type
+and bit depth, each filter, stored, fixed and dynamic blocks, split IDATs; palettes, transparency, interlacing,
+disposals, LZW tables that fill up; JPEG sampling factors 4:4:4 to 4:1:1, 4:4:0 and mixed, gray, RGB, restarts, the
+standard tables left out), and a few by Pillow (the project's icons among them, and JPEGs of its own encoder). The
+pixels expected are the pictures the files were made from (or, for Pillow's files and every JPEG, Pillow's decoding of
+them: libjpeg-turbo, at the scale the decoder picks), cropped to their centred square when asked, and resized by a
+separate implementation of the decoder's box filter (below): the C++ is not consulted.
 
     python3 tests/image-decoding/make_vectors.py           # writes files/ and vectors.txt
     python3 tests/image-decoding/make_vectors.py --check   # exit 1 if they differ from what it would write
@@ -16,6 +18,7 @@ Pillow is needed for the files it writes and reads (ESPHome's Python has it).
 """
 import argparse
 import io
+import math
 import os
 import random
 import struct
@@ -334,6 +337,334 @@ def pillow_pictures(data):
 
 
 # ---------------------------------------------------------------------------------------------------------------------
+# JPEG: files written here by a small baseline encoder (an integer DCT, the standard's tables; any sampling factors,
+# component ids, restart interval, with or without its Huffman tables), and a few by Pillow. The pixels expected are
+# Pillow's decoding (libjpeg-turbo) at the scale the decoder picks, cropped, then resized by the box filter above.
+
+ZIGZAG = [0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5, 12, 19, 26, 33, 40, 48, 41, 34, 27, 20, 13, 6, 7, 14,
+          21, 28, 35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51, 58, 59, 52, 45, 38, 31, 39, 46, 53, 60,
+          61, 54, 47, 55, 62, 63]
+# The standard's example quantization tables (K.1, K.2), in natural order.
+LUMA_Q = [16, 11, 10, 16, 24, 40, 51, 61, 12, 12, 14, 19, 26, 58, 60, 55, 14, 13, 16, 24, 40, 57, 69, 56, 14, 17, 22, 29,
+          51, 87, 80, 62, 18, 22, 37, 56, 68, 109, 103, 77, 24, 35, 55, 64, 81, 104, 113, 92, 49, 64, 78, 87, 103, 121,
+          120, 101, 72, 92, 95, 98, 112, 100, 103, 99]
+CHROMA_Q = [17, 18, 24, 47, 99, 99, 99, 99, 18, 21, 26, 66, 99, 99, 99, 99, 24, 26, 56, 99, 99, 99, 99, 99, 47, 66, 99, 99,
+            99, 99, 99, 99] + [99] * 32
+# The standard's Huffman tables (K.3): the counts of codes of each length, then the symbols.
+STD_DC = [([0, 1, 5, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0], list(range(12))),
+          ([0, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0], list(range(12)))]
+
+
+STD_AC = [
+    ([0, 2, 1, 3, 3, 2, 4, 3, 5, 5, 4, 4, 0, 0, 1, 0x7D], bytes.fromhex(
+        "01020300041105122131410613516107227114328191a1082342b1c11552d1f02433627282090a161718191a25262728292a3435"
+        "363738393a434445464748494a535455565758595a636465666768696a737475767778797a838485868788898a92939495969798"
+        "999aa2a3a4a5a6a7a8a9aab2b3b4b5b6b7b8b9bac2c3c4c5c6c7c8c9cad2d3d4d5d6d7d8d9dae1e2e3e4e5e6e7e8e9eaf1f2f3f4"
+        "f5f6f7f8f9fa")),
+    ([0, 2, 1, 2, 4, 4, 3, 4, 7, 5, 4, 4, 0, 1, 2, 0x77], bytes.fromhex(
+        "000102031104052131061241510761711322328108144291a1b1c109233352f0156272d10a162434e125f11718191a262728292a"
+        "35363738393a434445464748494a535455565758595a636465666768696a737475767778797a82838485868788898a9293949596"
+        "9798999aa2a3a4a5a6a7a8a9aab2b3b4b5b6b7b8b9bac2c3c4c5c6c7c8c9cad2d3d4d5d6d7d8d9dae2e3e4e5e6e7e8e9eaf2f3f4"
+        "f5f6f7f8f9fa")),
+]
+
+
+def huffman_codes(counts, symbols):
+    codes, code, k = {}, 0, 0
+    for length in range(1, 17):
+        for _ in range(counts[length - 1]):
+            codes[symbols[k]] = (code, length)
+            code += 1
+            k += 1
+        code <<= 1
+    return codes
+
+
+# The DCT's basis, 2^12 * c(u) / 2 * cos((2x + 1) u pi / 16): the forward DCT in integers.
+BASIS = [[round(4096 * (math.sqrt(0.5) if u == 0 else 1) / 2 * math.cos((2 * x + 1) * u * math.pi / 16))
+          for x in range(8)] for u in range(8)]
+
+
+def fdct_quantized(block, quant):
+    """A block of 64 samples (0..255), row by row: its coefficients quantized, rounded half away from zero."""
+    rows = [[sum(BASIS[u][x] * (block[y * 8 + x] - 128) for x in range(8)) for u in range(8)] for y in range(8)]
+    out = [0] * 64
+    for v in range(8):
+        for u in range(8):
+            f = sum(BASIS[v][y] * rows[y][u] for y in range(8))
+            den = quant[v * 8 + u] << 24
+            q = (abs(f) + den // 2) // den
+            out[v * 8 + u] = q if f >= 0 else -q
+    return out
+
+
+class BitWriter:
+    def __init__(self):
+        self.out, self.bits, self.held = bytearray(), 0, 0
+
+    def put(self, value, length):
+        self.bits = self.bits << length | (value & ((1 << length) - 1))
+        self.held += length
+        while self.held >= 8:
+            self.held -= 8
+            byte = (self.bits >> self.held) & 0xFF
+            self.out.append(byte)
+            if byte == 0xFF:
+                self.out.append(0)
+        self.bits &= (1 << self.held) - 1
+
+    def flush(self):
+        if self.held:
+            self.put((1 << (8 - self.held)) - 1, 8 - self.held)
+
+
+def scaled_quant(base, quality):
+    scale = 5000 // quality if quality < 50 else 200 - 2 * quality
+    return [min(255, max(1, (q * scale + 50) // 100)) for q in base]
+
+
+def segment(code, body):
+    return bytes((0xFF, code)) + struct.pack(">H", len(body) + 2) + body
+
+
+def encode_jpeg(picture, sampling=((2, 2), (1, 1), (1, 1)), ids=(1, 2, 3), space="ycc", quality=85, restart=0,
+                tables=True, jfif=True, adobe=None):
+    """A baseline JPEG of `picture` (rows of (r, g, b)): `space` "ycc", "rgb" (no conversion) or "gray" (one component,
+    sampling[0] its factors); the standard's Huffman tables, written or not (`tables`)."""
+    height, width = len(picture), len(picture[0])
+    if space == "gray":
+        planes = [[[(19595 * r + 38470 * g + 7471 * b + 32768) >> 16 for r, g, b in row] for row in picture]]
+        sampling = sampling[:1]
+    elif space == "rgb":
+        planes = [[[p[c] for p in row] for row in picture] for c in range(3)]
+    else:
+        def clamp(v):
+            return max(0, min(255, v))
+        planes = [[[clamp((19595 * r + 38470 * g + 7471 * b + 32768) >> 16) for r, g, b in row] for row in picture],
+                  [[clamp(((-11059 * r - 21709 * g + 32768 * b + 32768) >> 16) + 128) for r, g, b in row]
+                   for row in picture],
+                  [[clamp(((32768 * r - 27439 * g - 5329 * b + 32768) >> 16) + 128) for r, g, b in row]
+                   for row in picture]]
+    count = len(planes)
+    max_h = max(h for h, _ in sampling)
+    max_v = max(v for _, v in sampling)
+    if count == 1:
+        mcus_x, mcus_y = -(-width // 8), -(-height // 8)
+    else:
+        mcus_x, mcus_y = -(-width // (8 * max_h)), -(-height // (8 * max_v))
+    quants = [scaled_quant(LUMA_Q, quality), scaled_quant(CHROMA_Q, quality)]
+    blocks = []  # each component's blocks, [row][column] of 64 coefficients
+    for c, plane in enumerate(planes):
+        h, v = sampling[c]
+        rx, ry = (1, 1) if count == 1 else (max_h // h, max_v // v)
+        cw, ch = -(-width * h // max_h) if count > 1 else width, -(-height * v // max_v) if count > 1 else height
+        sub = []
+        for j in range(ch):
+            row = []
+            for i in range(cw):
+                total = n = 0
+                for y in range(j * ry, min(height, (j + 1) * ry)):
+                    for x in range(i * rx, min(width, (i + 1) * rx)):
+                        total += plane[y][x]
+                        n += 1
+                row.append((total + n // 2) // n)
+            sub.append(row)
+        bw = mcus_x * (h if count > 1 else 1) * 8
+        bh = mcus_y * (v if count > 1 else 1) * 8
+        padded = [[sub[min(y, ch - 1)][min(x, cw - 1)] for x in range(bw)] for y in range(bh)]
+        quant = quants[0 if c == 0 else 1]
+        blocks.append([[fdct_quantized([padded[by * 8 + y][bx * 8 + x] for y in range(8) for x in range(8)], quant)
+                        for bx in range(bw // 8)] for by in range(bh // 8)])
+    dc_codes = [huffman_codes(*STD_DC[k]) for k in range(2)]
+    ac_codes = [huffman_codes(*STD_AC[k]) for k in range(2)]
+    writer = BitWriter()
+    predictors = [0] * count
+
+    def put_block(c, coefficients):
+        table = 0 if c == 0 else 1
+        natural = [coefficients[z] for z in ZIGZAG]
+        diff = natural[0] - predictors[c]
+        predictors[c] = natural[0]
+        size = abs(diff).bit_length()
+        writer.put(*dc_codes[table][size])
+        if size:
+            writer.put(diff if diff > 0 else diff + (1 << size) - 1, size)
+        run = 0
+        for value in natural[1:]:
+            if value == 0:
+                run += 1
+                continue
+            while run > 15:
+                writer.put(*ac_codes[table][0xF0])
+                run -= 16
+            size = abs(value).bit_length()
+            writer.put(*ac_codes[table][run << 4 | size])
+            writer.put(value if value > 0 else value + (1 << size) - 1, size)
+            run = 0
+        if run:
+            writer.put(*ac_codes[table][0x00])
+
+    mcu, marker = 0, 0
+    for my in range(mcus_y):
+        for mx in range(mcus_x):
+            if restart and mcu and mcu % restart == 0:
+                writer.flush()
+                writer.out += bytes((0xFF, 0xD0 + marker))
+                marker = (marker + 1) % 8
+                predictors = [0] * count
+            mcu += 1
+            for c in range(count):
+                h, v = sampling[c] if count > 1 else (1, 1)
+                for by in range(v):
+                    for bx in range(h):
+                        put_block(c, blocks[c][my * v + by][mx * h + bx])
+    writer.flush()
+    out = b"\xff\xd8"
+    if jfif:
+        out += segment(0xE0, b"JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00")
+    if adobe is not None:
+        out += segment(0xEE, b"Adobe\x00\x64\x00\x00\x00\x00" + bytes((adobe,)))
+    for k in range(min(2, count)):
+        out += segment(0xDB, bytes((k,)) + bytes(quants[k][z] for z in ZIGZAG))
+    frame = struct.pack(">BHHB", 8, height, width, count)
+    for c in range(count):
+        h, v = sampling[c]
+        frame += bytes((ids[c], h << 4 | v, 0 if c == 0 else 1))
+    out += segment(0xC0, frame)
+    if tables:
+        for k in range(min(2, count)):
+            out += segment(0xC4, bytes((k,)) + bytes(STD_DC[k][0]) + bytes(STD_DC[k][1]))
+            out += segment(0xC4, bytes((0x10 | k,)) + bytes(STD_AC[k][0]) + bytes(STD_AC[k][1]))
+    if restart:
+        out += segment(0xDD, struct.pack(">H", restart))
+    scan = bytes((count,)) + b"".join(bytes((ids[c], 0 if c == 0 else 0x11)) for c in range(count)) + b"\x00\x3f\x00"
+    return out + segment(0xDA, scan) + bytes(writer.out) + b"\xff\xd9"
+
+
+def scene(width, height, bars=0):
+    """A picture to encode: gradients, discs, sharp edges and fine stripes (chroma included); `bars` black rows above
+    and below (a letterboxed thumbnail)."""
+    rows = []
+    for y in range(height):
+        row = []
+        for x in range(width):
+            if y < bars or y >= height - bars:
+                row.append((0, 0, 0))
+                continue
+            r, g, b = (x * 255 // max(1, width - 1), y * 255 // max(1, height - 1), (x * y * 7) & 255)
+            if (x - width // 3) ** 2 + (y - height // 2) ** 2 < (min(width, height) // 4) ** 2:
+                r, g, b = 230, 40, 60
+            elif (x - 2 * width // 3) ** 2 + (y - height // 3) ** 2 < (min(width, height) // 5) ** 2:
+                r, g, b = 30, 90, 240
+            elif x > width * 3 // 4 and y > height * 2 // 3:
+                r, g, b = (250, 250, 20) if (x + y) % 2 else (20, 160, 40)
+            row.append((r, g, b))
+        rows.append(row)
+    return rows
+
+
+def pillow_image(picture):
+    from PIL import Image
+    height, width = len(picture), len(picture[0])
+    image = Image.new("RGB", (width, height))
+    image.putdata([p for row in picture for p in row])
+    return image
+
+
+def pillow_jpeg(picture, mode="RGB", **options):
+    buffer = io.BytesIO()
+    pillow_image(picture).convert(mode).save(buffer, "JPEG", **options)
+    return buffer.getvalue()
+
+
+def centre_square(picture):
+    height, width = len(picture), len(picture[0])
+    side = min(width, height)
+    x0, y0 = (width - side) // 2, (height - side) // 2
+    return [row[x0:x0 + side] for row in picture[y0:y0 + side]]
+
+
+def jpeg_scale(sw, sh, ow, oh, square):
+    """The decoder's choice: the smallest scale (1/8, 1/4, 1/2) whose picture, cropped, is still at least the output."""
+    def window(w, h):
+        return (min(w, h), min(w, h)) if square else (w, h)
+    ww, wh = window(sw, sh)
+    ow, oh = ow or ww, oh or wh
+    for scale in (8, 4, 2):
+        cw, ch = window(-(-sw // scale), -(-sh // scale))
+        if cw >= ow and ch >= oh:
+            return scale, ow, oh
+    return 1, ow, oh
+
+
+def jpeg_picture(data, scale):
+    """Pillow's decoding at 1/scale (its draft mode keeps libjpeg-turbo's fancy upsampling and islow DCT), opaque."""
+    from PIL import Image
+    image = Image.open(io.BytesIO(data))
+    width, height = image.size
+    if scale > 1:
+        image.draft(image.mode, (width // scale, height // scale))
+        assert image.size == (-(-width // scale), -(-height // scale)), (image.size, scale)
+    rgb = image.convert("RGB")
+    raw = rgb.tobytes()
+    w, h = rgb.size
+    return [[tuple(raw[(y * w + x) * 3:(y * w + x) * 3 + 3]) + (255,) for x in range(w)] for y in range(h)]
+
+
+def jpeg_cases():
+    """(file name, bytes, [(out width, out height, square)...]) and the refusals (file name, bytes, result)."""
+    good, bad = [], []
+    odd = ((0, 0, False), (23, 18, False), (12, 9, False), (6, 5, False), (35, 35, True), (17, 17, True),
+           (9, 9, True))
+    picture = scene(45, 35)
+    for name, sampling in (("enc_420", ((2, 2), (1, 1), (1, 1))), ("enc_422", ((2, 1), (1, 1), (1, 1))),
+                           ("enc_440", ((1, 2), (1, 1), (1, 1))), ("enc_411", ((4, 1), (1, 1), (1, 1))),
+                           ("enc_444", ((1, 1), (1, 1), (1, 1))), ("enc_mixed", ((2, 2), (1, 2), (1, 2)))):
+        good.append((f"{name}.jpg", encode_jpeg(picture, sampling), odd))
+    small = scene(21, 13)
+    good.append(("enc_rgb_ids.jpg", encode_jpeg(small, ((1, 1),) * 3, ids=(82, 71, 66), space="rgb", jfif=False),
+                 ((0, 0, False), (3, 2, False))))
+    good.append(("enc_adobe_ycc.jpg", encode_jpeg(small, ((1, 1),) * 3, ids=(82, 71, 66), jfif=False, adobe=1),
+                 ((0, 0, False), (11, 7, False))))
+    good.append(("enc_adobe_rgb.jpg", encode_jpeg(small, ((1, 1),) * 3, space="rgb", jfif=False, adobe=0),
+                 ((0, 0, False), (6, 4, False))))
+    good.append(("enc_gray22.jpg", encode_jpeg(scene(30, 19), ((2, 2),), space="gray", quality=70),
+                 ((0, 0, False), (15, 10, False), (4, 3, False), (19, 19, True))))
+    good.append(("enc_restart.jpg", encode_jpeg(scene(50, 40), restart=2), ((0, 0, False), (7, 5, False))))
+    good.append(("enc_no_tables.jpg", encode_jpeg(scene(32, 24), tables=False), ((0, 0, False), (8, 6, False))))
+    good.append(("enc_tiny.jpg", encode_jpeg(scene(3, 5)), ((0, 0, False),)))
+    good.append(("enc_thumbnail.jpg", encode_jpeg(scene(160, 120, bars=15), quality=75),
+                 ((48, 48, True), (12, 12, True), (0, 0, True), (40, 30, False))))
+    wide = scene(64, 48)
+    good.append(("pillow_420.jpg", pillow_jpeg(wide, quality=90),
+                 ((0, 0, False), (32, 24, False), (16, 12, False), (8, 6, False), (48, 48, True), (100, 70, False))))
+    good.append(("pillow_422.jpg", pillow_jpeg(scene(37, 29), quality=80, subsampling=1),
+                 ((0, 0, False), (19, 15, False), (10, 8, False), (5, 4, False))))
+    good.append(("pillow_444_optimized.jpg", pillow_jpeg(scene(40, 40), quality=95, subsampling=0, optimize=True),
+                 ((0, 0, False), (10, 10, False), (5, 5, False))))
+    good.append(("pillow_keep_rgb.jpg", pillow_jpeg(scene(24, 16), quality=90, subsampling=0, keep_rgb=True),
+                 ((0, 0, False), (6, 4, False))))
+    good.append(("pillow_restart.jpg", pillow_jpeg(scene(48, 32), quality=80, restart_marker_rows=1),
+                 ((0, 0, False), (6, 4, False))))
+    good.append(("pillow_gray.jpg", pillow_jpeg(scene(33, 21), mode="L", quality=80),
+                 ((0, 0, False), (17, 11, False), (9, 6, False), (5, 3, False))))
+
+    base = encode_jpeg(scene(16, 16))
+    sof = base.index(b"\xff\xc0")
+    bad.append(("progressive.jpg", pillow_jpeg(wide, progressive=True), "unsupported"))
+    bad.append(("cmyk.jpg", pillow_jpeg(scene(16, 16), mode="CMYK"), "unsupported"))
+    bad.append(("arithmetic.jpg", base[:sof + 1] + b"\xc9" + base[sof + 2:], "unsupported"))
+    bad.append(("twelve_bits.jpg", base[:sof + 4] + b"\x0c" + base[sof + 5:], "unsupported"))
+    bad.append(("dnl_height.jpg", base[:sof + 5] + b"\x00\x00" + base[sof + 7:], "unsupported"))
+    bad.append(("too_large.jpg", base[:sof + 5] + struct.pack(">H", 5000) + base[sof + 7:], "too_large"))
+    bad.append(("truncated.jpg", base[:len(base) * 3 // 5], "truncated"))
+    bad.append(("no_frame.jpg", b"\xff\xd8\xff\xd9", "corrupt"))
+    bad.append(("bad_table.jpg", base[:sof] + segment(0xC4, bytes((0x02, 3)) + bytes(15) + b"\x00\x01\x02") +
+                base[sof:], "corrupt"))  # three codes of one bit
+    return good, bad
+
+
+# ---------------------------------------------------------------------------------------------------------------------
 # The cases
 
 
@@ -342,7 +673,8 @@ def noise(rng, w, h, channels, top):
 
 
 def cases():
-    """(file name, bytes, pictures, durations, [(ow, oh)...]) and (file name, bytes, result) for the refusals."""
+    """(file name, bytes, pictures, durations, [(ow, oh[, "square"])...]) and (file name, bytes, result) for the
+    refusals."""
     rng = random.Random(1210)
     good, bad = [], []
 
@@ -391,7 +723,8 @@ def cases():
     # Resizing: down by non-integer ratios, up, to one pixel, a changed aspect.
     photo = [[v for x in range(64) for v in ((x * 4) & 255, (y * 6) & 255, (x * y) & 255,
                                              255 if (x // 8 + y // 8) % 3 else (x * 9) & 255)] for y in range(40)]
-    add_png("photo.png", 64, 40, 6, 8, photo, sizes=((0, 0), (48, 48), (17, 11), (128, 80), (1, 1), (3, 64)))
+    add_png("photo.png", 64, 40, 6, 8, photo, sizes=((0, 0), (48, 48), (17, 11), (128, 80), (1, 1), (3, 64),
+                                                  (0, 0, "square"), (16, 16, "square")))
 
     # GIFs written here.
     pal4 = [(255, 0, 0), (0, 200, 0), (0, 0, 255), (250, 250, 250)]
@@ -412,7 +745,7 @@ def cases():
     ]
     data = gif(12, 10, pal4, frames)
     pictures, durations = gif_pictures(12, 10, pal4, frames)
-    good.append(("disposal.gif", data, pictures, durations, ((0, 0), (6, 5), (25, 21))))
+    good.append(("disposal.gif", data, pictures, durations, ((0, 0), (6, 5), (25, 21), (5, 5, "square"))))
     tall = [{"rect": (0, 0, 16, 19), "indices": [(x // 4 + y) % 4 for y in range(19) for x in range(16)],
              "interlace": True}]
     pictures, durations = gif_pictures(16, 19, pal4, tall)
@@ -582,7 +915,10 @@ def build():
         "# filter. CRC-32 of each frame: for each pixel, row by row, its RGB565 colour (2 bytes, little-endian) and its",
         "# opacity (1 byte; a transparent pixel's colour 0).",
         "#",
-        "#   <file, from tests/> <width> <height> ok <out width> <out height> <frames> <duration_ms>:<crc32>...",
+        "# A JPEG's pixels are Pillow's (libjpeg-turbo) at the scale the decoder picks (1/8, 1/4, 1/2, 1), then resized.",
+        "# \"square\": the source's centred square only (ImageCrop::CENTER_SQUARE).",
+        "#",
+        "#   <file, from tests/> <width> <height> [square] ok <out width> <out height> <frames> <duration_ms>:<crc32>...",
         "#   <file, from tests/> 0 0 <result>",
         "",
     ]
@@ -590,12 +926,25 @@ def build():
         path = name if "/" in name else f"image-decoding/files/{name}"
         if "/" not in name:
             files[name] = data
-        sh, sw = len(pictures[0]), len(pictures[0][0])
-        for ow, oh in sizes:
+        for ow, oh, *crop in sizes:
+            shown = [centre_square(p) for p in pictures] if crop else pictures
+            sh, sw = len(shown[0]), len(shown[0][0])
             w, h = ow or sw, oh or sh
-            frames = " ".join(f"{d}:{crc_of(resize(p, w, h)):08x}" for p, d in zip(pictures, durations))
-            lines.append(f"{path} {ow} {oh} ok {w} {h} {len(pictures)} {frames}")
-    for name, data, result in bad:
+            frames = " ".join(f"{d}:{crc_of(resize(p, w, h)):08x}" for p, d in zip(shown, durations))
+            lines.append(f"{path} {ow} {oh}{' square' if crop else ''} ok {w} {h} {len(pictures)} {frames}")
+    jpegs, jpeg_bad = jpeg_cases()
+    for name, data, decodes in jpegs:
+        files[name] = data
+        from PIL import Image
+        sw, sh = Image.open(io.BytesIO(data)).size
+        for ow, oh, square in decodes:
+            scale, w, h = jpeg_scale(sw, sh, ow, oh, square)
+            picture = jpeg_picture(data, scale)
+            if square:
+                picture = centre_square(picture)
+            crop = " square" if square else ""
+            lines.append(f"image-decoding/files/{name} {ow} {oh}{crop} ok {w} {h} 1 0:{crc_of(resize(picture, w, h)):08x}")
+    for name, data, result in bad + jpeg_bad:
         files[name] = data
         lines.append(f"image-decoding/files/{name} 0 0 {result}")
     # For the icons: a GIF of 65 frames, beyond kMaxIconFrames; a picture too big for 64 KB of pixels at 400 x 400 (4 colours: 4 bits a pixel).

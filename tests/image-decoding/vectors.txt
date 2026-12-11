@@ -4,7 +4,10 @@
 # filter. CRC-32 of each frame: for each pixel, row by row, its RGB565 colour (2 bytes, little-endian) and its
 # opacity (1 byte; a transparent pixel's colour 0).
 #
-#   <file, from tests/> <width> <height> ok <out width> <out height> <frames> <duration_ms>:<crc32>...
+# A JPEG's pixels are Pillow's (libjpeg-turbo) at the scale the decoder picks (1/8, 1/4, 1/2, 1), then resized.
+# "square": the source's centred square only (ImageCrop::CENTER_SQUARE).
+#
+#   <file, from tests/> <width> <height> [square] ok <out width> <out height> <frames> <duration_ms>:<crc32>...
 #   <file, from tests/> 0 0 <result>
 
 image-decoding/files/gray1.png 0 0 ok 13 7 1 0:226bf0c5
@@ -36,12 +39,15 @@ image-decoding/files/photo.png 17 11 ok 17 11 1 0:5d955285
 image-decoding/files/photo.png 128 80 ok 128 80 1 0:bd6319f9
 image-decoding/files/photo.png 1 1 ok 1 1 1 0:4b0e5266
 image-decoding/files/photo.png 3 64 ok 3 64 1 0:7c042201
+image-decoding/files/photo.png 0 0 square ok 40 40 1 0:f0982f77
+image-decoding/files/photo.png 16 16 square ok 16 16 1 0:ae8a7ab3
 image-decoding/files/still.gif 0 0 ok 8 8 1 100:ee4a28d5
 image-decoding/files/still.gif 5 5 ok 5 5 1 100:ebb6fd32
 image-decoding/files/still.gif 16 16 ok 16 16 1 100:a3f51f4f
 image-decoding/files/disposal.gif 0 0 ok 12 10 5 100:5a9a369a 10:68d1e2aa 250:47a663ee 70:26815722 3000:42db0800
 image-decoding/files/disposal.gif 6 5 ok 6 5 5 100:388e0e6e 10:2dc6c3e1 250:243a7701 70:1e66bc8e 3000:877a8798
 image-decoding/files/disposal.gif 25 21 ok 25 21 5 100:4585076b 10:b619489d 250:d4fddde3 70:0e76de0e 3000:7e10ac8c
+image-decoding/files/disposal.gif 5 5 square ok 5 5 5 100:a6ba6a66 10:70d67202 250:bdd307c7 70:2d40ab9f 3000:2d91b708
 image-decoding/files/interlaced.gif 0 0 ok 16 19 1 100:363c16f9
 image-decoding/files/full_table.gif 0 0 ok 96 80 1 100:c23ce070
 image-decoding/files/full_table.gif 48 40 ok 48 40 1 100:4aa5880b
@@ -57,6 +63,88 @@ image-decoding/files/two_colors.gif 0 0 ok 7 3 1 100:e09d29d8
 ../projects/zillominee/assets/icons/youtube_views_8.gif 0 0 ok 8 8 10 60:5774c057 60:1b67de3f 60:fda31e91 60:40c5e9fc 60:9e248b64 60:f95fc8f0 60:8688a49f 60:07b09fb3 60:e88a4315 2000:4963b54d
 image-decoding/files/pillow.gif 0 0 ok 20 14 4 50:ca9108ed 80:5c56312e 120:766705bf 100:ae4375db
 image-decoding/files/pillow.gif 10 7 ok 10 7 4 50:15959270 80:3028f336 120:5737e2b6 100:82ecfc91
+image-decoding/files/enc_420.jpg 0 0 ok 45 35 1 0:7d2e1d4a
+image-decoding/files/enc_420.jpg 23 18 ok 23 18 1 0:702b45f2
+image-decoding/files/enc_420.jpg 12 9 ok 12 9 1 0:7bbf33f0
+image-decoding/files/enc_420.jpg 6 5 ok 6 5 1 0:ffcc5fd6
+image-decoding/files/enc_420.jpg 35 35 square ok 35 35 1 0:01f928f0
+image-decoding/files/enc_420.jpg 17 17 square ok 17 17 1 0:b7075477
+image-decoding/files/enc_420.jpg 9 9 square ok 9 9 1 0:4d200850
+image-decoding/files/enc_422.jpg 0 0 ok 45 35 1 0:b026240f
+image-decoding/files/enc_422.jpg 23 18 ok 23 18 1 0:f48ef4fa
+image-decoding/files/enc_422.jpg 12 9 ok 12 9 1 0:ea6105c9
+image-decoding/files/enc_422.jpg 6 5 ok 6 5 1 0:ae4930b7
+image-decoding/files/enc_422.jpg 35 35 square ok 35 35 1 0:d9a5ccd9
+image-decoding/files/enc_422.jpg 17 17 square ok 17 17 1 0:34b94648
+image-decoding/files/enc_422.jpg 9 9 square ok 9 9 1 0:5879f6e1
+image-decoding/files/enc_440.jpg 0 0 ok 45 35 1 0:7985a50d
+image-decoding/files/enc_440.jpg 23 18 ok 23 18 1 0:94fbf95e
+image-decoding/files/enc_440.jpg 12 9 ok 12 9 1 0:8d7a21c3
+image-decoding/files/enc_440.jpg 6 5 ok 6 5 1 0:6dedb129
+image-decoding/files/enc_440.jpg 35 35 square ok 35 35 1 0:5e0ab94e
+image-decoding/files/enc_440.jpg 17 17 square ok 17 17 1 0:deab7f50
+image-decoding/files/enc_440.jpg 9 9 square ok 9 9 1 0:23a6ff05
+image-decoding/files/enc_411.jpg 0 0 ok 45 35 1 0:eae08237
+image-decoding/files/enc_411.jpg 23 18 ok 23 18 1 0:3372c3a8
+image-decoding/files/enc_411.jpg 12 9 ok 12 9 1 0:83822e1e
+image-decoding/files/enc_411.jpg 6 5 ok 6 5 1 0:48dc6c4f
+image-decoding/files/enc_411.jpg 35 35 square ok 35 35 1 0:905ed955
+image-decoding/files/enc_411.jpg 17 17 square ok 17 17 1 0:ac7bb3da
+image-decoding/files/enc_411.jpg 9 9 square ok 9 9 1 0:45689468
+image-decoding/files/enc_444.jpg 0 0 ok 45 35 1 0:a368e088
+image-decoding/files/enc_444.jpg 23 18 ok 23 18 1 0:e2f41c56
+image-decoding/files/enc_444.jpg 12 9 ok 12 9 1 0:b4edc1e6
+image-decoding/files/enc_444.jpg 6 5 ok 6 5 1 0:32e29e54
+image-decoding/files/enc_444.jpg 35 35 square ok 35 35 1 0:6eced1de
+image-decoding/files/enc_444.jpg 17 17 square ok 17 17 1 0:deb6c8db
+image-decoding/files/enc_444.jpg 9 9 square ok 9 9 1 0:6ebc7d00
+image-decoding/files/enc_mixed.jpg 0 0 ok 45 35 1 0:b026240f
+image-decoding/files/enc_mixed.jpg 23 18 ok 23 18 1 0:f48ef4fa
+image-decoding/files/enc_mixed.jpg 12 9 ok 12 9 1 0:ea6105c9
+image-decoding/files/enc_mixed.jpg 6 5 ok 6 5 1 0:ae4930b7
+image-decoding/files/enc_mixed.jpg 35 35 square ok 35 35 1 0:d9a5ccd9
+image-decoding/files/enc_mixed.jpg 17 17 square ok 17 17 1 0:34b94648
+image-decoding/files/enc_mixed.jpg 9 9 square ok 9 9 1 0:5879f6e1
+image-decoding/files/enc_rgb_ids.jpg 0 0 ok 21 13 1 0:a4ca83ef
+image-decoding/files/enc_rgb_ids.jpg 3 2 ok 3 2 1 0:3dabd0e9
+image-decoding/files/enc_adobe_ycc.jpg 0 0 ok 21 13 1 0:d2639468
+image-decoding/files/enc_adobe_ycc.jpg 11 7 ok 11 7 1 0:68c59a92
+image-decoding/files/enc_adobe_rgb.jpg 0 0 ok 21 13 1 0:a4ca83ef
+image-decoding/files/enc_adobe_rgb.jpg 6 4 ok 6 4 1 0:de8c54e1
+image-decoding/files/enc_gray22.jpg 0 0 ok 30 19 1 0:89c7a263
+image-decoding/files/enc_gray22.jpg 15 10 ok 15 10 1 0:d3834c0e
+image-decoding/files/enc_gray22.jpg 4 3 ok 4 3 1 0:baf53b39
+image-decoding/files/enc_gray22.jpg 19 19 square ok 19 19 1 0:ff5996f7
+image-decoding/files/enc_restart.jpg 0 0 ok 50 40 1 0:bf52d551
+image-decoding/files/enc_restart.jpg 7 5 ok 7 5 1 0:ac49e43f
+image-decoding/files/enc_no_tables.jpg 0 0 ok 32 24 1 0:539b82bf
+image-decoding/files/enc_no_tables.jpg 8 6 ok 8 6 1 0:e082fc80
+image-decoding/files/enc_tiny.jpg 0 0 ok 3 5 1 0:3a554c50
+image-decoding/files/enc_thumbnail.jpg 48 48 square ok 48 48 1 0:8d968c95
+image-decoding/files/enc_thumbnail.jpg 12 12 square ok 12 12 1 0:f725ce0a
+image-decoding/files/enc_thumbnail.jpg 0 0 square ok 120 120 1 0:147cf63c
+image-decoding/files/enc_thumbnail.jpg 40 30 ok 40 30 1 0:f64188e1
+image-decoding/files/pillow_420.jpg 0 0 ok 64 48 1 0:e480e705
+image-decoding/files/pillow_420.jpg 32 24 ok 32 24 1 0:872679c0
+image-decoding/files/pillow_420.jpg 16 12 ok 16 12 1 0:bc4c7dda
+image-decoding/files/pillow_420.jpg 8 6 ok 8 6 1 0:1a265f32
+image-decoding/files/pillow_420.jpg 48 48 square ok 48 48 1 0:5eb372fc
+image-decoding/files/pillow_420.jpg 100 70 ok 100 70 1 0:253ec1cf
+image-decoding/files/pillow_422.jpg 0 0 ok 37 29 1 0:f534ee68
+image-decoding/files/pillow_422.jpg 19 15 ok 19 15 1 0:1193d31f
+image-decoding/files/pillow_422.jpg 10 8 ok 10 8 1 0:d2cc51bd
+image-decoding/files/pillow_422.jpg 5 4 ok 5 4 1 0:22a7bc21
+image-decoding/files/pillow_444_optimized.jpg 0 0 ok 40 40 1 0:2c2136a7
+image-decoding/files/pillow_444_optimized.jpg 10 10 ok 10 10 1 0:cc0aeac0
+image-decoding/files/pillow_444_optimized.jpg 5 5 ok 5 5 1 0:e61e1e6a
+image-decoding/files/pillow_keep_rgb.jpg 0 0 ok 24 16 1 0:0ef588c3
+image-decoding/files/pillow_keep_rgb.jpg 6 4 ok 6 4 1 0:9b5554fa
+image-decoding/files/pillow_restart.jpg 0 0 ok 48 32 1 0:6e1c7afa
+image-decoding/files/pillow_restart.jpg 6 4 ok 6 4 1 0:56f5e054
+image-decoding/files/pillow_gray.jpg 0 0 ok 33 21 1 0:8bd75d61
+image-decoding/files/pillow_gray.jpg 17 11 ok 17 11 1 0:c69a6fe3
+image-decoding/files/pillow_gray.jpg 9 6 ok 9 6 1 0:2aca433c
+image-decoding/files/pillow_gray.jpg 5 3 ok 5 3 1 0:b37b9098
 image-decoding/files/not_an_image.bin 0 0 not_an_image
 image-decoding/files/empty.bin 0 0 not_an_image
 image-decoding/files/truncated.png 0 0 truncated
@@ -74,3 +162,12 @@ image-decoding/files/empty_screen.gif 0 0 corrupt
 image-decoding/files/too_large.gif 0 0 too_large
 image-decoding/files/no_frame.gif 0 0 corrupt
 image-decoding/files/bad_code.gif 0 0 corrupt
+image-decoding/files/progressive.jpg 0 0 unsupported
+image-decoding/files/cmyk.jpg 0 0 unsupported
+image-decoding/files/arithmetic.jpg 0 0 unsupported
+image-decoding/files/twelve_bits.jpg 0 0 unsupported
+image-decoding/files/dnl_height.jpg 0 0 unsupported
+image-decoding/files/too_large.jpg 0 0 too_large
+image-decoding/files/truncated.jpg 0 0 truncated
+image-decoding/files/no_frame.jpg 0 0 corrupt
+image-decoding/files/bad_table.jpg 0 0 corrupt
