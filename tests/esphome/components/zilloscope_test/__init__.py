@@ -23,6 +23,8 @@ registry.register_view("weather", "test_weather", _REGISTER)
 registry.register_view("tiles", "test_tiles", _REGISTER, traits={
     "icon_size": 16, "rows": 2, "styles": ("value", "gauge"), "on_change": ("none", "roll", "flash"),
     "change_ms": 1000})
+# The media view (components/zilloscope_mode_media/media_mode.h): TestMediaView.
+registry.register_view("media", "test_media", _REGISTER)
 registry.register_effect("sparks", _REGISTER)
 registry.register_effect("fill", _REGISTER, schema=cv.Schema({cv.Optional("color"): cv.hex_uint32_t}))
 registry.register_effect("tilt", _REGISTER, extensions={"motion": registry.REQUIRED, "light": registry.OPTIONAL})

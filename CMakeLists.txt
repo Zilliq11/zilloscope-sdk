@@ -61,7 +61,7 @@ if(NOT EMSCRIPTEN)
   # Native tests of the shared code (tools/run_tests.py).
   foreach(test e131 controller stream_mode zillominee_effects live_effects web_protocol home_feature live_feature setup_feature
                motion_setup mic_setup light_setup clock_setup speaker_setup sd_setup
-               storage_feature file_image_store settings_store paint paint_mode gfx contracts tiles image_decoder)
+               storage_feature file_image_store settings_store paint paint_mode gfx contracts tiles media image_decoder)
     add_executable(zs_${test}_test tests/${test}_test.cpp)
     target_link_libraries(zs_${test}_test PRIVATE zs_projects zs_logic)
     target_include_directories(zs_${test}_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
@@ -93,6 +93,7 @@ if(NOT EMSCRIPTEN)
   add_test(NAME paint_mode COMMAND zs_paint_mode_test ${ZS_CHANNEL})
   add_test(NAME gfx COMMAND zs_gfx_test)
   add_test(NAME tiles COMMAND zs_tiles_test)
+  add_test(NAME media COMMAND zs_media_test)
   add_test(NAME image_decoder COMMAND zs_image_decoder_test ${ZS_TESTS})
   add_test(NAME contracts COMMAND zs_contracts_test ${ZS_TESTS})  # the core's shared vectors
   # The pixel witnesses (tests/witness_test.cpp), one per configuration that tools/run_tests.py generates into

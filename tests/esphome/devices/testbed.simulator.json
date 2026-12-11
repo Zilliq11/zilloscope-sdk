@@ -12,6 +12,22 @@
     "tiles.i1.r1": "16.4",
     "tiles.i1.r0.detail": "2027-01-01T00:00:00Z",
     "tiles.i3.r0": "321",
-    "tiles.i4.r0": "7"
+    "tiles.i4.r0": "7",
+    "media.i0.state": "playing",
+    "media.i0.title": "Instant Crush",
+    "media.i0.artist": "Daft Punk",
+    "media.i0.album": "Random Access Memories",
+    "media.i0.duration": "337",
+    "media.i0.position": "62",
+    "media.i0.position_at": "2026-12-11T14:33:12.250+00:00",
+    "media.i0.volume": "0.4",
+    "media.i0.muted": "off",
+    "media.i0.friendly_name": "Living room",
+    "media.i1.state": "playing",
+    "media.i1.title": "Time (a radio, no duration)",
+    "media.i1.artist": "Pink Floyd",
+    "media.i1.position": "0",
+    "media.i1.position_at": "2026-12-11T14:00:00Z",
+    "media.i1.volume": "0.6"
   }
 }

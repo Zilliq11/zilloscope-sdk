@@ -1,0 +1,56 @@
+# The position of a Home Assistant media player (components/zilloscope_mode_media/media_position.h), checked by
+# tests/contracts_test.cpp natively and in WebAssembly. Written by make_vectors.py, which computes the expected
+# values apart from the C++ (Python's datetime and Decimal); edit the cases there, not here.
+#
+#   position <state> <media_position> <media_position_updated_at> <media_duration> <epoch ms> <expected ms>
+#            "-": absent; expected -1: unknown
+#   step <now_ms> <year> <month> <day> <hour> <minute> <second> <utc offset min> <expected epoch ms>
+#            step_epoch_ms: the step's time since the Unix epoch, from now_ms (wrapping) and the wall clock
+
+# plays: the position advances by the time since its date
+position playing 62 2026-12-11T14:33:12.250+00:00 337 1796999596571 66321
+# at its date: the position itself
+position playing 62 2026-12-11T14:33:12.250+00:00 337 1796999592250 62000
+# a clock behind the date: never backwards
+position playing 62 2026-12-11T14:33:12.250+00:00 337 1796999591450 62000
+# bounded by the duration
+position playing 330 2026-12-11T14:33:12.250+00:00 337 1796999612250 337000
+# an integer position, a date without fraction (the DLNA add-on)
+position playing 8 2026-12-11T14:19:00+00:00 332 1796998745330 13330
+# a fraction of a second, a zone, microseconds cut to the millisecond
+position playing 8.33 2026-12-11T15:19:00.123456+01:00 332 1796998741000 9207
+# a radio: no duration, no bound
+position playing 1834 2026-12-11T14:00:00+00:00 - 1796998200000 2434000
+# a duration of 0: none
+position playing 1834 2026-12-11T14:00:00+00:00 0 1796998200000 2434000
+# no date: the position as it is
+position playing 62 - 337 1796999596571 62000
+# a date that is not one: the position as it is
+position playing 62 yesterday 337 1796999596571 62000
+# no clock (-1): the position as it is
+position playing 62 2026-12-11T14:33:12.250+00:00 337 -1 62000
+# paused: the position as it is
+position paused 62 2026-12-11T14:33:12.250+00:00 337 1796999596571 62000
+# buffering: the position as it is
+position buffering 0 2026-12-11T14:33:12.250+00:00 268 1796999596571 0
+# paused beyond the duration: bounded too
+position paused 400 2026-12-11T14:33:12.250+00:00 337 1796999592250 337000
+# no position: unknown
+position playing - 2026-12-11T14:33:12.250+00:00 337 1796999596571 -1
+# a position that is not a number: unknown
+position playing unknown 2026-12-11T14:33:12.250+00:00 337 1796999596571 -1
+# a negative position: unknown
+position playing -3 2026-12-11T14:33:12.250+00:00 337 1796999596571 -1
+# idle with a position of 0
+position idle 0 - - 1796999592250 0
+
+# the device: the step's start in the clock's second
+step 96192543018 2026 12 11 14 33 12 0 1796999592234
+# a local clock one hour east (Paris in winter)
+step 96192543744 2026 12 11 15 33 12 60 1796999592960
+# a step that starts on the second
+step 96192543777 2026 12 11 14 33 13 0 1796999592993
+# after the steps wrapped once more (2^32 steps, ~4.5 years)
+step 95497430490 2031 6 1 0 0 0 0 1938038400474
+# a clock that does not agree with the step (a test sets it): the clock's second
+step 33000 2026 11 26 8 0 0 0 1795680000000

@@ -249,7 +249,11 @@ bool parse_decimal(const std::string &input, Decimal &out) {
   return true;
 }
 
-bool parse_timestamp(const std::string &input, int64_t &seconds) {
+namespace {
+
+// parse_timestamp and parse_timestamp_ms: the seconds, and the milliseconds of the fraction.
+bool parse_timestamp_(const std::string &input, int64_t &seconds, int &millis) {
+  millis = 0;
   const std::string text = trim(input);
   size_t i = 0;
   int year, month, day, hour = 0, minute = 0, second = 0;
@@ -273,10 +277,15 @@ bool parse_timestamp(const std::string &input, int64_t &seconds) {
       if (i < text.size() && text[i] == '.') {
         i++;
         const size_t start = i;
-        while (i < text.size() && is_digit(text[i]))
+        while (i < text.size() && is_digit(text[i])) {
+          if (i - start < 3)
+            millis = millis * 10 + (text[i] - '0');
           i++;
+        }
         if (i == start)
           return false;
+        for (size_t n = i - start; n < 3; n++)
+          millis *= 10;
       }
     }
     if (hour > 23 || minute > 59 || second > 59)
@@ -298,6 +307,22 @@ bool parse_timestamp(const std::string &input, int64_t &seconds) {
       return false;
   }
   seconds = days_from_civil(year, month, day) * 86400 + hour * 3600 + minute * 60 + second - offset;
+  return true;
+}
+
+}  // namespace
+
+bool parse_timestamp(const std::string &text, int64_t &seconds) {
+  int millis;
+  return parse_timestamp_(text, seconds, millis);
+}
+
+bool parse_timestamp_ms(const std::string &text, int64_t &ms) {
+  int64_t seconds;
+  int millis;
+  if (!parse_timestamp_(text, seconds, millis))
+    return false;
+  ms = seconds * 1000 + millis;
   return true;
 }
 

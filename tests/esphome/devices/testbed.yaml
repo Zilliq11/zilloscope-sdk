@@ -137,6 +137,18 @@ zilloscope_mode:
       - label: KEPT
         entity_id: sensor.test_kept
         icon: { name: test_kept, source: storage }
+  # The media mode (components/zilloscope_mode_media/media_config.py): the players that play in turn, else those
+  # paused, else the view's "nothing playing" screen; the position computed at each step, the volume when it changes.
+  - platform: zilloscope_mode_media
+    name: media
+    view: test_media
+    dwell: 3s
+    transition_ms: 500ms
+    players:
+      - entity_id: media_player.test_living_room
+      - entity_id: media_player.test_office
+        name: OFFICE
+        transition: fade
 
 # The paint extension: the paint mode above, the Paint tab of the display's page (draw from a browser, keep images),
 # and Home Assistant's entities and services (paint_clear, paint_show: an image the display keeps, by its name).

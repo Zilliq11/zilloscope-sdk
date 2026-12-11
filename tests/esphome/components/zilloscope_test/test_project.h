@@ -1,6 +1,6 @@
 #pragma once
 // Test project of the core, valid at any size: one screen per slot, a notification screen, a clock view, a weather
-// view and its effects (some of them using capabilities, one drawing a compiled icon). Each draws something that depends on its inputs and its
+// view, a tiles view, a media view and its effects (some of them using capabilities, one drawing a compiled icon). Each draws something that depends on its inputs and its
 // generator (and its name in clear), so that a frame tells which screen drew it and whether a mirror follows the
 // device. Used by the native tests (tests/test_project.h) and by the test display tests/esphome/devices/testbed.yaml.
 #include <cmath>
@@ -11,6 +11,7 @@
 #include "../zilloscope/controller.h"
 #include "../zilloscope_fonts/fonts.h"
 #include "../zilloscope_mode_clock/clock_mode.h"
+#include "../zilloscope_mode_media/media_mode.h"
 #include "../zilloscope_mode_tiles/tiles_mode.h"
 #include "../zilloscope_mode_weather/weather_mode.h"
 
@@ -127,6 +128,57 @@ class TestTilesView : public TilesView {
     for (int k = 0; k < item.count; k++)
       canvas.fill_rect(canvas.width() / 2 - item.count * 3 + k * 6, canvas.height() - 3, 3, 2,
                        k == item.index ? Rgb::hex(0xffffff) : Rgb::hex(0x404040));
+  }
+};
+
+// The media view of the test project: everything a player gives, drawn plainly, so that the witness sees it: its
+// name, a mark of its state, the title scrolling from text_ms, the artist and the album, the position and the
+// duration, a bar, page dots, and the volume's gauge for MediaView::kVolumeMs after it changed. Nothing playing: a
+// grey frame and the time.
+class TestMediaView : public MediaView {
+ public:
+  void render(Canvas &canvas, const MediaItem &item, const ViewContext &ctx) override {
+    canvas.clear(Rgb::hex(0x100808));
+    canvas.text(2, 1, fonts::HUD_5, item.name.c_str(), Rgb::hex(0x808080));
+    static const Rgb kStates[] = {Rgb::hex(0x40d860), Rgb::hex(0xffb000), Rgb::hex(0x40a0ff), Rgb::hex(0x404040)};
+    canvas.fill_rect(canvas.width() - 7, 1, 5, 5, kStates[int(item.state)]);
+    const int scroll = int(item.text_ms / 50 % 96);
+    canvas.text(2 - scroll, 11, fonts::HUD_5, item.title.c_str(), Rgb::hex(0xffffff));
+    canvas.text(2, 21, fonts::HUD_5, item.artist.c_str(), Rgb::hex(0xc0c0c0));
+    canvas.text(2, 31, fonts::HUD_5, item.album.c_str(), Rgb::hex(0x808080));
+    const std::string position = time_text(item.position_ms) + "/" + time_text(item.duration_ms);
+    canvas.text(2, 43, fonts::HUD_5, position.c_str(), Rgb::hex(0xffb000));
+    if (item.duration_ms > 0 && item.position_ms >= 0)
+      canvas.fill_rect(2, 53, int(item.position_ms * (canvas.width() - 4) / item.duration_ms), 3, Rgb::hex(0xffb000));
+    for (int k = 0; k < item.count; k++)
+      canvas.fill_rect(canvas.width() / 2 - item.count * 3 + k * 6, canvas.height() - 3, 3, 2,
+                       k == item.index ? Rgb::hex(0xffffff) : Rgb::hex(0x404040));
+    if (item.volume_age_ms < kVolumeMs) {
+      canvas.fill_rect(40, 18, 100, 12, Rgb::hex(0x000000));
+      canvas.rect(40, 18, 100, 12, item.muted ? Rgb::hex(0xff2020) : Rgb::hex(0xffffff));
+      if (item.volume_permille >= 0)
+        canvas.fill_rect(42, 20, item.volume_permille * 96 / 1000, 8, item.muted ? Rgb::hex(0x404040) : Rgb::hex(0x40d860));
+    }
+  }
+  void render_idle(Canvas &canvas, const MediaIdle &idle, const ViewContext &ctx) override {
+    canvas.clear();
+    canvas.rect(0, 0, canvas.width(), canvas.height(), Rgb::hex(0x404040));
+    canvas.text(4, 4, fonts::HUD_5, "NOTHING", Rgb::hex(0x808080));
+    if (idle.clock.valid) {
+      char text[16];
+      std::snprintf(text, sizeof(text), "%02d:%02d", int(idle.clock.hour), int(idle.clock.minute));
+      canvas.text(4, 20, fonts::HUD_5, text, Rgb::hex(0xffb000));
+    }
+  }
+
+ private:
+  // m:ss, or "-" when unknown.
+  static std::string time_text(int64_t ms) {
+    if (ms < 0)
+      return "-";
+    char text[24];
+    std::snprintf(text, sizeof(text), "%d:%02d", int(ms / 60000), int(ms / 1000 % 60));
+    return text;
   }
 };
 

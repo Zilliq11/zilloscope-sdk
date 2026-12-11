@@ -22,6 +22,9 @@ bool parse_decimal(const std::string &text, Decimal &out);
 // Seconds since the Unix epoch of an ISO 8601 date or time: "2026-12-10", "2026-12-10T15:04:05+01:00",
 // "2026-12-10 15:04", "...Z", "...+0100"; fractions of a second ignored; without a zone, UTC.
 bool parse_timestamp(const std::string &text, int64_t &seconds);
+// The same in milliseconds: the fraction of a second read to the millisecond (the next digits dropped), as
+// "2026-12-11T14:33:12.123456+00:00" gives (media_position_updated_at, the media mode).
+bool parse_timestamp_ms(const std::string &text, int64_t &ms);
 
 enum class Locale : uint8_t {
   EN,  // 12,345.6   days: d

@@ -1,0 +1,71 @@
+# Witness scenario of the test display (tests/esphome/devices/testbed.yaml): its media mode
+# (components/zilloscope_mode_media/media_mode.h, the test project's TestMediaView): the "nothing playing" screen, a
+# player that plays, two in turn, the volume and the mute, a pause, buffering then the next track, a player chosen
+# from Home Assistant, then nothing again. The wall clock agrees with the steps (the first step is 07:59:30 UTC, the
+# clock set at 07:59:33 after 100 steps): the position advances to the millisecond (step_epoch_ms).
+# tests/witness_test.cpp replays it and must give the image fingerprints of testbed-media.witness (commands:
+# projects/megazillo/tests/witness/scenario.txt). Inputs are named as the mode names them: <mode>.i<player>.<field>.
+
+section boot
+clock on
+run 100
+settime 2026-11-26 07:59:33
+run 10
+section nothing_playing
+call mode name=media
+run 30
+section playing
+input media.i0.state playing
+input media.i0.title "Instant Crush"
+input media.i0.artist "Daft Punk"
+input media.i0.album "Random Access Memories"
+input media.i0.duration 337
+input media.i0.position 62
+input media.i0.position_at 2026-11-26T07:59:32.500+00:00
+input media.i0.volume 0.4
+input media.i0.muted off
+input media.i0.friendly_name "Living room"
+run 120
+section two_players
+input media.i1.state playing
+input media.i1.title "Time (a radio, no duration, a long title that scrolls)"
+input media.i1.artist "Pink Floyd"
+input media.i1.position 1834
+input media.i1.position_at 2026-11-26T07:59:00Z
+input media.i1.volume 0.6
+run 250
+section volume
+input media.i0.volume 0.55
+run 40
+input media.i0.volume 0.6
+run 80
+input media.i0.muted on
+run 80
+section paused
+input media.i0.muted off
+input media.i0.state paused
+input media.i1.state idle
+run 100
+section buffering
+input media.i0.state buffering
+input media.i0.title Hoppipolla
+input media.i0.artist "Sigur Ros"
+input media.i0.album Takk...
+input media.i0.duration 268
+input media.i0.position 0
+run 60
+input media.i0.state playing
+input media.i0.position_at 2026-11-26T07:59:58.250+00:00
+run 120
+section chosen
+call item name=OFFICE
+run 60
+call item_rotation on=false
+run 60
+call item_next
+run 60
+call item_rotation on=true
+run 120
+section stopped
+input media.i0.state off
+run 60

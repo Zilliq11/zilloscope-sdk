@@ -7,6 +7,7 @@
 //   tests/transitions/vectors.txt    a transition from one picture to the next (components/zilloscope_gfx/transition.h)
 //   tests/image-decoding/vectors.txt  a PNG or a GIF decoded (components/zilloscope_gfx/image_decoder.h)
 //   tests/image-decoding/icons.txt    an icon read from an image (components/zilloscope_gfx/remote_icon.h)
+//   tests/media-position/vectors.txt  a media player's position (components/zilloscope_mode_media/media_position.h)
 //
 //   zs_contracts_test <tests folder>
 #include <cstdio>
@@ -27,6 +28,7 @@
 #include "../components/zilloscope_gfx/remote_icon.h"
 #include "../components/zilloscope_gfx/transition.h"
 #include "../components/zilloscope/inputs.h"
+#include "../components/zilloscope_mode_media/media_position.h"
 
 using namespace zilloscope;
 
@@ -618,6 +620,62 @@ void icon_image_vectors(const std::string &tests) {
   std::printf("icons from images: %d vector(s)\n", count);
 }
 
+// tests/media-position/vectors.txt: media_position_ms and step_epoch_ms.
+void media_position_vectors(const std::string &file) {
+  std::ifstream in(file);
+  if (!in) {
+    fail(file, "cannot be read");
+    return;
+  }
+  std::string line;
+  int number = 0, count = 0;
+  auto optional = [](const std::string &word, std::string &out) {
+    out = unescape(word);
+    return word == "-" ? nullptr : &out;
+  };
+  while (std::getline(in, line)) {
+    number++;
+    if (line.empty() || line[0] == '#')
+      continue;
+    const std::string where = file + ":" + std::to_string(number);
+    std::istringstream words(line);
+    std::string kind;
+    words >> kind;
+    if (kind == "position") {
+      std::string state, position, at, duration, position_text, at_text, duration_text;
+      long long epoch_ms = 0, expected = 0;
+      words >> state >> position >> at >> duration >> epoch_ms >> expected;
+      const int64_t got = media_position_ms(state, optional(position, position_text), optional(at, at_text),
+                                            optional(duration, duration_text), int64_t(epoch_ms));
+      if (got != int64_t(expected))
+        fail(where, "position " + std::to_string(got) + ", expected " + std::to_string(expected));
+    } else if (kind == "step") {
+      unsigned long long now_ms = 0;
+      int year, month, day, hour, minute, second, offset;
+      long long expected = 0;
+      words >> now_ms >> year >> month >> day >> hour >> minute >> second >> offset >> expected;
+      WallClock clock;
+      clock.valid = true;
+      clock.year = int16_t(year);
+      clock.month = int8_t(month);
+      clock.day = int8_t(day);
+      clock.hour = int8_t(hour);
+      clock.minute = int8_t(minute);
+      clock.second = int8_t(second);
+      clock.utc_offset_min = int16_t(offset);
+      const int64_t got = step_epoch_ms(uint64_t(now_ms), clock);
+      if (got != int64_t(expected))
+        fail(where, "step " + std::to_string(got) + ", expected " + std::to_string(expected));
+    } else {
+      fail(where, "unknown line");
+      continue;
+    }
+    count++;
+  }
+  g_checked += count;
+  std::printf("media position: %d vector(s)\n", count);
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -633,6 +691,7 @@ int main(int argc, char **argv) {
   transition_vectors(tests + "/transitions/vectors.txt");
   image_vectors(tests);
   icon_image_vectors(tests);
+  media_position_vectors(tests + "/media-position/vectors.txt");
   std::printf("contracts: %d vector(s), %d failure(s)\n", g_checked, g_failures);
   return g_failures == 0 ? 0 : 1;
 }
