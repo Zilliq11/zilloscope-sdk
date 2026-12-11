@@ -40,13 +40,6 @@ CODEOWNERS = []
 DEPENDENCIES = ["zilloscope", "network"]
 
 
-def FILTER_SOURCE_FILES():
-    """The store of images in a folder (file_image_store.*): the simulator's, and the memory card's (zilloscope_sd,
-    in its own task); not in a firmware without a card, which keeps its images on its LittleFS partition
-    (image_store_esphome.*)."""
-    return [] if "zilloscope_sd" in CORE.config else ["file_image_store.cpp"]
-
-
 CONF_WEB_SERVER_BASE_ID = "web_server_base_id"
 CONF_FEATURES = "features"
 CONF_ESPHOME_UI = "esphome_ui"
