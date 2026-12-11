@@ -4,7 +4,7 @@ from __future__ import annotations
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.zilloscope_flights.const import DOMAIN
 from custom_components.zilloscope_flights.coordinator import ADSBDataUpdateCoordinator
@@ -36,7 +36,7 @@ async def test_device_tracker_setup_adds_initial_trackers(hass) -> None:
     )
     entry.add_to_hass(hass)
     coordinator = sample_coordinator(hass)
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {"coordinator": coordinator}
+    entry.runtime_data = coordinator
 
     added = []
     def add_entities(entities, update_before_add=False):
@@ -57,7 +57,7 @@ async def test_device_tracker_setup_no_aircraft(hass) -> None:
     )
     entry.add_to_hass(hass)
     coordinator = sample_coordinator(hass, data={"aircraft": []})
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {"coordinator": coordinator}
+    entry.runtime_data = coordinator
 
     added = []
     def add_entities(entities, update_before_add=False):
@@ -77,7 +77,7 @@ async def test_device_tracker_setup_registers_listener(hass) -> None:
     )
     entry.add_to_hass(hass)
     coordinator = sample_coordinator(hass)
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {"coordinator": coordinator}
+    entry.runtime_data = coordinator
 
     def add_entities(entities, update_before_add=False):
         pass

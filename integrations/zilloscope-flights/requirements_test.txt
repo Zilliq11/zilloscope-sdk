@@ -1,9 +1,9 @@
 # The Python packages of the integration's tests, in a venv of their own (Home Assistant pins its own versions of
-# packages the tools' venv also has). pytest-homeassistant-custom-component pins one Home Assistant, here 2026.10.4,
-# which needs Python 3.14:
+# packages the tools' venv also has). pytest-homeassistant is Home Assistant's own test package, released with it:
+# its version is the Home Assistant the tests run on, the latest release. Home Assistant needs Python 3.14.2 or later:
 #
 #   python3.14 -m venv ~/.cache/zilloscope/venv-ha-test
 #   ~/.cache/zilloscope/venv-ha-test/bin/pip install -r integrations/zilloscope-flights/requirements_test.txt
 #
 # tools/run_tests.py finds that venv there, or the Python that ZS_HA_TEST_PYTHON names in .env.
-pytest-homeassistant-custom-component==0.13.375
+pytest-homeassistant==2026.12.2

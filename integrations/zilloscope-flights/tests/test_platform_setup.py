@@ -4,7 +4,7 @@ from __future__ import annotations
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.zilloscope_flights.binary_sensor import async_setup_entry as bs_setup
 from custom_components.zilloscope_flights.const import DOMAIN
@@ -34,7 +34,7 @@ async def test_sensor_setup_creates_entities(hass) -> None:
     entry = MockConfigEntry(domain=DOMAIN, data={"source_type": "adsb_lol"})
     entry.add_to_hass(hass)
     coordinator = make_coordinator(hass)
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {"coordinator": coordinator}
+    entry.runtime_data = coordinator
 
     added = []
     def add_entities(entities):
@@ -49,7 +49,7 @@ async def test_binary_sensor_setup_creates_entities(hass) -> None:
     entry = MockConfigEntry(domain=DOMAIN, data={"source_type": "adsb_lol"})
     entry.add_to_hass(hass)
     coordinator = make_coordinator(hass)
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {"coordinator": coordinator}
+    entry.runtime_data = coordinator
 
     added = []
     def add_entities(entities):

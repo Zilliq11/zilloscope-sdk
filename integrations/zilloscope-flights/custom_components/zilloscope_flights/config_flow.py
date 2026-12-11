@@ -8,9 +8,9 @@ from typing import Any
 import aiohttp
 import voluptuous as vol
 from homeassistant import config_entries
+from homeassistant.config_entries import ConfigFlowResult, OptionsFlowWithReload
 from homeassistant.core import callback
 from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (
@@ -345,13 +345,13 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     @staticmethod
     @callback
-    def async_get_options_flow(config_entry):
+    def async_get_options_flow(config_entry: config_entries.ConfigEntry) -> OptionsFlowHandler:
         """Create the options flow."""
-        return OptionsFlowHandler(config_entry)
+        return OptionsFlowHandler()
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    ) -> ConfigFlowResult:
         """Handle the initial step - source type selection."""
         if user_input is not None:
             self._source_type = user_input[CONF_SOURCE_TYPE]
@@ -384,7 +384,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def async_step_config(
         self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    ) -> ConfigFlowResult:
         """Handle the configuration step based on source type."""
         errors: dict[str, str] = {}
 
@@ -506,22 +506,18 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         )
 
 
-class OptionsFlowHandler(config_entries.OptionsFlow):
-    """Handle options flow for Zilloscope Flights."""
-
-    def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
-        """Initialize options flow."""
-        self._entry = config_entry
+class OptionsFlowHandler(OptionsFlowWithReload):
+    """Handle options flow for Zilloscope Flights: the entry reloads when its options change."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    ) -> ConfigFlowResult:
         """Handle the initial options step."""
         if user_input is not None:
             self._source_type = user_input[CONF_SOURCE_TYPE]
             return await self.async_step_config()
 
-        current_source = self._entry.data.get(
+        current_source = self.config_entry.data.get(
             CONF_SOURCE_TYPE, DEFAULT_SOURCE_TYPE
         )
 
@@ -550,7 +546,7 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
 
     async def async_step_config(
         self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    ) -> ConfigFlowResult:
         """Handle the configuration options step."""
         errors: dict[str, str] = {}
 
@@ -558,13 +554,13 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
             # Include source_type selected in step_init so it is persisted
             source_type = getattr(
                 self, "_source_type",
-                self._entry.data.get(CONF_SOURCE_TYPE, DEFAULT_SOURCE_TYPE)
+                self.config_entry.data.get(CONF_SOURCE_TYPE, DEFAULT_SOURCE_TYPE)
             )
             user_input[CONF_SOURCE_TYPE] = source_type
             return self.async_create_entry(title="", data=user_input)
 
-        current_data = self._entry.data
-        current_options = self._entry.options
+        current_data = self.config_entry.data
+        current_options = self.config_entry.options
         source_type = getattr(
             self, "_source_type", current_data.get(CONF_SOURCE_TYPE, DEFAULT_SOURCE_TYPE)
         )

@@ -97,19 +97,20 @@ def haversine_distance(lat1: float, lon1: float, lat2: float, lon2: float) -> fl
     return EARTH_RADIUS_KM * c
 
 
-class ADSBDataUpdateCoordinator(DataUpdateCoordinator):
+type ZilloscopeFlightsConfigEntry = ConfigEntry[ADSBDataUpdateCoordinator]
+
+
+class ADSBDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Class to manage fetching ADSB aircraft data."""
 
     def __init__(
         self,
         hass: HomeAssistant,
-        config_entry: ConfigEntry,
+        config_entry: ZilloscopeFlightsConfigEntry,
     ) -> None:
         """Initialize coordinator."""
+        # Read by _get_config_value before super().__init__, which sets it again.
         self.config_entry = config_entry
-        # Preserve the explicitly passed config_entry in case the HA
-        # DataUpdateCoordinator super().__init__ cannot determine it from
-        # context (e.g. during unit tests or unusual instantiation paths).
 
         # Aircraft metadata databases (loaded on first update)
         self._operators_db: dict[str, list[str]] | None = None
@@ -119,7 +120,7 @@ class ADSBDataUpdateCoordinator(DataUpdateCoordinator):
         # Route cache: {callsign: {"route": {...}, "expires": timestamp}}
         self._route_cache: dict[str, dict[str, Any]] = {}
 
-        # Track which hex codes already have device_tracker entities
+        # The hex codes that have a device_tracker entity
         self._tracker_hexes: set[str] = set()
 
         # Route lookup rate-limit / throttling state
@@ -136,12 +137,10 @@ class ADSBDataUpdateCoordinator(DataUpdateCoordinator):
         super().__init__(
             hass,
             _LOGGER,
+            config_entry=config_entry,
             name=DOMAIN,
             update_interval=update_interval,
         )
-
-        if self.config_entry is None:
-            self.config_entry = config_entry
 
     def _get_config_value(self, key: str, default: Any) -> Any:
         """Return a config value, preferring options over data."""
@@ -808,7 +807,7 @@ class ADSBDataUpdateCoordinator(DataUpdateCoordinator):
         return " - ".join(parts) if len(parts) > 1 else parts[0] if parts else "Unknown"
 
     def get_new_device_trackers(
-        self, config_entry: ConfigEntry
+        self, config_entry: ZilloscopeFlightsConfigEntry
     ) -> list[Any]:
         """Return device tracker entities for aircraft not yet tracked."""
         from .device_tracker import ADSBAircraftDeviceTracker

@@ -6,25 +6,24 @@ from typing import Any
 
 from homeassistant.components.device_tracker import SourceType
 from homeassistant.components.device_tracker.config_entry import TrackerEntity
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.entity import DeviceInfo
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
-from .coordinator import ADSBDataUpdateCoordinator
+from .coordinator import ADSBDataUpdateCoordinator, ZilloscopeFlightsConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    config_entry: ConfigEntry,
-    async_add_entities: AddEntitiesCallback,
+    config_entry: ZilloscopeFlightsConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up ADSB device trackers from config entry."""
-    coordinator: ADSBDataUpdateCoordinator = hass.data[DOMAIN][config_entry.entry_id]["coordinator"]
+    coordinator = config_entry.runtime_data
 
     @callback
     def _async_add_new_trackers() -> None:
@@ -53,7 +52,7 @@ class ADSBAircraftDeviceTracker(CoordinatorEntity, TrackerEntity):
     def __init__(
         self,
         coordinator: ADSBDataUpdateCoordinator,
-        config_entry: ConfigEntry,
+        config_entry: ZilloscopeFlightsConfigEntry,
         hex_code: str,
     ) -> None:
         """Initialize the aircraft tracker."""
@@ -65,11 +64,11 @@ class ADSBAircraftDeviceTracker(CoordinatorEntity, TrackerEntity):
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, config_entry.entry_id)},
             name=f"Zilloscope Flights ({coordinator.url})",
-            manufacturer="Matthew Gall",
+            manufacturer="Zilloscope",
             model="Aircraft Tracker",
             configuration_url=coordinator.url,
         )
-        self.entity_id = f"device_tracker.adsb_aircraft_{hex_code.lower()}"
+        self.entity_id = f"device_tracker.zilloscope_flights_{hex_code.lower()}"
 
     @property
     def name(self) -> str | None:

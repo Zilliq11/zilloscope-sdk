@@ -32,7 +32,7 @@ def test_haversine_distance_same_point() -> None:
 @patch.object(ADSBDataUpdateCoordinator, "_async_load_databases", new_callable=AsyncMock)
 async def test_update_local_filters_by_radius(mock_load_db, hass) -> None:
     """Local source filters aircraft outside configured radius."""
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
     entry = MockConfigEntry(
         domain="zilloscope_flights",
         data={
@@ -74,7 +74,7 @@ async def test_update_local_filters_by_radius(mock_load_db, hass) -> None:
 @patch.object(ADSBDataUpdateCoordinator, "_async_load_databases", new_callable=AsyncMock)
 async def test_update_local_missing_aircraft_raises(mock_load_db, hass) -> None:
     """Local update raises when aircraft array is missing."""
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
     entry = MockConfigEntry(
         domain="zilloscope_flights",
         data={
@@ -105,7 +105,7 @@ async def test_update_local_missing_aircraft_raises(mock_load_db, hass) -> None:
 @patch.object(ADSBDataUpdateCoordinator, "_async_load_databases", new_callable=AsyncMock)
 async def test_update_adsbexchange_uses_api_key(mock_load_db, hass) -> None:
     """ADS-B Exchange update sends the api-auth header."""
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
     entry = MockConfigEntry(
         domain="zilloscope_flights",
         data={
@@ -143,7 +143,7 @@ async def test_update_adsbexchange_uses_api_key(mock_load_db, hass) -> None:
 async def test_format_distance_metric(mock_load_db, hass) -> None:
     """Distance formatting respects metric unit system."""
     from homeassistant.util.unit_system import METRIC_SYSTEM
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     entry = MockConfigEntry(
         domain="zilloscope_flights",
@@ -160,7 +160,7 @@ async def test_format_distance_metric(mock_load_db, hass) -> None:
 async def test_format_distance_imperial(mock_load_db, hass) -> None:
     """Distance formatting respects imperial unit system."""
     from homeassistant.util.unit_system import IMPERIAL_SYSTEM
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     entry = MockConfigEntry(
         domain="zilloscope_flights",
@@ -176,7 +176,7 @@ async def test_format_distance_imperial(mock_load_db, hass) -> None:
 @patch.object(ADSBDataUpdateCoordinator, "_async_load_databases", new_callable=AsyncMock)
 async def test_lookup_routes_skipped_when_disabled(mock_load_db, hass) -> None:
     """Route lookup returns empty when disabled."""
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     entry = MockConfigEntry(
         domain="zilloscope_flights",
@@ -192,7 +192,7 @@ async def test_lookup_routes_skipped_when_disabled(mock_load_db, hass) -> None:
 @patch.object(ADSBDataUpdateCoordinator, "_async_load_databases", new_callable=AsyncMock)
 async def test_lookup_routes_uses_cache(mock_load_db, hass) -> None:
     """Route lookup returns cached routes without calling the API."""
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     entry = MockConfigEntry(
         domain="zilloscope_flights",

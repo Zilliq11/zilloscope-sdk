@@ -5,14 +5,13 @@ import logging
 from typing import Any
 
 from homeassistant.components.binary_sensor import BinarySensorEntity
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity import DeviceInfo
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
-from .coordinator import ADSBDataUpdateCoordinator
+from .coordinator import ADSBDataUpdateCoordinator, ZilloscopeFlightsConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -21,11 +20,11 @@ EMERGENCY_SQUAWKS = {"7700", "7600", "7500"}
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    config_entry: ConfigEntry,
-    async_add_entities: AddEntitiesCallback,
+    config_entry: ZilloscopeFlightsConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up ADSB binary sensors from config entry."""
-    coordinator: ADSBDataUpdateCoordinator = hass.data[DOMAIN][config_entry.entry_id]["coordinator"]
+    coordinator = config_entry.runtime_data
 
     entities = [
         ADSBAircraftNearbyBinarySensor(coordinator, config_entry),
@@ -41,7 +40,7 @@ class ADSBBinarySensorBase(CoordinatorEntity, BinarySensorEntity):
     def __init__(
         self,
         coordinator: ADSBDataUpdateCoordinator,
-        config_entry: ConfigEntry,
+        config_entry: ZilloscopeFlightsConfigEntry,
         sensor_type: str,
     ) -> None:
         """Initialize the binary sensor."""
@@ -53,7 +52,7 @@ class ADSBBinarySensorBase(CoordinatorEntity, BinarySensorEntity):
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, config_entry.entry_id)},
             name=f"Zilloscope Flights ({coordinator.url})",
-            manufacturer="Matthew Gall",
+            manufacturer="Zilloscope",
             model="Aircraft Tracker",
             configuration_url=coordinator.url,
         )
@@ -65,7 +64,7 @@ class ADSBAircraftNearbyBinarySensor(ADSBBinarySensorBase):
     def __init__(
         self,
         coordinator: ADSBDataUpdateCoordinator,
-        config_entry: ConfigEntry,
+        config_entry: ZilloscopeFlightsConfigEntry,
     ) -> None:
         """Initialize aircraft nearby sensor."""
         super().__init__(coordinator, config_entry, "aircraft_nearby")
@@ -98,7 +97,7 @@ class ADSBEmergencyAircraftBinarySensor(ADSBBinarySensorBase):
     def __init__(
         self,
         coordinator: ADSBDataUpdateCoordinator,
-        config_entry: ConfigEntry,
+        config_entry: ZilloscopeFlightsConfigEntry,
     ) -> None:
         """Initialize emergency aircraft sensor."""
         super().__init__(coordinator, config_entry, "emergency_aircraft")

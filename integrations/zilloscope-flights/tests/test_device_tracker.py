@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from homeassistant.components.device_tracker import SourceType
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.zilloscope_flights.coordinator import ADSBDataUpdateCoordinator
 from custom_components.zilloscope_flights.device_tracker import ADSBAircraftDeviceTracker
@@ -45,7 +45,7 @@ async def test_device_tracker_properties(hass, sample_coordinator) -> None:
     assert tracker.longitude == -0.46
     assert tracker.source_type == SourceType.GPS
     assert "EXS51NW" in tracker.name
-    assert tracker.entity_id == "device_tracker.adsb_aircraft_40825f"
+    assert tracker.entity_id == "device_tracker.zilloscope_flights_40825f"
 
 
 async def test_device_tracker_falls_back_to_tail(hass, sample_coordinator) -> None:

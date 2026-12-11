@@ -5,14 +5,19 @@ It is useful without a display; the Zilloscope displays will show it in their `f
 
 Forked on 2026-12-11 from [ADSB Nearby Aircraft](https://github.com/matthewgall/homeassistant-nearbyaircraft) by
 Matthew Gall (v1.7.4, commit `2b0ef13`, MIT: `LICENSE` keeps his notice). Renamed `zilloscope_flights`, as every
-Home Assistant integration of this repository is named `zilloscope_<name>`. Its behaviour is still the original's;
-what changed so far: the domain and the names, the User-Agent of the requests (`zilloscope-flights/<version>`,
-nothing about the installation), the tests adapted to a recent Home Assistant.
+Home Assistant integration of this repository is named `zilloscope_<name>`. What changed so far:
+
+- the domain and the names; the User-Agent of the requests (`zilloscope-flights/<version>`, nothing about the
+  installation);
+- written for the latest release of Home Assistant (2026.12): the coordinator in the entry's runtime data, the entry
+  reloaded when its options change, the tests on Home Assistant's own test package (`pytest-homeassistant`);
+- one `device_tracker` per aircraft in the perimeter (`device_tracker.zilloscope_flights_<hex>`), **removed from the
+  registry as soon as its aircraft leaves it**, and at setup for those left from before a restart.
 
 | Path | Content |
 |---|---|
 | `custom_components/zilloscope_flights/` | **the integration as Home Assistant reads it**: the only folder that goes to Home Assistant (`config/custom_components/`) |
-| `tests/` | its tests (pytest, `pytest-homeassistant-custom-component`) |
+| `tests/` | its tests (pytest, `pytest-homeassistant`, the version of the Home Assistant they run on) |
 | `requirements_test.txt` | the tests' packages, in a venv of their own; how to make it is in its header |
 | `pyproject.toml` | pytest's settings |
 
@@ -131,7 +136,7 @@ These online APIs return pre-filtered aircraft data with distance and direction 
 
 ## Requirements
 
-- Home Assistant 2024.1.0 or newer
+- Home Assistant 2026.12 or newer
 - For **local**: a dump1090, tar1090, or readsb instance accessible from your Home Assistant server
 - For **adsb.lol**: no additional requirements (free, public API)
 - For **adsb.fi**: no additional requirements (free, public API; respect the 1 req/s rate limit)
