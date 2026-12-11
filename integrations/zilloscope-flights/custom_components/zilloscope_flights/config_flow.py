@@ -26,6 +26,8 @@ from .const import (
     CONF_API_KEY,
     CONF_ENABLE_ROUTES,
     CONF_MIN_ALTITUDE,
+    CONF_FACING,
+    DEFAULT_FACING,
     SOURCE_TYPE_LOCAL,
     SOURCE_TYPE_ADSB_LOL,
     SOURCE_TYPE_ADSB_FI,
@@ -493,6 +495,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         schema_fields[
             vol.Optional(CONF_MIN_ALTITUDE, default=DEFAULT_MIN_ALTITUDE)
         ] = vol.All(vol.Coerce(int), vol.Range(min=0, max=60000))
+        schema_fields[vol.Optional(CONF_FACING, default=DEFAULT_FACING)] = vol.In(FACING_NAMES)
 
         # Build the actual voluptuous schema
         vol_schema = {}
@@ -504,6 +507,20 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             data_schema=vol.Schema(vol_schema),
             errors=errors,
         )
+
+
+# The window the tracked aircraft is looked for first (flights.FACING_DIRECTIONS).
+FACING_NAMES = {
+    "none": "All around",
+    "n": "North",
+    "ne": "North-east",
+    "e": "East",
+    "se": "South-east",
+    "s": "South",
+    "sw": "South-west",
+    "w": "West",
+    "nw": "North-west",
+}
 
 
 class OptionsFlowHandler(OptionsFlowWithReload):
@@ -638,6 +655,9 @@ class OptionsFlowHandler(OptionsFlowWithReload):
         schema_fields[
             vol.Optional(CONF_MIN_ALTITUDE, default=current_min_altitude)
         ] = vol.All(vol.Coerce(int), vol.Range(min=0, max=60000))
+
+        current_facing = current_options.get(CONF_FACING, current_data.get(CONF_FACING, DEFAULT_FACING))
+        schema_fields[vol.Optional(CONF_FACING, default=current_facing)] = vol.In(FACING_NAMES)
 
         vol_schema = {}
         for key, value in schema_fields.items():

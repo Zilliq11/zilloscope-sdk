@@ -16,9 +16,14 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 import re
+import time
 
+from .contract import Reading, write
+from .flights import build_reading
 from .const import (
     DOMAIN,
+    CONF_FACING,
+    DEFAULT_FACING,
     CONF_SOURCE_TYPE,
     CONF_HOST,
     CONF_PORT,
@@ -123,6 +128,12 @@ class ADSBDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # The hex codes that have a device_tracker entity
         self._tracker_hexes: set[str] = set()
 
+        # The flights contract (contract.py): the tracked aircraft, kept from one reading to the next (hysteresis);
+        # when the source refuses until a time (ms since the epoch); whether the integration reads at all.
+        self._tracked_hex: str | None = None
+        self.limited_until_ms: int | None = None
+        self.reading_enabled = True
+
         # Route lookup rate-limit / throttling state
         self._route_bulk_last_call: float = 0.0
         self._route_bulk_backoff_until: float = 0.0
@@ -167,6 +178,11 @@ class ADSBDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def min_altitude(self) -> int:
         """Return the configured minimum altitude in feet."""
         return self._get_config_value(CONF_MIN_ALTITUDE, DEFAULT_MIN_ALTITUDE)
+
+    @property
+    def facing(self) -> str:
+        """Return the window the tracked aircraft is looked for first."""
+        return self._get_config_value(CONF_FACING, DEFAULT_FACING)
 
     @property
     def home_location(self) -> tuple[float, float]:
@@ -830,6 +846,39 @@ class ADSBDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return new_trackers
 
     async def _async_update_data(self) -> dict[str, Any]:
+        """Fetch aircraft data from the configured source, and the reading of the flights contract."""
+        result = await self._async_update_source()
+        last = result.get("last_update")
+        time_ms = int(round(last * 1000)) if isinstance(last, (int, float)) and last > 0 else int(time.time() * 1000)
+        built = build_reading(result["aircraft"], self.home_location, time_ms, self._radius_km(), self._tracked_hex,
+                              self.facing)
+        self._tracked_hex = built.tracked
+        result["reading"] = built.reading
+        return result
+
+    def contract_reading(self) -> Reading:
+        """The reading the displays are given: the last one read, in error while the source fails (the aircraft
+        stay the last ones, the display tells their age), limited until a time, or off without aircraft."""
+        now_ms = int(time.time() * 1000)
+        reading = (self.data or {}).get("reading")
+        if not self.reading_enabled:
+            return Reading(time_ms=now_ms, radius_km=max(1, min(500, round(self._radius_km()))), state="off")
+        if reading is None:
+            reading = Reading(time_ms=now_ms, radius_km=max(1, min(500, round(self._radius_km()))))
+        state = "ok"
+        if self.limited_until_ms is not None and self.limited_until_ms > now_ms:
+            state = "limit"
+        elif not self.last_update_success:
+            state = "error"
+        return Reading(time_ms=reading.time_ms, radius_km=reading.radius_km, state=state,
+                       resume_ms=self.limited_until_ms if state == "limit" else None, tracked=reading.tracked,
+                       aircraft=reading.aircraft)
+
+    def contract_text(self) -> str:
+        """The text of the flights contract (contract.write)."""
+        return write(self.contract_reading())
+
+    async def _async_update_source(self) -> dict[str, Any]:
         """Fetch aircraft data from the configured source."""
         # Ensure metadata databases are loaded
         await self._async_load_databases()
@@ -1176,6 +1225,11 @@ class ADSBDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             result["messages"] = plane["messages"]
         if plane.get("seen") is not None:
             result["seen"] = plane["seen"]
+        if plane.get("seen_pos") is not None:
+            result["seen_pos"] = plane["seen_pos"]
+        # readsb's database flags: bit 0, a military aircraft.
+        if isinstance(plane.get("dbFlags"), int) and plane["dbFlags"] & 1:
+            result["military"] = True
         if plane.get("rssi") is not None:
             result["rssi"] = plane["rssi"]
 

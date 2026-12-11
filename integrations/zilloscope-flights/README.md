@@ -12,10 +12,19 @@ Home Assistant integration of this repository is named `zilloscope_<name>`. What
 - written for the latest release of Home Assistant (2026.12): the coordinator in the entry's runtime data, the entry
   reloaded when its options change, the tests on Home Assistant's own test package (`pytest-homeassistant`);
 - one `device_tracker` per aircraft in the perimeter (`device_tracker.zilloscope_flights_<hex>`), **removed from the
-  registry as soon as its aircraft leaves it**, and at setup for those left from before a restart.
+  registry as soon as its aircraft leaves it**, and at setup for those left from before a restart;
+- **the flights contract** for the Zilloscope displays: the `Display Feed` sensor carries in its `contract` attribute
+  (kept out of the recorder) the text the displays' `flights` mode reads (`contract.py`; the format and what the
+  displays compute from it: the core's `components/zilloscope_mode_flights/flights_contract.h`). Positions relative to
+  the home, moved to the reading's time; the 16 closest aircraft; the **tracked aircraft** (the closest airborne,
+  kept until another is clearly closer: by 1 km and by 20 %), looked for first within 60° of the **Window** option;
+  checked against the repository's shared vectors (`tests/flights/vectors.txt`);
+- the routes (origin and destination) looked up by default.
 
 | Path | Content |
 |---|---|
+| `custom_components/zilloscope_flights/contract.py` | the flights contract, written and read as the displays read it (standard library only) |
+| `custom_components/zilloscope_flights/flights.py` | the coordinator's aircraft turned into a reading of the contract, the tracked aircraft |
 | `custom_components/zilloscope_flights/` | **the integration as Home Assistant reads it**: the only folder that goes to Home Assistant (`config/custom_components/`) |
 | `tests/` | its tests (pytest, `pytest-homeassistant`, the version of the Home Assistant they run on) |
 | `requirements_test.txt` | the tests' packages, in a venv of their own; how to make it is in its header |
@@ -104,6 +113,12 @@ The integration creates the following sensors:
 - **Closest Aircraft**: The nearest aircraft to your home location, with detailed attributes
 - **Aircraft in Range**: Total number of aircraft within the configured radius
 - **Nearest Aircraft**: List of up to 10 nearest aircraft with full details in attributes
+- **Display Feed**: the number of aircraft given to the Zilloscope displays; its `contract` attribute, the flights
+  contract's text (out of the recorder). It stays available while the source fails: the contract then says `error`,
+  with the last aircraft and their measurement's time.
+
+The options common to every source also have **Window** (`facing`): the direction (north, north-east...) in which the
+tracked aircraft is looked for first, for a display that faces a window; *All around* by default.
 
 ## Aircraft JSON Format
 

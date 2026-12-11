@@ -30,6 +30,7 @@ CONF_VERIFY_SSL = "verify_ssl"
 CONF_API_KEY = "api_key"
 CONF_ENABLE_ROUTES = "enable_routes"
 CONF_MIN_ALTITUDE = "min_altitude"
+CONF_FACING = "facing"
 
 # Source types
 SOURCE_TYPE_LOCAL = "local"
@@ -42,6 +43,9 @@ SOURCE_TYPE_ADSBEXCHANGE = "adsbexchange"
 SENSOR_CLOSEST_AIRCRAFT = "closest_aircraft"
 SENSOR_AIRCRAFT_COUNT = "aircraft_count"
 SENSOR_NEAREST_AIRCRAFT = "nearest_aircraft"
+# The flights contract for the Zilloscope displays (contract.py), as an attribute out of the recorder.
+SENSOR_DISPLAY_FEED = "display_feed"
+ATTR_CONTRACT = "contract"
 
 # Default values
 DEFAULT_SOURCE_TYPE = SOURCE_TYPE_ADSB_LOL
@@ -52,8 +56,10 @@ DEFAULT_RADIUS = 50
 DEFAULT_UPDATE_INTERVAL = 10
 DEFAULT_VERIFY_SSL = True
 DEFAULT_TIMEOUT = 30
-DEFAULT_ENABLE_ROUTES = False
+DEFAULT_ENABLE_ROUTES = True
 DEFAULT_MIN_ALTITUDE = 0
+# The window the tracked aircraft is looked for first (flights.FACING_DIRECTIONS); none: all around.
+DEFAULT_FACING = "none"
 
 # User-Agent of every request: the integration and its version only, nothing about the installation
 DEFAULT_USER_AGENT = f"zilloscope-flights/{INTEGRATION_VERSION}"

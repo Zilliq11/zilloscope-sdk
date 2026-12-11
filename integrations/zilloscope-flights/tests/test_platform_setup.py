@@ -41,7 +41,7 @@ async def test_sensor_setup_creates_entities(hass) -> None:
         added.extend(entities)
 
     await sensor_setup(hass, entry, add_entities)
-    assert len(added) == 3
+    assert len(added) == 4  # closest, count, nearest, the display feed
 
 
 async def test_binary_sensor_setup_creates_entities(hass) -> None:

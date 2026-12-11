@@ -24,7 +24,8 @@
           "update_interval": "Update Interval (seconds)",
           "verify_ssl": "Verify SSL Certificate",
           "enable_routes": "Enable Flight Route Lookup",
-          "min_altitude": "Minimum Altitude (feet)"
+          "min_altitude": "Minimum Altitude (feet)",
+          "facing": "Window"
         },
         "data_description": {
           "host": "IP address or hostname of your ADSB feeder (e.g., 192.168.0.6 or adsb.example.com).",
@@ -36,7 +37,8 @@
           "update_interval": "How often to refresh aircraft data. Recommended: 10 seconds.",
           "verify_ssl": "Enable SSL certificate verification for HTTPS connections. Disable for self-signed certificates.",
           "enable_routes": "Look up origin and destination airports for each flight using a free public route database. Requires an internet connection.",
-          "min_altitude": "Ignore aircraft below this altitude in feet. Use 0 to show all aircraft including ground traffic."
+          "min_altitude": "Ignore aircraft below this altitude in feet. Use 0 to show all aircraft including ground traffic.",
+          "facing": "The tracked aircraft (the one a Zilloscope display follows) is the closest airborne one, looked for first within 60° of this direction; kept until another is clearly closer."
         }
       }
     },
@@ -80,7 +82,8 @@
           "update_interval": "Update Interval (seconds)",
           "verify_ssl": "Verify SSL Certificate",
           "enable_routes": "Enable Flight Route Lookup",
-          "min_altitude": "Minimum Altitude (feet)"
+          "min_altitude": "Minimum Altitude (feet)",
+          "facing": "Window"
         },
         "data_description": {
           "host": "IP address or hostname of your ADSB feeder.",
@@ -92,7 +95,8 @@
           "update_interval": "How often to refresh aircraft data. Recommended: 10 seconds.",
           "verify_ssl": "Enable SSL certificate verification for HTTPS connections.",
           "enable_routes": "Look up origin and destination airports for each flight using a free public route database.",
-          "min_altitude": "Ignore aircraft below this altitude in feet. Use 0 to show all aircraft including ground traffic."
+          "min_altitude": "Ignore aircraft below this altitude in feet. Use 0 to show all aircraft including ground traffic.",
+          "facing": "The tracked aircraft (the one a Zilloscope display follows) is the closest airborne one, looked for first within 60° of this direction; kept until another is clearly closer."
         }
       }
     }

@@ -10,7 +10,14 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN, SENSOR_CLOSEST_AIRCRAFT, SENSOR_AIRCRAFT_COUNT, SENSOR_NEAREST_AIRCRAFT
+from .const import (
+    ATTR_CONTRACT,
+    DOMAIN,
+    SENSOR_AIRCRAFT_COUNT,
+    SENSOR_CLOSEST_AIRCRAFT,
+    SENSOR_DISPLAY_FEED,
+    SENSOR_NEAREST_AIRCRAFT,
+)
 from .coordinator import ADSBDataUpdateCoordinator, ZilloscopeFlightsConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
@@ -28,6 +35,7 @@ async def async_setup_entry(
         ADSBClosestAircraftSensor(coordinator, config_entry),
         ADSBAircraftCountSensor(coordinator, config_entry),
         ADSBNearestAircraftSensor(coordinator, config_entry),
+        DisplayFeedSensor(coordinator, config_entry),
     ]
 
     async_add_entities(entities)
@@ -182,3 +190,37 @@ class ADSBNearestAircraftSensor(ADSBSensorBase):
             attributes[f"aircraft_{i}"] = {k: v for k, v in aircraft.items() if v is not None}
 
         return attributes
+
+
+class DisplayFeedSensor(ADSBSensorBase):
+    """The flights contract for the Zilloscope displays (contract.py) in its `contract` attribute, kept out of the
+    recorder; its state, the number of aircraft the contract carries. Available while the source fails: the contract
+    then says so (state error), with the last aircraft."""
+
+    _unrecorded_attributes = frozenset({ATTR_CONTRACT})
+
+    def __init__(
+        self,
+        coordinator: ADSBDataUpdateCoordinator,
+        config_entry: ZilloscopeFlightsConfigEntry,
+    ) -> None:
+        """Initialize the display feed sensor."""
+        super().__init__(coordinator, config_entry, SENSOR_DISPLAY_FEED)
+        self._attr_name = "Display Feed"
+        self._attr_icon = "mdi:radar"
+        self._attr_native_unit_of_measurement = "aircraft"
+
+    @property
+    def available(self) -> bool:
+        """Always available: a failing source is told in the contract, not by an unavailable entity."""
+        return True
+
+    @property
+    def native_value(self) -> int:
+        """Return the number of aircraft in the contract."""
+        return len(self.coordinator.contract_reading().aircraft)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the contract's text."""
+        return {ATTR_CONTRACT: self.coordinator.contract_text()}
