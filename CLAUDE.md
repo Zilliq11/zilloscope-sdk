@@ -11,6 +11,10 @@ can have its own `CLAUDE.md` (Megazillo has one).
   the code, card `zilloscope-card`). It is not a display.
 - **Zillominee**: the 35 × 25 version (WS2815 at 12 V, with the WS2812's protocol; ESP32), a display project (`projects/zillominee/`).
 - **Megazillo**: the 192 × 64 version (HUB75, ESP32-S3), another project.
+- **Home Assistant integrations** of the project are named `zilloscope-<name>` (domain `zilloscope_<name>`), the
+  first one `zilloscope-flights` (the aircraft around the home, read by the `flights` mode); every later one takes
+  the same prefix (decision of 2026-12-11). They live in this repository, like the add-on, and are deployed by a
+  skill of the project.
 
 ## Language
 
