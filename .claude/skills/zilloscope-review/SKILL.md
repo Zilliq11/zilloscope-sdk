@@ -47,7 +47,7 @@ Rules for the whole skill, and for every agent it starts (repeat them in each br
 `plans/` is out of git (`.gitignore` has `/plans/`): open the files by their path, a repository search skips them.
 
 ```bash
-ls plans/REVIEWS.md plans/REVIEW-*.md plans/PLAN-REVIEW-FIXES*.md 2>/dev/null
+ls plans/REVIEWS.md plans/REVIEW-*.md plans/plan-review-fixes*.md plans/PLAN-REVIEW-FIXES*.md 2>/dev/null
 grep -nE '^### [A-Z]+[0-9]+[a-z]?(, [A-Z]+[0-9]+[a-z]?)*\. ' plans/REVIEW-*.md
 ```
 
@@ -114,7 +114,7 @@ in capitals). It is not validated on its own: it goes into the confirmation of s
 4. **the files that will be written**: the `plans/REVIEW-*.md` and `plans/REVIEWS.md`; for a targeted review, its
    files and the rows of `plans/REVIEWS.md` it changes (or a minimal overview);
 5. **what will be archived or moved**, and where: full review, `plans/REVIEWS.md`, every `plans/REVIEW-*.md` (domains
-   and themes) and the fix plan made from them if one exists (a `plans/PLAN-REVIEW-FIXES*.md`, or a plan the overview
+   and themes) and the fix plan made from them if one exists (a `plans/plan-review-fixes*.md`, or an older `plans/PLAN-REVIEW-FIXES*.md`, or a plan the overview
    names as its order of corrections), to `plans/history/reviews-<date>/` (step 4); form A, the previous version of
    each redone domain, to `plans/history/reviews-<date of the series>/REVIEW-<DOMAIN>-v<N>.md`; form B, nothing.
    Nothing is deleted;
@@ -334,13 +334,24 @@ index of plans and studies, update its review rows (the theme file, the replaced
 
 ### The fix plan
 
-As for a full review: when the user says which lots to do, the fix plan is `plans/PLAN-REVIEW-FIXES.md` (fixes as F
-steps, improvements as AM steps, a tracking table, the deliveries to the device or Home Assistant grouped in
-appointments), in the language of the plans (`CLAUDE.local.md`), with its row in the index of `CLAUDE.local.md` if it
-keeps one. If one already exists, the targeted review's steps are added to it, in a part of their own ("Targeted
+For a full or a targeted review: when the user says which lots to do, the fix plan is `plans/plan-review-fixes.md`,
+written in the **common plan format** of the user's plans. When the machine has the `etude-plan` skill, load it:
+`plans.py new plan review-fixes "<title>"` creates the file, and its `mark`, `log` and `set-section` keep it up to date;
+otherwise write the same form by hand:
+- a front matter: `kind: plan`, `status` (`planned`, `in-progress`, `done`), `created`, `updated`;
+- the sections of that format, in the language of the plans (`CLAUDE.local.md`; in French: Objectif, Décisions,
+  Règles, Étapes, Suivi, Reprise);
+- one heading per step, `### ○ F1 — <title>`, its mark in front (○ to do, ● in progress, ✓ done, ✗ dropped), then
+  what it does and a verifiable "done when" line: fixes as F steps, improvements as AM steps, the deliveries to the
+  device or Home Assistant grouped in appointment steps (`RF1`, `RF2`);
+- the tracking section: one short line per step (its result, the commit); the detail goes to `plans/journal.md`
+  when the repository keeps one.
+
+Give it a step in the umbrella plan `plans/PLAN.md` if the repository's plans have one, or its row in the index of
+`CLAUDE.local.md` if it keeps one. If one already exists, the targeted review's steps are added to it, in a part of their own ("Targeted
 review of <date>: <scope>"), their numbers continuing after the last F and AM; otherwise it is written. Form A: a step
 not started yet that only quoted replaced ids is removed in favour of the new ones (tell the user); a step started or
-done keeps its tracking row.
+done keeps its tracking line.
 
 Marking a finding corrected does not change: "Keeping the overview up to date while fixing", below, applies to a
 theme file and to a "targeted" row too.
@@ -362,8 +373,8 @@ exactly these marks, so keep them exact. After each fix commit:
      to the device or Home Assistant, or when it will be);
    - update the count line: "Corrected: N findings out of M (and X, Y partly)";
    - update the state column of the reviews table: "corrected: …", "(… partly)".
-3. **The fix plan**, if one was written from the reviews: its tracking row for the step (state, commit,
-   verification).
+3. **The fix plan**, if one was written from the reviews: the step's mark (✓ when done) and its line in the
+   tracking section (commit, verification).
 
 A finding is counted corrected only with its commit; a fix not yet delivered to a device or Home Assistant is
 still corrected, and the progress table says when it will be delivered.

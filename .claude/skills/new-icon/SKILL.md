@@ -5,7 +5,7 @@ description: Draw an icon of the tiles mode (an entity of Home Assistant shown w
 
 # A new icon
 
-The tiles mode (`plans/STUDY-MODE-TILES.md`, `plans/PLAN-MODE-TILES.md`, out of git on the user's PC) shows a list
+The tiles mode (`plans/study-mode-tiles.md`, `plans/plan-mode-tiles.md`, out of git on the user's PC) shows a list
 of Home Assistant entities, each with its icon: a small animated GIF. **Every icon looks like it belongs to the same
 set**: that is what this skill and the kit are for. The style is not a suggestion: the kit enforces most of it, the
 tests check the rest, and what neither can check (the drawing itself) is in section 2.
@@ -23,8 +23,8 @@ tests check the rest, and what neither can check (the drawing itself) is in sect
   `github_stars`, not `youtube` or `star`.
 - **One module** draws them all: `tools/icons/<subject>.py`, with `SUBJECT` and `draw(size) -> kit.Drawing`. It
   only describes shapes and one colour; the kit does the colours, the motion and the file.
-- The GIFs are in git (with their module). Later (`PLAN-MODE-TILES.md`, MT4) the firmware compiles them in: changing
-  an icon then changes the display's fingerprint (recompile, then redeploy the card).
+- The GIFs are in git (with their module), and the firmware compiles them in: changing an icon changes the display's
+  fingerprint (recompile, then redeploy the card).
 
 ## 2. The style
 
@@ -102,7 +102,7 @@ python3 tools/run_tests.py                       # includes tests/icons/ (with E
 subject at every size, a loop that ends on a hold, few colours, no black, no half transparency; and that each
 module draws its files. Commit the module and its GIFs together (message in English).
 
-If `plans/STUDY-MODE-TILES.md` exists, add the icon to its examples (section 9): the entity, the format, the icon.
+If `plans/study-mode-tiles.md` exists, add the icon to its examples (section 9): the entity, the format, the icon.
 
 ## 5. An icon the user drew
 
