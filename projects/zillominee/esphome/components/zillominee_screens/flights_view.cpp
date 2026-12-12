@@ -60,34 +60,14 @@ constexpr const char *kTo[] = {"#..", "##.", "###", "##.", "#.."};
 int64_t floor_div(int64_t a, int64_t b) { return a >= 0 ? a / b : -((-a + b - 1) / b); }
 
 Rgb plane_color(const flights::Aircraft &a) {
-  if (a.emergency)
-    return kRed;
-  if (a.ground)
-    return kGrey;
-  if (a.altitude_ft == flights::kNoAltitude)
-    return kKhaki;
-  if (a.altitude_ft < 3000)
-    return Rgb::hex(0x40e060);
-  if (a.altitude_ft < 10000)
-    return Rgb::hex(0xc8e040);
-  if (a.altitude_ft < 25000)
-    return Rgb::hex(0xffb020);
-  return Rgb::hex(0xff5040);
+  // By flights::AltitudeBand: emergency, ground, unknown, then the four bands
+  static constexpr Rgb kByBand[flights::kAltitudeBands] = {
+      kRed, kGrey, kKhaki, Rgb::hex(0x40e060), Rgb::hex(0xc8e040), Rgb::hex(0xffb020), Rgb::hex(0xff5040)};
+  return kByBand[size_t(flights::altitude_band(a))];
 }
 
-std::string name_of(const flights::Aircraft &a) {
-  if (!a.callsign.empty())
-    return a.callsign;
-  if (!a.registration.empty())
-    return a.registration;
-  return upper_text(a.hex);
-}
 
-Rgb band_of(const std::string &airline) {
-  return kBands[mix32(fnv1a(airline)) % (sizeof(kBands) / sizeof(kBands[0]))];
-}
-
-bool light_aircraft(const flights::Aircraft &a) { return a.category == "A1" || a.category == "B1"; }
+Rgb band_of(const std::string &airline) { return kBands[flights::airline_band(airline, sizeof(kBands) / sizeof(kBands[0]))]; }
 
 // Whether the state is told by an icon: no aircraft to show.
 bool has_icon(const FlightsSky &sky) {
@@ -124,10 +104,6 @@ bool state_icon(Canvas &canvas, const FlightsSky &sky, int x, int y, uint64_t no
   return true;
 }
 
-bool live(const FlightsSky &sky) {
-  return sky.state == FlightsState::OK || sky.state == FlightsState::ERROR || sky.state == FlightsState::LIMIT;
-}
-
 // The tracked aircraft (an index in sky.planes), else the closest, else -1.
 int tracked_of(const FlightsSky &sky) { return sky.tracked >= 0 ? sky.tracked : (sky.planes.empty() ? -1 : 0); }
 
@@ -137,7 +113,7 @@ int tracked_of(const FlightsSky &sky) { return sky.tracked >= 0 ? sky.tracked : 
 void board(Canvas &canvas, ScrolledText &scrolled, int x, int y, const FlightsPlane &plane,
            uint64_t since_ms) {
   const flights::Aircraft &a = *plane.aircraft;
-  const std::string name = name_of(a);
+  const std::string name = flights::display_name(a);
   std::string airline = a.operator_name;
   if (airline.empty())
     airline = a.category == "B1" ? "Glider" : (a.category == "A1" ? "Light" : name);
@@ -392,7 +368,7 @@ void FlightsView::render_radar_(Canvas &canvas, const FlightsSky &sky, uint64_t 
       canvas.set(px, py, scale(kArm, 204));
     }
   canvas.set(kCx2 / 2, kCy2 / 2, kAmber);  // the home
-  if (live(sky) && sky.radius_km > 0) {
+  if (sky.live() && sky.radius_km > 0) {
     // The echoes, frozen where the arm saw them; the tracked aircraft last.
     const int64_t radius_m = int64_t(sky.radius_km) * 1000;
     const int tracked = tracked_of(sky);
@@ -441,7 +417,7 @@ void FlightsView::render_flyover_(Canvas &canvas, const FlightsSky &sky, const F
   night_sky(canvas, kGroundRow);
   canvas.fill_rect(0, kGroundRow, kW, 1, kGround);
   canvas.set(17, kGroundRow - 1, kAmber);  // the home
-  const bool right = sin_q14(a.track) >= 0, light = light_aircraft(a);
+  const bool right = sin_q14(a.track) >= 0, light = flights::light_aircraft(a);
   const int dir = right ? 1 : -1;
   // Its place along its path, the closest point over the home in the middle; the screen is 2 x kFlyoverM.
   const int half = light ? 194 : 264;  // sixteenths
@@ -457,7 +433,7 @@ void FlightsView::render_flyover_(Canvas &canvas, const FlightsSky &sky, const F
       at((-17 - i) * 16, 0, x, y);
       canvas.set(x, y, scale(kWhite, uint8_t(89 * (16 - i) / 16)));
     }
-  std::string airline = a.operator_name.empty() ? name_of(a) : a.operator_name;
+  std::string airline = a.operator_name.empty() ? flights::display_name(a) : a.operator_name;
   const Rgb band = band_of(airline);
   if (light)
     draw_shapes(canvas, kLightPoints, kLight, int(sizeof(kLight) / sizeof(kLight[0])), band, cx, cy, right,
@@ -475,7 +451,7 @@ void FlightsView::render_flyover_(Canvas &canvas, const FlightsSky &sky, const F
     canvas.set(x, y, kWhite);
   }
   // Its callsign, route and level below.
-  std::string line = name_of(a);
+  std::string line = flights::display_name(a);
   if (!a.from.empty() && !a.to.empty())
     line += "  " + a.from + " > " + a.to;
   char level[16] = "";

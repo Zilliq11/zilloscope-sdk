@@ -22,6 +22,24 @@
 
 namespace zilloscope {
 
+namespace flights {
+
+// What an aircraft shows, the same on every display: each view chooses only its colours and its layout, so that an
+// aircraft is recognised on either (tests/flights_test.cpp).
+// The callsign, else the registration, else the address in capitals.
+std::string display_name(const Aircraft &aircraft);
+// What its colour tells: an emergency first, then on the ground, no altitude, below 3 000 ft, 10 000 ft, 25 000 ft,
+// above.
+enum class AltitudeBand : uint8_t { EMERGENCY, GROUND, UNKNOWN, LOW, MIDDLE, HIGH, CRUISE };
+constexpr size_t kAltitudeBands = 7;
+AltitudeBand altitude_band(const Aircraft &aircraft);
+// An airline's colour, one of a view's `count`, drawn from its name (no table of airlines in the firmware).
+size_t airline_band(const std::string &airline, size_t count);
+// A light aircraft or a glider (categories A1, B1).
+bool light_aircraft(const Aircraft &aircraft);
+
+}  // namespace flights
+
 // WAITING: no reading yet (or not a contract, or no wall clock yet); OK, ERROR, LIMIT, OFF: the contract's state;
 // STALE: the reading is older than flights::kStaleMs.
 enum class FlightsState : uint8_t { WAITING, OK, ERROR, LIMIT, OFF, STALE };
@@ -59,6 +77,9 @@ struct FlightsSky {
   uint32_t transition_ms{0};
   Transition transition{Transition::CUT};
   WallClock clock;
+
+  // Its readings are shown (OK, ERROR, LIMIT: the last aircraft read), not a state alone.
+  bool live() const { return state == FlightsState::OK || state == FlightsState::ERROR || state == FlightsState::LIMIT; }
 
   // The cards' rotation at the step, for TransitionCanvases (item_rotation.h): the card, when it came on screen, the
   // one leaving and the transition. The leaving card came on screen at card_since_ms - dwell_ms.

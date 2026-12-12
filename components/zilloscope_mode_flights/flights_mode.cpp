@@ -1,9 +1,43 @@
 #include "flights_mode.h"
 
+#include "../zilloscope/hash.h"
+#include "../zilloscope/value_format.h"
 #include "../zilloscope/wall_time.h"
 #include "../zilloscope_gfx/angle.h"
 
 namespace zilloscope {
+
+namespace flights {
+
+std::string display_name(const Aircraft &aircraft) {
+  if (!aircraft.callsign.empty())
+    return aircraft.callsign;
+  if (!aircraft.registration.empty())
+    return aircraft.registration;
+  return upper_text(aircraft.hex);
+}
+
+AltitudeBand altitude_band(const Aircraft &aircraft) {
+  if (aircraft.emergency)
+    return AltitudeBand::EMERGENCY;
+  if (aircraft.ground)
+    return AltitudeBand::GROUND;
+  if (aircraft.altitude_ft == kNoAltitude)
+    return AltitudeBand::UNKNOWN;
+  if (aircraft.altitude_ft < 3000)
+    return AltitudeBand::LOW;
+  if (aircraft.altitude_ft < 10000)
+    return AltitudeBand::MIDDLE;
+  if (aircraft.altitude_ft < 25000)
+    return AltitudeBand::HIGH;
+  return AltitudeBand::CRUISE;
+}
+
+size_t airline_band(const std::string &airline, size_t count) { return mix32(fnv1a(airline)) % count; }
+
+bool light_aircraft(const Aircraft &aircraft) { return aircraft.category == "A1" || aircraft.category == "B1"; }
+
+}  // namespace flights
 
 namespace {
 

@@ -165,9 +165,53 @@ void test_inputs_and_render() {
   check(f.renders == 1, "render: the view draws the sky once a step");
 }
 
+// What an aircraft shows on every display (the views choose only their colours and layout): its name, its altitude
+// band, its airline's band among a view's colours, a light aircraft; whether the sky is live (its readings shown).
+void test_display_rules() {
+  flights::Aircraft a;
+  a.hex = "3c6444";
+  check(flights::display_name(a) == "3C6444", "name: the address in capitals, without anything else");
+  a.registration = "F-GKXA";
+  check(flights::display_name(a) == "F-GKXA", "name: the registration before the address");
+  a.callsign = "AFR1234";
+  check(flights::display_name(a) == "AFR1234", "name: the callsign first");
+  using Band = flights::AltitudeBand;
+  check(flights::altitude_band(a) == Band::UNKNOWN, "band: no altitude");
+  const std::pair<int32_t, Band> bands[] = {{-200, Band::LOW},     {2999, Band::LOW},   {3000, Band::MIDDLE},
+                                           {9999, Band::MIDDLE},  {10000, Band::HIGH}, {24999, Band::HIGH},
+                                           {25000, Band::CRUISE}, {41000, Band::CRUISE}};
+  for (const auto &band : bands) {
+    a.altitude_ft = band.first;
+    check(flights::altitude_band(a) == band.second, "band: at " + std::to_string(band.first) + " ft");
+  }
+  a.ground = true;
+  check(flights::altitude_band(a) == Band::GROUND, "band: on the ground, whatever its altitude");
+  a.emergency = true;
+  check(flights::altitude_band(a) == Band::EMERGENCY, "band: an emergency before anything else");
+  // The airline's band, drawn from its name: the same on both displays (an aircraft recognised on either)
+  check(flights::airline_band("Air France", 8) == 0 && flights::airline_band("easyJet", 8) == 2 &&
+            flights::airline_band("Light", 8) == 1 && flights::airline_band("AFR1234", 8) == 3,
+        "airline band: from the name's hash");
+  flights::Aircraft light;
+  light.category = "A1";
+  flights::Aircraft glider;
+  glider.category = "B1";
+  check(flights::light_aircraft(light) && flights::light_aircraft(glider) && !flights::light_aircraft(a),
+        "light aircraft: A1 and B1");
+  FlightsSky sky;
+  const std::pair<FlightsState, bool> states[] = {{FlightsState::WAITING, false}, {FlightsState::OFF, false},
+                                                  {FlightsState::STALE, false},   {FlightsState::OK, true},
+                                                  {FlightsState::ERROR, true},    {FlightsState::LIMIT, true}};
+  for (const auto &state : states) {
+    sky.state = state.first;
+    check(sky.live() == state.second, "live: state " + std::to_string(int(state.first)));
+  }
+}
+
 }  // namespace
 
 int main() {
+  test_display_rules();
   test_states();
   test_planes();
   test_blend();

@@ -4,7 +4,6 @@
 #include <cstring>
 #include <string>
 
-#include "../zilloscope/hash.h"
 #include "../zilloscope/value_format.h"
 #include "../zilloscope_fonts/fonts.h"
 #include "../zilloscope_gfx/radar.h"
@@ -45,29 +44,12 @@ constexpr const char *const kCompass[] = {"N", "NE", "E", "SE", "S", "SW", "W", 
 
 // The colour of an aircraft: by its altitude, an emergency always red.
 Rgb plane_color(const flights::Aircraft &a) {
-  if (a.emergency)
-    return kRed;
-  if (a.ground)
-    return kGrey;
-  if (a.altitude_ft == flights::kNoAltitude)
-    return kKhaki;
-  if (a.altitude_ft < 3000)
-    return Rgb::hex(0x40e060);
-  if (a.altitude_ft < 10000)
-    return Rgb::hex(0xc8e040);
-  if (a.altitude_ft < 25000)
-    return Rgb::hex(0xffb020);
-  return Rgb::hex(0xff5040);
+  // By flights::AltitudeBand: emergency, ground, unknown, then the four bands
+  static constexpr Rgb kByBand[flights::kAltitudeBands] = {
+      kRed, kGrey, kKhaki, Rgb::hex(0x40e060), Rgb::hex(0xc8e040), Rgb::hex(0xffb020), Rgb::hex(0xff5040)};
+  return kByBand[size_t(flights::altitude_band(a))];
 }
 
-// The callsign, else the registration, else the address.
-std::string name_of(const flights::Aircraft &a) {
-  if (!a.callsign.empty())
-    return a.callsign;
-  if (!a.registration.empty())
-    return a.registration;
-  return upper_text(a.hex);
-}
 
 // The operator's short name, else what the category says (a glider, a light aircraft), else nothing.
 std::string airline_of(const flights::Aircraft &a) {
@@ -220,10 +202,6 @@ const char *trouble(const FlightsSky &sky, Rgb &color) {
   return nullptr;
 }
 
-bool live(const FlightsSky &sky) {
-  return sky.state == FlightsState::OK || sky.state == FlightsState::ERROR || sky.state == FlightsState::LIMIT;
-}
-
 // The radar: centred on (cx, cy), `radius` pixels for the readings' radius, `rings` circles of it (more around it
 // on a wide radar, whose aircraft beyond the circle are drawn where they are; with one, on its edge). `mark`: the
 // aircraft ringed (an index in sky.planes, -1: none); `label`: the tracked aircraft's name beside it.
@@ -244,7 +222,7 @@ void radar(Canvas &canvas, const FlightsSky &sky, uint64_t now_ms, int cx, int c
   if (sweeping)
     radar_arm_line(canvas, cx, cy, reach, arm, scale(kArm, 191));
   canvas.set(cx, cy, kKhaki);  // the home
-  if (!live(sky) || sky.radius_km <= 0)
+  if (!sky.live() || sky.radius_km <= 0)
     return;
   const int64_t radius_m = int64_t(sky.radius_km) * 1000;
   // The tracked aircraft last, on top of the others.
@@ -272,7 +250,7 @@ void radar(Canvas &canvas, const FlightsSky &sky, uint64_t now_ms, int cx, int c
       if (int(i) == mark)
         canvas.circle(at.x, at.y, 6, scale(kGold, 179));
       if (label && plane.tracked)
-        canvas.text(at.x + 6, at.y - 8, fonts::HUD_5, name_of(a).c_str(), scale(color, 230));
+        canvas.text(at.x + 6, at.y - 8, fonts::HUD_5, flights::display_name(a).c_str(), scale(color, 230));
     }
 }
 
@@ -282,7 +260,7 @@ void small_card(Canvas &canvas, ScrolledText &scrolled, int x, int y, const Flig
                 uint64_t since_ms, uint64_t now_ms) {
   const flights::Aircraft &a = *plane.aircraft;
   const int w = 122;
-  const std::string name = name_of(a);
+  const std::string name = flights::display_name(a);
   canvas.text(x, y + 2, fonts::PRESS_START_8, name.c_str(), plane_color(a));
   if (!a.type.empty())
     canvas.text(x + w, y + 2, fonts::PIXELMIX_8, a.type.c_str(), kKhaki, 1, Align::RIGHT);
@@ -314,11 +292,11 @@ void board_card(Canvas &canvas, ScrolledText &scrolled, int x, int y, const Flig
                 uint64_t since_ms, uint64_t now_ms) {
   const flights::Aircraft &a = *plane.aircraft;
   const int w = 192;
-  const std::string name = name_of(a);
+  const std::string name = flights::display_name(a);
   std::string airline = airline_of(a);
   if (airline.empty())
     airline = name;
-  const Rgb band = scale(kBands[mix32(fnv1a(airline)) % (sizeof(kBands) / sizeof(kBands[0]))], 230);
+  const Rgb band = scale(kBands[flights::airline_band(airline, sizeof(kBands) / sizeof(kBands[0]))], 230);
   canvas.fill_rect(x, y, w, 11, band);
   scrolled.draw(canvas, x + 3, y + 2, 150, 9, fonts::PIXELMIX_8, upper_text(airline), kWhite, band, since_ms,
                 FlightsView::kScroll);
@@ -403,7 +381,7 @@ void FlightsView::render_radar_(Canvas &canvas, const FlightsSky &sky, uint64_t 
     std::snprintf(text, sizeof(text), "%d KM", sky.radius_km);
     canvas.text(2, 1, fonts::HUD_5, text, kDimKhaki);
   }
-  if (live(sky)) {
+  if (sky.live()) {
     std::snprintf(text, sizeof(text), "%d AC", int(sky.planes.size()));
     canvas.text(w - 2, 1, fonts::HUD_5, text, kDimKhaki, 1, Align::RIGHT);
     Rgb color;
