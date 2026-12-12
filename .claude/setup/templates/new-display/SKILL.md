@@ -49,9 +49,10 @@ Each type registers twice, with the same name:
   schema=…)`, `register_notification`, `register_view(mode, name, …)`, `register_effect`. `sizes=registry.exactly(w,
   h)` for a drawing at one size; `slots=("offline",)` for a screen kept for one slot; the options' schema also gives
   the controls of the test bench (`@registry.option_kind("color")` for a custom validator).
-- **C++**: the registration function adds the factory (`registry.screens().add(name, …)`, `notifications()`,
-  `views<ClockView>()`, `views<WeatherView>()`, `effects()`); the options arrive as text (`param_text`, `param_int`,
-  `param_float`, `param_color`, `params.h`).
+- **C++**: the registration function adds the factory (`registry.screens().add<SplashScreen>(name)`,
+  `notifications()`, `views<ClockView>()`, `views<WeatherView>()`, `effects()`: `add<C>` builds `C(params)` when the
+  class takes its options, else `C()`); the options arrive as text (`param_text`, `param_int`, `param_float`,
+  `param_color`, `params.h`).
 
 Required slots: `splash` (with `duration_ms() > 0`), `waiting`, `notification`, `ota` (`ctx.progress`,
 `ctx.status`), `stream_waiting`, `stream_remote`, `offline` (mirrors only). Without one of them, the configuration is
@@ -61,7 +62,7 @@ refused.
 render budget, the measurements; and read the core's sheet on fast effects, `components/zilloscope_fx/PERFORMANCE.md`,
 before designing one (what costs on the ESP32, how to make it cheaper). Here, only what the skeleton gives. A pair `<type>.cpp` / `<type>.h` and a function
 `register_<type>` per effect, declared by the
-skeleton's `_effect(name, schema)` (`sources=…`, `component=__name__`) with `FILTER_SOURCE_FILES =
+skeleton's `_effect(name, schema)` (`_effect = registry.effects_of("<namespace>", _SIZE, __name__)`) with `FILTER_SOURCE_FILES =
 registry.source_filter(__name__)`: the device compiles only the effects its YAML names, the simulator all of them
 (test bench). A file shared by the effects (like the Zillominee's `kit.h`) is never filtered. An effect that uses a
 capability names it: `_effect(name, schema, extensions={"motion": registry.REQUIRED})` (skill `new-effect`).

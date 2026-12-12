@@ -34,9 +34,7 @@ void MotionExtension::correct(Sensed &sensed) const {
 }
 
 void motion_extension_register(Registry &registry) {
-  registry.extensions().add("motion", [](const Params &params, Registry &) -> std::unique_ptr<Extension> {
-    return std::make_unique<MotionExtension>(params);
-  });
+  registry.extensions().add<MotionExtension>("motion");
 }
 
 }  // namespace zilloscope

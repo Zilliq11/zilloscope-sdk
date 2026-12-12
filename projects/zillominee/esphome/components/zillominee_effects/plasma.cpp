@@ -179,9 +179,7 @@ void PlasmaEffect::neon_(Canvas &canvas, uint64_t now) {
 }
 
 void register_plasma(zilloscope::Registry &registry) {
-  registry.effects().add("plasma", [](const zilloscope::Params &params, zilloscope::Registry &) {
-    return std::unique_ptr<zilloscope::Effect>(new PlasmaEffect(params));
-  });
+  registry.effects().add<PlasmaEffect>("plasma");
 }
 
 }  // namespace zillominee

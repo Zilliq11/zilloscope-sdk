@@ -94,9 +94,7 @@ void SnowEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) {
 }
 
 void register_snow(zilloscope::Registry &registry) {
-  registry.effects().add("snow", [](const zilloscope::Params &params, zilloscope::Registry &) {
-    return std::unique_ptr<zilloscope::Effect>(new SnowEffect(params));
-  });
+  registry.effects().add<SnowEffect>("snow");
 }
 
 }  // namespace zillominee

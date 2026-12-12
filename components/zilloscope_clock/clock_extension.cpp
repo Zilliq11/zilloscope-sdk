@@ -7,9 +7,7 @@
 namespace zilloscope {
 
 void clock_extension_register(Registry &registry) {
-  registry.extensions().add("clock", [](const Params &, Registry &) -> std::unique_ptr<Extension> {
-    return std::make_unique<ClockExtension>();
-  });
+  registry.extensions().add<ClockExtension>("clock");
 }
 
 }  // namespace zilloscope

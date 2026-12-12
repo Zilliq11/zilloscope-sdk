@@ -145,9 +145,7 @@ void SapinEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) {
 }
 
 void register_sapin(zilloscope::Registry &registry) {
-  registry.effects().add("sapin", [](const zilloscope::Params &params, zilloscope::Registry &) {
-    return std::unique_ptr<zilloscope::Effect>(new SapinEffect(params));
-  });
+  registry.effects().add<SapinEffect>("sapin");
 }
 
 }  // namespace zillominee

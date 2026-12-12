@@ -8,13 +8,7 @@ CODEOWNERS = []
 DEPENDENCIES = ["zilloscope"]
 
 _SIZE = registry.exactly(35, 25)
-
-
-def _effect(name, schema):
-    """An effect type with its own registration function and source files: the device compiles only the effects its
-    YAML uses (FILTER_SOURCE_FILES), its simulator all of them (the test bench)."""
-    registry.register_effect(name, f"zillominee::register_{name}", sizes=_SIZE, schema=schema,
-                             sources=(f"{name}.cpp", f"{name}.h"), component=__name__)
+_effect = registry.effects_of("zillominee", _SIZE, __name__)
 
 
 FILTER_SOURCE_FILES = registry.source_filter(__name__)

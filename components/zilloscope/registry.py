@@ -642,6 +642,19 @@ def register_effect(name, register, *, sizes=ANY_SIZE, schema=None, sources=(), 
                   _check_uses(extensions, f"effect type '{name}'")))
 
 
+def effects_of(namespace, sizes, component):
+    """A project's effects, one pair of files each: the type <name> has its <name>.cpp and <name>.h and its registration
+    function <namespace>::register_<name>, so that the device compiles only the effects its YAML names (with
+    FILTER_SOURCE_FILES = source_filter(component)), the simulator all of them (its test bench). Returns the function
+    each effect of the component's __init__.py calls: effect(name, schema, extensions=None)."""
+
+    def effect(name, schema, extensions=None):
+        register_effect(name, f"{namespace}::register_{name}", sizes=sizes, schema=schema,
+                        sources=(f"{name}.cpp", f"{name}.h"), component=component, extensions=extensions)
+
+    return effect
+
+
 def source_filter(component):
     """FILTER_SOURCE_FILES of a component bringing types with their own sources: the files of the types the device's
     YAML does not use (ESPHome compiles the declared components whole; their simulator compiles everything, for the

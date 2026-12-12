@@ -119,9 +119,7 @@ void CrystalsEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &
 }
 
 void register_crystals(Registry &registry) {
-  registry.effects().add("crystals", [](const Params &params, Registry &) {
-    return std::unique_ptr<Effect>(new CrystalsEffect(params));
-  });
+  registry.effects().add<CrystalsEffect>("crystals");
 }
 
 }  // namespace megazillo

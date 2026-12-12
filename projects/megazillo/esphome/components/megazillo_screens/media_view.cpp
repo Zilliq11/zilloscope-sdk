@@ -148,9 +148,7 @@ void MediaView::render_idle(Canvas &canvas, const MediaIdle &idle, const ViewCon
 }
 
 void register_media_view(Registry &registry) {
-  registry.views<zilloscope::MediaView>().add("megazillo_media", [](const Params &params, Registry &) {
-    return std::unique_ptr<zilloscope::MediaView>(new MediaView(params));
-  });
+  registry.views<zilloscope::MediaView>().add<MediaView>("megazillo_media");
 }
 
 }  // namespace megazillo

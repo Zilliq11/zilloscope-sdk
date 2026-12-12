@@ -31,9 +31,7 @@ void SweepEffect::render(Canvas &canvas, uint64_t now_ms, uint32_t dt_ms, Rng &r
 }
 
 void register_sweep(Registry &registry) {
-  registry.effects().add("sweep", [](const Params &params, Registry &) {
-    return std::unique_ptr<Effect>(new SweepEffect(params));
-  });
+  registry.effects().add<SweepEffect>("sweep");
 }
 
 }  // namespace megazillo

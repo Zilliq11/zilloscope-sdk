@@ -36,9 +36,7 @@ void PaintMode::clear(uint16_t width, uint16_t height) {
 }
 
 void zilloscope_mode_paint_register(Registry &registry) {
-  registry.modes().add("paint", [](const Params &params, Registry &registry) -> std::unique_ptr<Mode> {
-    return std::unique_ptr<Mode>(new PaintMode());
-  });
+  registry.modes().add<PaintMode>("paint");
 }
 
 }  // namespace zilloscope

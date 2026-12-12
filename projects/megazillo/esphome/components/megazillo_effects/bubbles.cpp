@@ -135,9 +135,7 @@ void BubblesEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &)
 }
 
 void register_bubbles(Registry &registry) {
-  registry.effects().add("bubbles", [](const Params &params, Registry &) {
-    return std::unique_ptr<Effect>(new BubblesEffect(params));
-  });
+  registry.effects().add<BubblesEffect>("bubbles");
 }
 
 }  // namespace megazillo

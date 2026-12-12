@@ -33,9 +33,7 @@ bool SpeakerExtension::sounds(size_t type, const StepContext &context) const {
 }
 
 void speaker_extension_register(Registry &registry) {
-  registry.extensions().add("speaker", [](const Params &params, Registry &) -> std::unique_ptr<Extension> {
-    return std::make_unique<SpeakerExtension>(params);
-  });
+  registry.extensions().add<SpeakerExtension>("speaker");
 }
 
 }  // namespace zilloscope

@@ -164,16 +164,11 @@ void PlaceholderClockView::render(Canvas &canvas, const WallClock &clock, const 
   label(canvas, clock.valid ? text : "--:--", "");
 }
 
+// add<C>: C built from its options when it takes them (C(params)), else with none.
 void @NAME@_screens_register(Registry &registry) {
-  registry.screens().add("@NAME@_screen", [](const Params &params, Registry &) -> std::unique_ptr<Screen> {
-    return std::unique_ptr<Screen>(new PlaceholderScreen(params));
-  });
-  registry.notifications().add("@NAME@_notification", [](const Params &, Registry &) {
-    return std::unique_ptr<NotificationScreen>(new PlaceholderNotification());
-  });
-  registry.views<ClockView>().add("@NAME@_clock", [](const Params &, Registry &) {
-    return std::unique_ptr<ClockView>(new PlaceholderClockView());
-  });
+  registry.screens().add<PlaceholderScreen>("@NAME@_screen");
+  registry.notifications().add<PlaceholderNotification>("@NAME@_notification");
+  registry.views<ClockView>().add<PlaceholderClockView>("@NAME@_clock");
 }
 
 }  // namespace @NS@
@@ -189,12 +184,9 @@ CODEOWNERS = []
 DEPENDENCIES = ["zilloscope"]
 
 _SIZE = registry.exactly(@W@, @H@)
-
-
-# extensions: those the effect uses ({"motion": registry.REQUIRED} or registry.OPTIONAL), none by default.
-def _effect(name, schema, extensions=None):
-    registry.register_effect(name, f"@NS@::register_{name}", sizes=_SIZE, schema=schema,
-                             sources=(f"{name}.cpp", f"{name}.h"), component=__name__, extensions=extensions)
+# _effect(name, schema, extensions=None); extensions: those the effect uses ({"motion": registry.REQUIRED} or
+# registry.OPTIONAL), none by default.
+_effect = registry.effects_of("@NS@", _SIZE, __name__)
 
 
 FILTER_SOURCE_FILES = registry.source_filter(__name__)
@@ -263,11 +255,7 @@ void GradientEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t dt_ms,
     for (int x = 0; x < canvas.width(); x++) canvas.set(x, y, wheel(uint32_t((x + y) * 768 / span) + shift));
 }
 
-void register_gradient(Registry &registry) {
-  registry.effects().add("gradient", [](const Params &params, Registry &) {
-    return std::unique_ptr<Effect>(new GradientEffect(params));
-  });
-}
+void register_gradient(Registry &registry) { registry.effects().add<GradientEffect>("gradient"); }
 
 }  // namespace @NS@
 '''

@@ -3,36 +3,18 @@
 namespace zilloscope_test {
 
 void test_project_register(Registry &registry) {
-  registry.screens().add("test_screen", [](const Params &p, Registry &) -> std::unique_ptr<Screen> {
-    return std::unique_ptr<Screen>(new TestScreen(p));
-  });
-  registry.notifications().add("test_notification", [](const Params &, Registry &) {
-    return std::unique_ptr<NotificationScreen>(new TestNotification());
-  });
-  registry.views<ClockView>().add("test_clock", [](const Params &, Registry &) {
-    return std::unique_ptr<ClockView>(new TestClockView());
-  });
-  registry.views<WeatherView>().add("test_weather", [](const Params &, Registry &) {
-    return std::unique_ptr<WeatherView>(new TestWeatherView());
-  });
-  registry.views<TilesView>().add("test_tiles", [](const Params &, Registry &) {
-    return std::unique_ptr<TilesView>(new TestTilesView());
-  });
-  registry.views<MediaView>().add("test_media", [](const Params &, Registry &) {
-    return std::unique_ptr<MediaView>(new TestMediaView());
-  });
-  registry.views<FlightsView>().add("test_flights", [](const Params &, Registry &) {
-    return std::unique_ptr<FlightsView>(new TestFlightsView());
-  });
-  registry.effects().add("sparks", [](const Params &, Registry &) {
-    return std::unique_ptr<Effect>(new SparksEffect());
-  });
-  registry.effects().add("fill", [](const Params &p, Registry &) -> std::unique_ptr<Effect> {
-    return std::unique_ptr<Effect>(new FillEffect(p));
-  });
-  registry.effects().add("tilt", [](const Params &, Registry &) { return std::unique_ptr<Effect>(new TiltEffect()); });
-  registry.effects().add("glow", [](const Params &, Registry &) { return std::unique_ptr<Effect>(new GlowEffect()); });
-  registry.effects().add("roll", [](const Params &, Registry &) { return std::unique_ptr<Effect>(new RollEffect()); });
+  registry.screens().add<TestScreen>("test_screen");
+  registry.notifications().add<TestNotification>("test_notification");
+  registry.views<ClockView>().add<TestClockView>("test_clock");
+  registry.views<WeatherView>().add<TestWeatherView>("test_weather");
+  registry.views<TilesView>().add<TestTilesView>("test_tiles");
+  registry.views<MediaView>().add<TestMediaView>("test_media");
+  registry.views<FlightsView>().add<TestFlightsView>("test_flights");
+  registry.effects().add<SparksEffect>("sparks");
+  registry.effects().add<FillEffect>("fill");
+  registry.effects().add<TiltEffect>("tilt");
+  registry.effects().add<GlowEffect>("glow");
+  registry.effects().add<RollEffect>("roll");
   registry.effects().add("icon", [](const Params &p, Registry &r) -> std::unique_ptr<Effect> {
     return std::unique_ptr<Effect>(new IconEffect(r.icons().find(param_text(p, "icon"))));
   });

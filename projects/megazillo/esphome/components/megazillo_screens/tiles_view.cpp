@@ -181,9 +181,7 @@ void TilesView::render(Canvas &canvas, const TileItem &item, const ViewContext &
 }
 
 void register_tiles_view(Registry &registry) {
-  registry.views<zilloscope::TilesView>().add("megazillo_tiles", [](const Params &, Registry &) {
-    return std::unique_ptr<zilloscope::TilesView>(new TilesView());
-  });
+  registry.views<zilloscope::TilesView>().add<TilesView>("megazillo_tiles");
 }
 
 }  // namespace megazillo

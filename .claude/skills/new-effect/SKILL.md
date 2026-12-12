@@ -120,11 +120,12 @@ schema `cv.Optional("speed"): registry.SPEED`.
 
 **Registration**, twice under the same type name:
 - C++: `void register_<type>(zilloscope::Registry &registry)` adds the factory:
-  `registry.effects().add("<type>", [](const zilloscope::Params &params, zilloscope::Registry &) { return
-  std::unique_ptr<zilloscope::Effect>(new <Type>Effect(params)); });`
-- Python, the component's `__init__.py`: one `_effect("<type>", cv.Schema({...}))` line, which calls
-  `registry.register_effect(name, "<project>::register_<type>", sizes=_SIZE, schema=schema,
-  sources=("<type>.cpp", "<type>.h"), component=__name__)`; `_SIZE = registry.exactly(w, h)`;
+  `registry.effects().add<<Type>Effect>("<type>");` (the class built from its options, `<Type>Effect(params)`, when
+  it takes them, else with none); a lambda `add("<type>", [](const Params &, Registry &) {...})` only when the
+  factory does more (Megazillo's `fire` reads its options before building).
+- Python, the component's `__init__.py`: one `_effect("<type>", cv.Schema({...}))` line, where
+  `_effect = registry.effects_of("<project>", _SIZE, __name__)` (the `register_<type>` function and the files
+  `<type>.cpp` / `<type>.h` of each effect, `extensions=` when it uses one); `_SIZE = registry.exactly(w, h)`;
   `FILTER_SOURCE_FILES = registry.source_filter(__name__)` keeps on the device only the effects its YAML names (the
   simulator builds them all, for its test bench). Options as `cv.Optional("speed"): registry.SPEED`,
   `cv.Optional("style"): cv.one_of(..., lower=True)`, `cv.boolean`, with a comment above saying what each does. The

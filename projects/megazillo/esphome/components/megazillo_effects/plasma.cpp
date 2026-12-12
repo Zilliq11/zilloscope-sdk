@@ -202,9 +202,7 @@ void PlasmaEffect::neon_(Canvas &canvas, uint64_t now) {
 }
 
 void register_plasma(Registry &registry) {
-  registry.effects().add("plasma", [](const Params &params, Registry &) {
-    return std::unique_ptr<Effect>(new PlasmaEffect(params));
-  });
+  registry.effects().add<PlasmaEffect>("plasma");
 }
 
 }  // namespace megazillo

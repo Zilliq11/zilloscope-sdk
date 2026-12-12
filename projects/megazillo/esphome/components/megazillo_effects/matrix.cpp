@@ -167,9 +167,7 @@ void MatrixEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) 
 }
 
 void register_matrix(Registry &registry) {
-  registry.effects().add("matrix", [](const Params &params, Registry &) {
-    return std::unique_ptr<Effect>(new MatrixEffect(params));
-  });
+  registry.effects().add<MatrixEffect>("matrix");
 }
 
 }  // namespace megazillo

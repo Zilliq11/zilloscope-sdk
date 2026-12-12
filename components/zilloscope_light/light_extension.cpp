@@ -39,9 +39,7 @@ void LightExtension::on_step(const StepContext &context, StepRequests &requests)
 }
 
 void light_extension_register(Registry &registry) {
-  registry.extensions().add("light", [](const Params &params, Registry &) -> std::unique_ptr<Extension> {
-    return std::make_unique<LightExtension>(params);
-  });
+  registry.extensions().add<LightExtension>("light");
 }
 
 }  // namespace zilloscope

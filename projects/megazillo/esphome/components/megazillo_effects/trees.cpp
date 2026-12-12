@@ -213,9 +213,7 @@ void TreesEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) {
 }
 
 void register_trees(Registry &registry) {
-  registry.effects().add("trees", [](const Params &params, Registry &) {
-    return std::unique_ptr<Effect>(new TreesEffect(params));
-  });
+  registry.effects().add<TreesEffect>("trees");
 }
 
 }  // namespace megazillo

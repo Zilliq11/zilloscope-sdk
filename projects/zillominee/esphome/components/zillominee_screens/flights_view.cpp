@@ -462,9 +462,7 @@ void FlightsView::render_flyover_(Canvas &canvas, const FlightsSky &sky, const F
 }
 
 void register_flights_view(Registry &registry) {
-  registry.views<zilloscope::FlightsView>().add("zillominee_flights", [](const Params &params, Registry &) {
-    return std::unique_ptr<zilloscope::FlightsView>(new FlightsView(params));
-  });
+  registry.views<zilloscope::FlightsView>().add<FlightsView>("zillominee_flights");
 }
 
 }  // namespace zillominee

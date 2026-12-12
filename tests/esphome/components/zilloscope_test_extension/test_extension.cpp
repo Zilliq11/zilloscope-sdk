@@ -73,9 +73,7 @@ void TestProcedure::use(const zilloscope::SetupValues &kept) {
 }
 
 void test_extension_register(zilloscope::Registry &registry) {
-  registry.extensions().add("test", [](const zilloscope::Params &, zilloscope::Registry &) {
-    return std::unique_ptr<zilloscope::Extension>(new TestExtension());
-  });
+  registry.extensions().add<TestExtension>("test");
 }
 
 }  // namespace zilloscope_test

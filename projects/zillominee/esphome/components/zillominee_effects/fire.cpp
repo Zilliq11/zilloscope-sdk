@@ -105,9 +105,7 @@ void FireEffect::render(Canvas &canvas, uint64_t now_ms, uint32_t, Rng &) {
 }
 
 void register_fire(zilloscope::Registry &registry) {
-  registry.effects().add("fire", [](const zilloscope::Params &params, zilloscope::Registry &) {
-    return std::unique_ptr<zilloscope::Effect>(new FireEffect(params));
-  });
+  registry.effects().add<FireEffect>("fire");
 }
 
 }  // namespace zillominee

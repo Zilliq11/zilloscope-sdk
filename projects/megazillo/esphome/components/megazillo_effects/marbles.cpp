@@ -180,9 +180,7 @@ void MarblesEffect::draw(Canvas &canvas) const {
 }
 
 void register_marbles(Registry &registry) {
-  registry.effects().add("marbles", [](const Params &params, Registry &) {
-    return std::unique_ptr<Effect>(new MarblesEffect(params));
-  });
+  registry.effects().add<MarblesEffect>("marbles");
 }
 
 }  // namespace megazillo

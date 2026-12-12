@@ -248,9 +248,7 @@ void SunsetEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t dt_ms, R
 }
 
 void register_sunset(Registry &registry) {
-  registry.effects().add("sunset", [](const Params &params, Registry &) {
-    return std::unique_ptr<Effect>(new SunsetEffect(params));
-  });
+  registry.effects().add<SunsetEffect>("sunset");
 }
 
 }  // namespace megazillo

@@ -408,9 +408,7 @@ void FlightsView::render_board_(Canvas &canvas, const FlightsSky &sky, uint64_t 
 }
 
 void register_flights_view(Registry &registry) {
-  registry.views<zilloscope::FlightsView>().add("megazillo_flights", [](const Params &params, Registry &) {
-    return std::unique_ptr<zilloscope::FlightsView>(new FlightsView(params));
-  });
+  registry.views<zilloscope::FlightsView>().add<FlightsView>("megazillo_flights");
 }
 
 }  // namespace megazillo

@@ -179,9 +179,7 @@ void MatrixEffect::origin_(Canvas &canvas, uint64_t now) {
 }
 
 void register_matrix(zilloscope::Registry &registry) {
-  registry.effects().add("matrix", [](const zilloscope::Params &params, zilloscope::Registry &) {
-    return std::unique_ptr<zilloscope::Effect>(new MatrixEffect(params));
-  });
+  registry.effects().add<MatrixEffect>("matrix");
 }
 
 }  // namespace zillominee

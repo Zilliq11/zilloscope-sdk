@@ -31,7 +31,8 @@ CORE_SOURCES = ("zilloscope_fx", "zilloscope_gfx", "zilloscope_fonts")  # their 
 # zilloscope_gfx call.
 CORE_FILES = {"zilloscope": ("unavailable.cpp", "bytes.cpp")}
 REGISTER = re.compile(r"^\s*void\s+(register_\w+)\s*\(\s*zilloscope::Registry\s*&", re.M)
-ADD_EFFECT = re.compile(r'effects\(\)\s*\.add\(\s*"(\w+)"')
+# registry.effects().add("<type>", ...) or registry.effects().add<Class>("<type>")
+ADD_EFFECT = re.compile(r'effects\(\)\s*\.add(?:<[\w:]+>)?\(\s*"(\w+)"')
 NAMESPACE = re.compile(r"^namespace\s+(\w+)\s*\{", re.M)
 CHIPS = ("esp32", "esp32s3")  # those tools/effect_bench/board/ has settings for
 VARIANT = re.compile(r"^esp32:[ \t]*\n(?:[ \t]+.*\n|[ \t]*\n)*?[ \t]+variant:[ \t]*(\w+)", re.M | re.I)
@@ -75,7 +76,7 @@ def chip_of(project: str) -> str:
 
 
 def effect_types(shared: Path) -> list:
-    """The effect types the project's components register (registry.effects().add("<type>", ...)), in or out of its
+    """The effect types the project's components register (registry.effects().add<C>("<type>")), in or out of its
     YAML"""
     types = set()
     for folder in (shared.parents[1] / "components").glob("*_effects"):

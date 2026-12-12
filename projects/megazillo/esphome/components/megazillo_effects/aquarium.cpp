@@ -756,9 +756,7 @@ void AquariumEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &
 }
 
 void register_aquarium(Registry &registry) {
-  registry.effects().add("aquarium", [](const Params &params, Registry &) {
-    return std::unique_ptr<Effect>(new AquariumEffect(params));
-  });
+  registry.effects().add<AquariumEffect>("aquarium");
 }
 
 }  // namespace megazillo

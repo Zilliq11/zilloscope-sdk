@@ -311,9 +311,7 @@ void AquariumEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &
 }
 
 void register_aquarium(zilloscope::Registry &registry) {
-  registry.effects().add("aquarium", [](const zilloscope::Params &params, zilloscope::Registry &) {
-    return std::unique_ptr<zilloscope::Effect>(new AquariumEffect(params));
-  });
+  registry.effects().add<AquariumEffect>("aquarium");
 }
 
 }  // namespace zillominee

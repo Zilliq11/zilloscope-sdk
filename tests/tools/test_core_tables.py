@@ -200,7 +200,7 @@ class Tables(unittest.TestCase):
             self.assertIsNotNone(body, f"{extension['name']}: {function} not in {extension['folder'].name}")
             # By its name, or by a constant of its class that holds it (PaintExtension::kName)
             headers = "".join(path.read_text(encoding="utf-8") for path in extension["folder"].glob("*.h"))
-            added = re.search(r'extensions\(\)\.add\((?:"(\w+)"|\w+::(\w+))', body.group(1))
+            added = re.search(r'extensions\(\)\.add(?:<[\w:]+>)?\((?:"(\w+)"|\w+::(\w+))', body.group(1))
             self.assertIsNotNone(added, extension["name"])
             name = added.group(1) or re.search(rf'{added.group(2)} = "(\w+)"', headers).group(1)
             self.assertEqual(name, extension["name"])

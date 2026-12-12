@@ -37,6 +37,8 @@ template<class T> class Factories : public FactoriesBase {
 
   // False if the type is already registered: the first one stays (two components bringing the same type name).
   bool add(const std::string &type, Make make) { return entries_.emplace(type, make).second; }
+  // The factory of most types: C built from the type's options when it takes them (C(params)), else with none (C()).
+  template<class C> bool add(const std::string &type) { return add(type, &build<C>); }
   bool has(const std::string &type) const { return entries_.count(type) != 0; }
   // nullptr if the type is unknown.
   std::unique_ptr<T> make(const std::string &type, const Params &params, Registry &registry) const {
@@ -51,6 +53,15 @@ template<class T> class Factories : public FactoriesBase {
   }
 
  private:
+  template<class C> static std::unique_ptr<T> build(const Params &params, Registry &) {
+    static_assert(std::is_base_of<T, C>::value, "add<C>: C must derive from the registered kind");
+    if constexpr (std::is_constructible<C, const Params &>::value) {
+      return std::unique_ptr<T>(new C(params));
+    } else {
+      return std::unique_ptr<T>(new C());
+    }
+  }
+
   std::map<std::string, Make> entries_;
 };
 

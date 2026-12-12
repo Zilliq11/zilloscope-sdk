@@ -202,9 +202,7 @@ void SunsetEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) 
 }
 
 void register_sunset(zilloscope::Registry &registry) {
-  registry.effects().add("sunset", [](const zilloscope::Params &params, zilloscope::Registry &) {
-    return std::unique_ptr<zilloscope::Effect>(new SunsetEffect(params));
-  });
+  registry.effects().add<SunsetEffect>("sunset");
 }
 
 }  // namespace zillominee

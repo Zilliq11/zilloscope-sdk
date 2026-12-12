@@ -9,11 +9,7 @@ CODEOWNERS = []
 DEPENDENCIES = ["zilloscope"]
 
 _SIZE = registry.exactly(192, 64)
-
-
-def _effect(name, schema, extensions=None):
-    registry.register_effect(name, f"megazillo::register_{name}", sizes=_SIZE, schema=schema,
-                             sources=(f"{name}.cpp", f"{name}.h"), component=__name__, extensions=extensions)
+_effect = registry.effects_of("megazillo", _SIZE, __name__)
 
 
 FILTER_SOURCE_FILES = registry.source_filter(__name__)

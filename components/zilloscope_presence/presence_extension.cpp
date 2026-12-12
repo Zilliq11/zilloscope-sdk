@@ -33,9 +33,7 @@ void PresenceExtension::on_display_power(bool on, const StepContext &context) {
 }
 
 void presence_extension_register(Registry &registry) {
-  registry.extensions().add("presence", [](const Params &params, Registry &) -> std::unique_ptr<Extension> {
-    return std::make_unique<PresenceExtension>(params);
-  });
+  registry.extensions().add<PresenceExtension>("presence");
 }
 
 }  // namespace zilloscope

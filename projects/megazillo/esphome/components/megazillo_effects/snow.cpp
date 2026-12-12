@@ -246,9 +246,7 @@ void SnowEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) {
 }
 
 void register_snow(Registry &registry) {
-  registry.effects().add("snow", [](const Params &params, Registry &) {
-    return std::unique_ptr<Effect>(new SnowEffect(params));
-  });
+  registry.effects().add<SnowEffect>("snow");
 }
 
 }  // namespace megazillo

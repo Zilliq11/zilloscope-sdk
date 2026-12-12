@@ -278,9 +278,7 @@ void AliensEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) 
 }
 
 void register_aliens(Registry &registry) {
-  registry.effects().add("aliens", [](const Params &params, Registry &) {
-    return std::unique_ptr<Effect>(new AliensEffect(params));
-  });
+  registry.effects().add<AliensEffect>("aliens");
 }
 
 }  // namespace megazillo

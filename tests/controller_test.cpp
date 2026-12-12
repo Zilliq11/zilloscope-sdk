@@ -1909,7 +1909,29 @@ void test_remote_icons() {
         "remote icons: a name, a URL and a size needed");
 }
 
+// Factories<T>::add<C>: C built from the type's options when it takes them, else with none.
+struct OptionsEffect : zilloscope::Effect {
+  explicit OptionsEffect(const zilloscope::Params &params) : label(zilloscope::param_text(params, "label")) {}
+  const char *type() const override { return "options"; }
+  std::string label;
+};
+struct PlainEffect : zilloscope::Effect {
+  const char *type() const override { return "plain"; }
+};
+
+void test_short_factories() {
+  zilloscope::Registry registry;
+  check(registry.effects().add<OptionsEffect>("options"), "add<C>: registered");
+  check(registry.effects().add<PlainEffect>("plain"), "add<C>: a type without options registered");
+  check(!registry.effects().add<PlainEffect>("options"), "add<C>: the first registration stays");
+  auto options = registry.effects().make("options", {{"label", "seen"}}, registry);
+  check(options && static_cast<OptionsEffect *>(options.get())->label == "seen", "add<C>: C built from the options");
+  auto plain = registry.effects().make("plain", {{"label", "ignored"}}, registry);
+  check(plain && std::string(plain->type()) == "plain", "add<C>: C built with none");
+}
+
 int main() {
+  test_short_factories();
   const uint16_t sizes[][2] = {{35, 25}, {192, 64}};
   for (const auto &size : sizes) {
     g_width = size[0];

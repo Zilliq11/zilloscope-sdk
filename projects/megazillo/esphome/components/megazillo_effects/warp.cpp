@@ -194,9 +194,7 @@ void WarpEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) {
 }
 
 void register_warp(Registry &registry) {
-  registry.effects().add("warp", [](const Params &params, Registry &) {
-    return std::unique_ptr<Effect>(new WarpEffect(params));
-  });
+  registry.effects().add<WarpEffect>("warp");
 }
 
 }  // namespace megazillo

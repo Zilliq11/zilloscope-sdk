@@ -168,9 +168,7 @@ void AuroraEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t dt_ms, R
 }
 
 void register_aurora(Registry &registry) {
-  registry.effects().add("aurora", [](const Params &params, Registry &) {
-    return std::unique_ptr<Effect>(new AuroraEffect(params));
-  });
+  registry.effects().add<AuroraEffect>("aurora");
 }
 
 }  // namespace megazillo

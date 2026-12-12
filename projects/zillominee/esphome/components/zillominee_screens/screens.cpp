@@ -102,39 +102,19 @@ class WeatherView : public zilloscope::WeatherView {
   std::vector<Step> steps_;
 };
 
-template<class T> std::unique_ptr<T> owned(T *value) { return std::unique_ptr<T>(value); }
-
 }  // namespace
 
 void zillominee_screens_register(Registry &registry) {
   auto &screens = registry.screens();
-  screens.add("zillominee_splash", [](const Params &, Registry &) -> std::unique_ptr<Screen> {
-    return owned<Screen>(new SplashScreen());
-  });
-  screens.add("zillominee_waiting", [](const Params &, Registry &) -> std::unique_ptr<Screen> {
-    return owned<Screen>(new WaitingScreen());
-  });
-  screens.add("zillominee_ota", [](const Params &, Registry &) -> std::unique_ptr<Screen> {
-    return owned<Screen>(new OtaScreen());
-  });
-  screens.add("zillominee_stream_waiting", [](const Params &, Registry &) -> std::unique_ptr<Screen> {
-    return owned<Screen>(new StreamWaitingScreen());
-  });
-  screens.add("zillominee_stream_remote", [](const Params &, Registry &) -> std::unique_ptr<Screen> {
-    return owned<Screen>(new StreamRemoteScreen());
-  });
-  screens.add("zillominee_offline", [](const Params &params, Registry &) -> std::unique_ptr<Screen> {
-    return owned<Screen>(new OfflineScreen(params));
-  });
-  registry.notifications().add("zillominee_notification", [](const Params &params, Registry &) {
-    return owned<zilloscope::NotificationScreen>(new NotificationScreen(params));
-  });
-  registry.views<zilloscope::ClockView>().add("zillominee_clock", [](const Params &params, Registry &) {
-    return owned<zilloscope::ClockView>(new ClockView(params));
-  });
-  registry.views<zilloscope::WeatherView>().add("zillominee_meteo", [](const Params &params, Registry &) {
-    return owned<zilloscope::WeatherView>(new WeatherView(params));
-  });
+  screens.add<SplashScreen>("zillominee_splash");
+  screens.add<WaitingScreen>("zillominee_waiting");
+  screens.add<OtaScreen>("zillominee_ota");
+  screens.add<StreamWaitingScreen>("zillominee_stream_waiting");
+  screens.add<StreamRemoteScreen>("zillominee_stream_remote");
+  screens.add<OfflineScreen>("zillominee_offline");
+  registry.notifications().add<NotificationScreen>("zillominee_notification");
+  registry.views<zilloscope::ClockView>().add<ClockView>("zillominee_clock");
+  registry.views<zilloscope::WeatherView>().add<WeatherView>("zillominee_meteo");
 }
 
 }  // namespace zillominee
