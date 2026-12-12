@@ -203,13 +203,6 @@ void publish_core(const char *key, const std::string &value) {
     }
 }
 
-std::string object_id_of(const std::string &name) {
-  std::string object_id;
-  for (char ch : name)
-    object_id += ch == ' ' ? '_' : char(std::tolower(static_cast<unsigned char>(ch)));
-  return object_id;
-}
-
 uint32_t g_frame_seq = 0;
 std::string g_json;
 std::string g_events;
@@ -429,7 +422,7 @@ EMSCRIPTEN_KEEPALIVE int zs_init() {
   for (const auto &declared : zilloscope_config::extension_entities()) {
     zsapi::Entity e;
     e.platform = zsapi::Platform(declared.platform);
-    e.object_id = object_id_of(declared.name);
+    e.object_id = declared.object_id;  // the device's, by ESPHome's rule (tools/gen_config.py)
     e.name = declared.name;
     e.icon = declared.icon;
     e.unit = declared.unit;

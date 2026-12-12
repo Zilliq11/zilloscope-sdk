@@ -290,16 +290,18 @@ def write_if_changed(path: Path, text: str) -> None:
 def extension_tables(entities, services):
     """The extensions' entities the shared YAML declares and their services, as the simulator announces them
     (sim/port/sim.cpp): appended to zilloscope_config.h."""
-    from esphome.components.zilloscope import registry
+    from esphome.components.zilloscope import extension as extension_module, registry
 
     rows = []
     for extension, entity, config in entities:
+        name = str(config.get('name', entity.key))
         options = ", ".join(cpp_string(str(option)) for option in entity.options)
         unit = str(config.get("unit_of_measurement", entity.unit) or "")
         accuracy = int(config.get("accuracy_decimals", entity.accuracy_decimals))
         rows.append(
             f"      {{{cpp_string(extension)}, {cpp_string(entity.key)}, {registry.ENTITY_PLATFORMS.index(entity.platform)}, "
-            f"{cpp_string(str(config.get('name', entity.key)))}, {cpp_string(str(config.get('icon', '') or ''))}, "
+            f"{cpp_string(name)}, {cpp_string(extension_module.entity_object_id(name))}, "
+            f"{cpp_string(str(config.get('icon', '') or ''))}, "
             f"{cpp_string(str(config.get('entity_category') or ''))}, {cpp_string(unit)}, "
             f"{cpp_string(str(config.get('device_class') or ''))}, {float(entity.min)!r}f, {float(entity.max)!r}f, {float(entity.step)!r}f, "
             f"{accuracy}, {{{options}}}, {entity.max_length}, {'true' if entity.setting else 'false'}, "
@@ -315,12 +317,13 @@ def extension_tables(entities, services):
 namespace zilloscope_config {{
 
 // The extensions' entities the shared YAML declares (registry.configured_entities), by extension then as declared:
-// the platform is registry.ENTITY_PLATFORMS's index. A declared setting (registry.Entity.setting) has its first value
-// and its version (settings_store.h).
+// the platform is registry.ENTITY_PLATFORMS's index; the object id is the device's, made by ESPHome's rule from the name
+// (extension.entity_object_id). A declared setting (registry.Entity.setting) has its first value and its version
+// (settings_store.h).
 struct ExtensionEntity {{
   const char *extension, *key;
   int platform;
-  const char *name, *icon, *category, *unit, *device_class;
+  const char *name, *object_id, *icon, *category, *unit, *device_class;
   float min, max, step;
   int accuracy_decimals;
   std::vector<const char *> options;

@@ -128,3 +128,11 @@ async def to_code(parent, full):
 def entity_name(config, entity):
     """An entity's name as the YAML gives it (the simulator makes its object id from it)."""
     return str(config.get(CONF_NAME, entity.key))
+
+
+def entity_object_id(name):
+    """The object id the device gives an entity of this name (ESPHome's own rule: snake case, then every character
+    outside [a-zA-Z0-9-_] as "_"), for the simulator, which announces the same entities (tools/gen_config.py)."""
+    from esphome.core.entity_helpers import get_base_entity_object_id
+
+    return get_base_entity_object_id(name, None)
