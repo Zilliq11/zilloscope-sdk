@@ -52,6 +52,7 @@ struct FlightsSky {
   int previous_card{-1};     // during a transition, the one leaving (an index in cards; -1: none)
   uint32_t card_elapsed_ms{0};  // since the transition began (while previous_card >= 0)
   uint64_t card_shown_ms{0};    // since the card shown came on screen (where a scrolling text starts)
+  uint32_t dwell_ms{0};         // each card's time on screen (the one leaving came on screen dwell_ms earlier)
   uint32_t transition_ms{0};
   Transition transition{Transition::CUT};
   WallClock clock;

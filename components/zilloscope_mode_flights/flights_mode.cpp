@@ -52,6 +52,7 @@ const FlightsSky &FlightsMode::sky(uint64_t now_ms, const WallClock &clock, cons
   sky.card = sky.previous_card = -1;
   sky.card_elapsed_ms = 0;
   sky.card_shown_ms = 0;
+  sky.dwell_ms = dwell_ms_;
   sky.transition_ms = transition_ms_;
   sky.transition = transition_;
   sky.clock = clock;

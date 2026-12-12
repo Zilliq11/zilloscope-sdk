@@ -18,5 +18,7 @@ constexpr zilloscope::Rgb kDimKhaki = zilloscope::Rgb::hex(0x4a5a32);
 
 // The colour line, full width, `height` rows from `y`, scrolling.
 void draw_color_line(zilloscope::Canvas &canvas, int y, int height, uint64_t now_ms);
+// The same over the columns x to x + width - 1 only (its colours where the full line has them).
+void draw_color_line(zilloscope::Canvas &canvas, int x, int y, int width, int height, uint64_t now_ms);
 
 }  // namespace megazillo

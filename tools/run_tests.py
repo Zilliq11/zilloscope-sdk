@@ -76,6 +76,12 @@ WITNESSES = [
     # Its media mode (its view megazillo_media).
     ("megazillo", "projects/megazillo/esphome/devices/megazillo.yaml",
      "projects/megazillo/tests/witness/media.txt", "projects/megazillo/tests/witness/megazillo-media.witness"),
+    # Its flights mode (its view megazillo_flights): the radar and the cards together, then each alone.
+    ("megazillo", "projects/megazillo/esphome/devices/megazillo.yaml",
+     "projects/megazillo/tests/witness/flights.txt", "projects/megazillo/tests/witness/megazillo-flights.witness"),
+    ("megazillo_flights_alone", "projects/megazillo/tests/witness/flights-alone/megazillo.yaml",
+     "projects/megazillo/tests/witness/flights-alone/flights.txt",
+     "projects/megazillo/tests/witness/flights-alone/megazillo.witness"),
     ("zillominee", "projects/zillominee/esphome/devices/zillominee.yaml",
      "projects/zillominee/tests/witness/scenario.txt", "projects/zillominee/tests/witness/zillominee.witness"),
     # Its media mode (its view zillominee_media).

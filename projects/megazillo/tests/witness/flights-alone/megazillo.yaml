@@ -1,0 +1,33 @@
+# Megazillo's flights view in its two other layouts, for the pixel witness (tests/witness_test.cpp,
+# tools/run_tests.py): the radar alone on the whole width (radar), the card alone as a departure board (board); the
+# device's YAML has both together. Not a device: only its configuration is generated.
+external_components:
+  - source: { type: local, path: ../../../../../components }  # the core
+  - source: { type: local, path: ../../../esphome/components }  # megazillo_screens, megazillo_effects
+
+zilloscope:
+  project: megazillo
+  display_id: matrix
+  time_id: ha_time
+  width: 192
+  height: 64
+  default_mode: radar
+  screens:
+    splash: megazillo_splash
+    waiting: megazillo_waiting
+    notification: megazillo_notification
+    ota: megazillo_ota
+    stream_waiting: megazillo_stream_waiting
+    stream_remote: megazillo_stream_remote
+    offline: megazillo_offline
+  seed: 0x4D5A4C4F
+
+zilloscope_mode:
+  - platform: zilloscope_mode_flights
+    name: radar
+    view: { type: megazillo_flights, card: false }
+  - platform: zilloscope_mode_flights
+    name: board
+    view: { type: megazillo_flights, radar: false }
+    dwell: 4s
+    transition: slide_left
