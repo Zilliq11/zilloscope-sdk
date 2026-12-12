@@ -10,6 +10,7 @@
 #include <map>
 
 #include "frame.h"
+#include "zilloscope/bytes.h"
 #include "zilloscope/hash.h"
 #include "noise.h"
 #include "proto.h"
@@ -165,17 +166,12 @@ Connection *find(int id) {
 
 int id_of(const Connection &c) { return int(&c - g_connections); }
 
-void write_be16(uint8_t *out, size_t value) {
-  out[0] = uint8_t(value >> 8);
-  out[1] = uint8_t(value);
-}
-
 // A frame of the handshake, in clear.
 void send_noise_frame(Connection &c, const uint8_t *body, size_t length) {
   const size_t start = c.out.size();
   c.out.resize(start + kNoiseFrameHeader + length);
   c.out[start] = 0x01;
-  write_be16(&c.out[start + 1], length);
+  zilloscope::store_be16(&c.out[start + 1], uint16_t(length));
   std::memcpy(&c.out[start + kNoiseFrameHeader], body, length);
 }
 
@@ -200,9 +196,9 @@ void send(Connection &c, uint32_t type, const ProtoWriter &message) {
     c.out.resize(start + kNoiseFrameHeader + body);
     uint8_t *out = &c.out[start];
     out[0] = 0x01;
-    write_be16(out + 1, body);
-    write_be16(out + kNoiseFrameHeader, type);
-    write_be16(out + kNoiseFrameHeader + 2, length);
+    zilloscope::store_be16(out + 1, uint16_t(body));
+    zilloscope::store_be16(out + kNoiseFrameHeader, uint16_t(type));
+    zilloscope::store_be16(out + kNoiseFrameHeader + 2, uint16_t(length));
     if (length > 0)
       std::memcpy(out + kNoiseFrameHeader + kNoiseMessageHeader, message.data(), length);
     c.send.seal(out + kNoiseFrameHeader, kNoiseMessageHeader + length);

@@ -2,8 +2,8 @@
 // Bytes read and written in order, the one way the core does it: the web channel's messages, a live effect's
 // snapshot and its sensed values, the pictures the decoders read (held whole, or read as they download), the
 // operations of paint, the packets of E1.31. Numbers in little-endian order unless their name says big endian
-// (load_be16, load_be32: the formats that are, PNG, JPEG, E1.31); floats bit for bit. No byte is read nor written by
-// hand elsewhere in the core.
+// (load_be16, load_be32: the formats that are, PNG, JPEG, E1.31, the native API's frames); floats bit for bit. No byte
+// is read nor written by hand elsewhere in the core, nor in the simulator (sim/).
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -20,6 +20,18 @@ inline uint32_t load_le32(const uint8_t *p) {
 }
 inline uint32_t load_be32(const uint8_t *p) {
   return uint32_t(p[0]) << 24 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 8 | uint32_t(p[3]);
+}
+
+// Numbers written in place, into bytes known to be there (a header filled after its body: the simulator's native API).
+inline void store_be16(uint8_t *p, uint16_t value) {
+  p[0] = uint8_t(value >> 8);
+  p[1] = uint8_t(value);
+}
+inline void store_le32(uint8_t *p, uint32_t value) {
+  p[0] = uint8_t(value);
+  p[1] = uint8_t(value >> 8);
+  p[2] = uint8_t(value >> 16);
+  p[3] = uint8_t(value >> 24);
 }
 
 // Bytes read as they come (a download): read() puts up to `max` bytes in `buffer` and returns how many, 0 at the end

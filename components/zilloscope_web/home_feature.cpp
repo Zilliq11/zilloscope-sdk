@@ -9,17 +9,6 @@
 
 namespace zilloscope {
 
-namespace {
-
-std::string json_list(const std::vector<std::string> &items) {
-  std::string out = "[";
-  for (size_t i = 0; i < items.size(); i++)
-    out += (i ? "," : "") + web_json_string(items[i]);
-  return out + "]";
-}
-
-}  // namespace
-
 bool HomeFeature::attach(WebApi &api, std::function<Controller *()> controller, Hooks hooks) {
   this->api_ = &api;
   this->controller_ = std::move(controller);
@@ -48,7 +37,7 @@ std::string HomeFeature::info() const {
              ",\"value\":" + std::to_string(kNotificationTypeValues[i]) + "}";
   types += "]";
   return "{\"project\":" + web_json_string(this->hooks_.project) + ",\"modes\":" + modes +
-         ",\"effects\":" + json_list(c != nullptr ? c->effects() : std::vector<std::string>{}) +
+         ",\"effects\":" + web_json_list(c != nullptr ? c->effects() : std::vector<std::string>{}) +
          ",\"notification_types\":" + types + ",\"mirror\":" + (this->hooks_.mirror ? "true" : "false") + "}";
 }
 

@@ -3,6 +3,7 @@
 #include <cstring>
 
 #include "hal/hal.h"
+#include "zilloscope/bytes.h"
 
 namespace {
 
@@ -152,7 +153,8 @@ void NoiseResponder::begin(const uint8_t* hello, size_t helloLength, const uint8
   memcpy(chainingKey_, hash_, kHashSize);
 
   // MixHash(prologue)
-  const uint8_t length[2] = {static_cast<uint8_t>(helloLength >> 8), static_cast<uint8_t>(helloLength)};
+  uint8_t length[2];
+  zilloscope::store_be16(length, static_cast<uint16_t>(helloLength));
   hal::sha256Begin();
   hal::sha256Update(hash_, kHashSize);
   hal::sha256Update(reinterpret_cast<const uint8_t*>(kPrologue), sizeof(kPrologue) - 1);

@@ -167,6 +167,12 @@ void test_bytes() {
   Bytes long_name;
   zilloscope::ByteWriter(long_name).text(std::string(300, 'x'));
   check(long_name.size() == 256 && long_name[0] == 255, "bytes: a text cut at 255 bytes");
+  uint8_t in_place[6] = {};
+  zilloscope::store_be16(in_place, 0x0102);
+  zilloscope::store_le32(in_place + 2, 0x06050403);
+  check(Bytes(in_place, in_place + 6) == Bytes{1, 2, 3, 4, 5, 6}, "bytes: written in place");
+  check(zilloscope::load_be16(in_place) == 0x0102 && zilloscope::load_le32(in_place + 2) == 0x06050403,
+        "bytes: read back in place");
 }
 
 void test_http_frame() {
@@ -189,6 +195,8 @@ void test_json_string() {
   check(web_json_string(std::string("t\tn\n\x01", 5)) == "\"t\\u0009n\\u000a\\u0001\"", "json: control characters");
   check(web_json_string("Caf\xc3\xa9 \xe2\x80\x94 \x7f") == "\"Caf\xc3\xa9 \xe2\x80\x94 \x7f\"",
         "json: UTF-8 and DEL as they are");
+  check(zilloscope::web_json_list({}) == "[]", "json: an empty list");
+  check(zilloscope::web_json_list({"a", "b\"\n"}) == "[\"a\",\"b\\\"\\u000a\"]", "json: a list, each string escaped");
 }
 
 void test_info() {

@@ -15,7 +15,9 @@
 #include <string>
 
 #include "../api/api_server.h"
+#include "../common.h"
 #include "../lab.h"
+#include "zilloscope/bytes.h"
 #include "zilloscope/core_entities.h"
 #include "zilloscope_clock/clock_extension.h"
 #include "zilloscope_config.h"
@@ -32,6 +34,8 @@
 
 using zilloscope::Controller;
 using zilloscope::ControllerConfig;
+using zilloscope::web_json_list;  // the JSON of the web channel (zilloscope_web/protocol.h), the page's too
+using zilloscope::web_json_string;
 
 namespace {
 
@@ -109,26 +113,19 @@ bool g_paint_attached = false;
 std::vector<uint8_t> g_web_out;
 constexpr size_t kWebOutLimit = 256 * 1024;
 
-void web_append_u32(std::vector<uint8_t> &out, uint32_t value) {
-  for (int i = 0; i < 4; i++)
-    out.push_back(uint8_t(value >> (8 * i)));
-}
-
 void setup_web() {
   g_web.set_size(g_config.width, g_config.height);
   g_web.set_sender([](zilloscope::WebClient to, zilloscope::WebClient except, std::vector<uint8_t> &&message) {
     if (to == kPageClient) {
       if (g_live_out.size() > kWebOutLimit)
         g_live_out.clear();
-      web_append_u32(g_live_out, uint32_t(message.size()));
+      zilloscope::ByteWriter(g_live_out).u32(uint32_t(message.size()));
       g_live_out.insert(g_live_out.end(), message.begin(), message.end());
       return;
     }
     if (g_web_out.size() > kWebOutLimit)
       g_web_out.clear();
-    web_append_u32(g_web_out, uint32_t(to));
-    web_append_u32(g_web_out, uint32_t(except));
-    web_append_u32(g_web_out, uint32_t(message.size()));
+    zilloscope::ByteWriter(g_web_out).u32(uint32_t(to)).u32(uint32_t(except)).u32(uint32_t(message.size()));
     g_web_out.insert(g_web_out.end(), message.begin(), message.end());
   });
   zilloscope::HomeFeature::Hooks hooks;
@@ -212,41 +209,6 @@ uint32_t g_ha_epoch = 0;     // last time given by Home Assistant
 uint32_t g_ha_epoch_at = 0;  // g_now_ms when it was given
 std::vector<uint8_t> g_api_buffer;
 
-std::string escape(const std::string &text) {
-  std::string out;
-  for (char c : text) {
-    if (c == '"' || c == '\\')
-      out += '\\';
-    out += c;
-  }
-  return out;
-}
-
-std::string json_list(const std::vector<std::string> &items) {
-  std::string out = "[";
-  for (size_t i = 0; i < items.size(); i++)
-    out += (i ? ",\"" : "\"") + escape(items[i]) + "\"";
-  return out + "]";
-}
-
-// A JSON string of any text (an entity's value may hold line breaks).
-std::string json_string(const std::string &text) {
-  std::string out = "\"";
-  for (char c : text) {
-    if (c == '"' || c == '\\') {
-      out += '\\';
-      out += c;
-    } else if (static_cast<unsigned char>(c) < 0x20) {
-      char code[8];
-      std::snprintf(code, sizeof(code), "\\u%04x", unsigned(c));
-      out += code;
-    } else {
-      out += c;
-    }
-  }
-  return out + "\"";
-}
-
 // The extensions' entities the YAML declares, the core's excepted, for the page (zs_describe): by extension then as declared, the platform
 // by its name (registry.ENTITY_PLATFORMS), a setting's bounds or options.
 std::string extension_entities_json() {
@@ -261,11 +223,11 @@ std::string extension_entities_json() {
     char bounds[96];
     std::snprintf(bounds, sizeof(bounds), "\"min\":%g,\"max\":%g,\"step\":%g", double(declared.min),
                   double(declared.max), double(declared.step));
-    out += std::string(first ? "" : ",") + "{\"extension\":" + json_string(declared.extension) +
-           ",\"key\":" + json_string(declared.key) + ",\"platform\":\"" + kPlatforms[declared.platform] +
-           "\",\"name\":" + json_string(declared.name) + ",\"unit\":" + json_string(declared.unit) +
+    out += std::string(first ? "" : ",") + "{\"extension\":" + web_json_string(declared.extension) +
+           ",\"key\":" + web_json_string(declared.key) + ",\"platform\":\"" + kPlatforms[declared.platform] +
+           "\",\"name\":" + web_json_string(declared.name) + ",\"unit\":" + web_json_string(declared.unit) +
            ",\"setting\":" + (declared.setting ? "true" : "false") + "," + bounds +
-           ",\"options\":" + json_list(options) + "}";
+           ",\"options\":" + web_json_list(options) + "}";
     first = false;
   }
   return out + "]";
@@ -278,8 +240,8 @@ std::string extension_values_json() {
   for (const auto &linked : g_extension_entities) {
     if (linked.extension == zilloscope::kCoreExtension)
       continue;
-    out += std::string(first ? "" : ",") + json_string(linked.extension + "." + linked.key) + ":" +
-           json_string(linked.value);
+    out += std::string(first ? "" : ",") + web_json_string(linked.extension + "." + linked.key) + ":" +
+           web_json_string(linked.value);
     first = false;
   }
   return out + "}";
@@ -360,10 +322,7 @@ static std::string event_value(const std::string &value) {
 
 // 0 if the compiled configuration is refused (a registration missing on the C++ side).
 EMSCRIPTEN_KEEPALIVE int zs_init() {
-  zilloscope_config::register_types(g_registry);
-  zilloscope_config::register_lab_types(g_registry);  // the test bench's other types (not the device's)
-  g_controller.reset(new Controller(g_config, g_registry));
-  zilloscope_config::configure(*g_controller);
+  g_controller = zilloscope::make_controller(g_registry, g_config);
   setup_web();
   const bool ready = g_controller->ready();
   g_publish_paused = false;
@@ -490,17 +449,7 @@ EMSCRIPTEN_KEEPALIVE int zs_init() {
 // The PC's local time, and its offset from UTC in minutes (published to the mirrors).
 EMSCRIPTEN_KEEPALIVE void zs_set_time(int year, int month, int day, int weekday, int hour, int minute, int second,
                                       int utc_offset_min) {
-  zilloscope::WallClock clock;
-  clock.utc_offset_min = int16_t(utc_offset_min);
-  clock.valid = true;
-  clock.year = int16_t(year);
-  clock.month = int8_t(month);
-  clock.day = int8_t(day);
-  clock.weekday = int8_t(weekday);
-  clock.hour = int8_t(hour);
-  clock.minute = int8_t(minute);
-  clock.second = int8_t(second);
-  g_controller->set_time(clock);
+  g_controller->set_time(zilloscope::wall_clock(year, month, day, weekday, hour, minute, second, utc_offset_min));
 }
 
 // One frame: dt_ms of monotonic time for the API, epoch_ms (the PC clock, NTP) for the display steps.
@@ -764,12 +713,12 @@ namespace {
 std::string setup_json() {
   std::string live;
   for (const auto &value : g_controller->setup_live())
-    live += std::string(live.empty() ? "" : ",") + json_string(value.first) + ":" + json_string(value.second);
+    live += std::string(live.empty() ? "" : ",") + web_json_string(value.first) + ":" + web_json_string(value.second);
   std::string states;
   for (const std::string &name : g_controller->setup_procedures())
-    states += std::string(states.empty() ? "" : ",") + json_string(name) + ":" +
-              json_string(g_controller->setup_state(name));
-  return "{\"extension\":" + json_string(g_controller->setup_extension()) +
+    states += std::string(states.empty() ? "" : ",") + web_json_string(name) + ":" +
+              web_json_string(g_controller->setup_state(name));
+  return "{\"extension\":" + web_json_string(g_controller->setup_extension()) +
          ",\"step\":" + std::to_string(g_controller->setup_step()) +
          ",\"ready\":" + (g_controller->setup_ready() ? "true" : "false") + ",\"live\":{" + live +
          "},\"states\":{" + states + "}}";
@@ -794,11 +743,12 @@ EMSCRIPTEN_KEEPALIVE const char *zs_describe() {
     }
     out += "]}";
   }
-  out += "],\"modes\":" + json_list(g_controller->modes()) + ",\"effects\":" + json_list(g_controller->effects()) +
+  out += "],\"modes\":" + web_json_list(g_controller->modes()) +
+         ",\"effects\":" + web_json_list(g_controller->effects()) +
          ",\"width\":" + std::to_string(zs_width()) + ",\"height\":" + std::to_string(zs_height()) +
-         ",\"project\":\"" + escape(zilloscope_config::kProject) + "\",\"fingerprint\":\"" +
-         zilloscope_config::kFingerprint + "\",\"inputs\":" + json_list(input_keys()) +
-         ",\"capabilities\":" + json_list(capability_names(g_controller->capabilities_enabled())) +
+         ",\"project\":" + web_json_string(zilloscope_config::kProject) + ",\"fingerprint\":\"" +
+         zilloscope_config::kFingerprint + "\",\"inputs\":" + web_json_list(input_keys()) +
+         ",\"capabilities\":" + web_json_list(capability_names(g_controller->capabilities_enabled())) +
          ",\"extension_entities\":" + extension_entities_json() + "}";
   g_json = out;
   return g_json.c_str();
@@ -808,15 +758,15 @@ EMSCRIPTEN_KEEPALIVE const char *zs_describe() {
 EMSCRIPTEN_KEEPALIVE const char *zs_status() {
   char power[16];
   std::snprintf(power, sizeof(power), "%.1f", g_controller->estimated_power_w());
-  g_json = std::string("{\"state\":\"") + zilloscope::state_name(g_controller->state()) + "\",\"mode\":\"" +
-           escape(g_controller->mode()) + "\",\"effect\":\"" + escape(g_controller->effect()) +
-           "\",\"brightness\":" + std::to_string(g_controller->brightness()) + ",\"brightness_percent\":" +
+  g_json = std::string("{\"state\":\"") + zilloscope::state_name(g_controller->state()) + "\",\"mode\":" +
+           web_json_string(g_controller->mode()) + ",\"effect\":" + web_json_string(g_controller->effect()) +
+           ",\"brightness\":" + std::to_string(g_controller->brightness()) + ",\"brightness_percent\":" +
            std::to_string(int(std::lround(g_controller->brightness_percent()))) + ",\"display_on\":" +
            (g_controller->display_on() ? "true" : "false") + ",\"power_w\":" + power +
            ",\"queue\":" + std::to_string(g_controller->pending_notifications()) +
            ",\"mirrorable\":" + (g_controller->mirrorable() ? "true" : "false") +
            ",\"live_followable\":" + (g_controller->live_followable() ? "true" : "false") +
-           ",\"capabilities\":" + json_list(capability_names(g_controller->capabilities_present())) +
+           ",\"capabilities\":" + web_json_list(capability_names(g_controller->capabilities_present())) +
            ",\"extension_values\":" + extension_values_json() + ",\"setup\":" + setup_json() + "}";
   return g_json.c_str();
 }

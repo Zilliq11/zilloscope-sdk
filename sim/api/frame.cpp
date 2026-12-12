@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "noise.h"
+#include "zilloscope/bytes.h"
 
 namespace {
 
@@ -85,8 +86,8 @@ size_t FrameReader::sessionBody(const uint8_t* bytes, size_t length, Status* sta
       count = std::min<size_t>(count, kNoiseMessageHeader - bodyReceived_);
       cipher_->openUpdate(slot_, in, count, header_ + bodyReceived_);
       if (bodyReceived_ + count == kNoiseMessageHeader) {
-        type_ = static_cast<uint32_t>(header_[0] << 8 | header_[1]);
-        length_ = static_cast<uint32_t>(header_[2] << 8 | header_[3]);
+        type_ = zilloscope::load_be16(header_);
+        length_ = zilloscope::load_be16(header_ + 2);
         // Nothing decrypted is trusted yet, but a length past the body ends it all the same.
         if (length_ > encrypted - kNoiseMessageHeader) {
           *status = fail(Failure::MessageLength);

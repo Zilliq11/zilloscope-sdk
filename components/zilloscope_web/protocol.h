@@ -159,6 +159,8 @@ class WebApi {
 
 // A JSON string, for the features' JSON payloads: quotes, backslashes and control characters escaped.
 std::string web_json_string(const std::string &text);
+// A JSON list of strings, each as web_json_string writes it.
+std::string web_json_list(const std::vector<std::string> &items);
 
 // What /zilloscope/info says of a display, the first thing its page reads (web/embed/src/channel.ts, Info): the
 // device's binding and the simulator serve the same document. The size, the protocol version and the features come

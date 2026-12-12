@@ -2,6 +2,8 @@
 
 #include <cstring>
 
+#include "zilloscope/bytes.h"
+
 ProtoWriter::ProtoWriter(uint8_t* buffer, size_t capacity) : buffer_(buffer), capacity_(capacity) {}
 
 void ProtoWriter::raw(const void* bytes, size_t length) {
@@ -56,13 +58,8 @@ void ProtoWriter::boolField(uint32_t field, bool value) {
 }
 
 void ProtoWriter::fixed32Field(uint32_t field, uint32_t value) {
-  // Little endian on the wire, whatever the host
-  const uint8_t bytes[4] = {
-    static_cast<uint8_t>(value),
-    static_cast<uint8_t>(value >> 8),
-    static_cast<uint8_t>(value >> 16),
-    static_cast<uint8_t>(value >> 24),
-  };
+  uint8_t bytes[4];  // little endian on the wire, whatever the host
+  zilloscope::store_le32(bytes, value);
   tag(field, ProtoReader::Fixed32);
   raw(bytes, sizeof(bytes));
 }
@@ -142,10 +139,9 @@ bool ProtoReader::next() {
         break;
       }
       bytes_ = data_ + position_;
-      value_ = 0;
-      for (size_t i = 0; i < size; i++) {
-        value_ |= static_cast<uint64_t>(bytes_[i]) << (8 * i);
-      }
+      value_ = zilloscope::load_le32(bytes_);
+      if (size == 8)
+        value_ |= static_cast<uint64_t>(zilloscope::load_le32(bytes_ + 4)) << 32;
       position_ += size;
       break;
     }

@@ -155,6 +155,13 @@ std::string web_json_string(const std::string &text) {
   return out + "\"";
 }
 
+std::string web_json_list(const std::vector<std::string> &items) {
+  std::string out = "[";
+  for (size_t i = 0; i < items.size(); i++)
+    out += (i ? "," : "") + web_json_string(items[i]);
+  return out + "]";
+}
+
 std::string web_info_json(const WebApi &api, const WebInfo &info) {
   std::string json = "{\"name\":" + web_json_string(info.name) +
                      ",\"protocol\":" + std::to_string(kWebProtocolVersion) +

@@ -10,6 +10,7 @@
 #include <memory>
 #include <string>
 
+#include "../common.h"
 #include "../lab.h"
 #include "zilloscope/hash.h"
 #include "zilloscope_web/live_feature.h"
@@ -37,10 +38,7 @@ EMSCRIPTEN_KEEPALIVE int zsm_abi() { return 4; }  // 2: zsm_tick_budget; 3: zsm_
 
 // 0 if the compiled configuration is refused (a registration missing on the C++ side).
 EMSCRIPTEN_KEEPALIVE int zsm_init() {
-  zilloscope_config::register_types(g_registry);
-  zilloscope_config::register_lab_types(g_registry);  // the test bench's other types (not the device's)
-  g_controller.reset(new Controller(g_config, g_registry));
-  zilloscope_config::configure(*g_controller);
+  g_controller = zilloscope::make_controller(g_registry, g_config);
   g_controller->setup();
   g_controller->set_mirror_mode();
   return g_controller->ready() ? 1 : 0;
@@ -71,17 +69,7 @@ EMSCRIPTEN_KEEPALIVE void zsm_input(const char *key, const char *value) { g_cont
 // media mode's position, the tiles mode's countdowns) turn the time back into UTC with it, as the device does.
 EMSCRIPTEN_KEEPALIVE void zsm_set_time(int year, int month, int day, int weekday, int hour, int minute, int second,
                                        int utc_offset_min) {
-  zilloscope::WallClock clock;
-  clock.valid = true;
-  clock.utc_offset_min = int16_t(utc_offset_min);
-  clock.year = int16_t(year);
-  clock.month = int8_t(month);
-  clock.day = int8_t(day);
-  clock.weekday = int8_t(weekday);
-  clock.hour = int8_t(hour);
-  clock.minute = int8_t(minute);
-  clock.second = int8_t(second);
-  g_controller->set_time(clock);
+  g_controller->set_time(zilloscope::wall_clock(year, month, day, weekday, hour, minute, second, utc_offset_min));
 }
 
 // Renders the step of epoch_ms (the viewer's clock). Returns the step index.
