@@ -1,3 +1,4 @@
+#include "../zilloscope_fx/hot.h"  // first: -O2 in a -Os firmware
 #include "flights_view.h"
 
 #include <cstdio>
@@ -222,19 +223,26 @@ constexpr Point kLightPoints[] = {{158, 0},   {123, -28},  {-35, -32},  {-158, -
                                   {79, -4},   {169, -53},  {183, -53},  {183, 53},   {169, 53}};
 constexpr Shape kLight[] = {{0, 7, kSkin}, {7, 4, Rgb()}, {11, 4, kWing}, {15, 4, kGlass}, {19, 4, kEngine}};
 
-// Whether (x, y) is inside the polygon (even-odd), in integers.
-bool inside(const Point *points, int count, int x, int y) {
-  bool in = false;
+// The polygon's spans on the row `ly` (sixteenths), sorted, into `spans`; their number. The local x inside are those
+// with spans[i] < x <= spans[i + 1], i even: even-odd, a point inside when an odd number of edges cross its row
+// beyond it (each edge's crossing the last x before it, so that the test stays in integers).
+int row_spans(const Point *points, int count, int ly, int *spans) {
+  int n = 0;
   for (int i = 0, j = count - 1; i < count; j = i++) {
     const int xi = points[i].x, yi = points[i].y, xj = points[j].x, yj = points[j].y;
-    if ((yi > y) == (yj > y))
+    if ((yi > ly) == (yj > ly))
       continue;
-    // x < xi + (xj - xi) * (y - yi) / (yj - yi)
-    const int den = yj - yi, num = (xj - xi) * (y - yi), lhs = (x - xi) * den;
-    if (den > 0 ? lhs < num : lhs > num)
-      in = !in;
+    int num = (xj - xi) * (ly - yi), den = yj - yi;
+    if (den < 0)
+      num = -num, den = -den;
+    // x < xi + num / den  <=>  x <= xi + ceil(num / den) - 1
+    const int t = xi - int(floor_div(-num, den)) - 1;
+    int k = n++;
+    for (; k > 0 && spans[k - 1] > t; k--)
+      spans[k] = spans[k - 1];
+    spans[k] = t;
   }
-  return in;
+  return n;
 }
 
 struct Box {
@@ -242,7 +250,8 @@ struct Box {
 };
 
 // The aircraft at (cx, cy) (sixteenths), nose to the right (or the left), each pixel of rows 0 to `rows` - 1 the
-// average of its 16 samples over what was there.
+// average of its 4 x 4 samples over what was there; a sample takes the colour of the last shape that holds it. Each
+// row of samples is filled by spans, shape after shape (the ESP32 could not afford a test per sample and shape).
 void draw_shapes(Canvas &canvas, const Point *points, const Shape *shapes, int count, Rgb band, int cx, int cy,
                  bool right, int rows) {
   Box boxes[16];
@@ -264,30 +273,48 @@ void draw_shapes(Canvas &canvas, const Point *points, const Shape *shapes, int c
       py1 = int(floor_div(cy + all.y1, 16));
   px0 = px0 < 0 ? 0 : px0, px1 = px1 >= kW ? kW - 1 : px1;
   py0 = py0 < 0 ? 0 : py0, py1 = py1 >= rows ? rows - 1 : py1;
-  for (int y = py0; y <= py1; y++)
-    for (int x = px0; x <= px1; x++) {
-      int r = 0, g = 0, b = 0, hit = 0;
-      for (int sy = 0; sy < 4; sy++)
-        for (int sx = 0; sx < 4; sx++) {
-          const int X = x * 16 + sx * 4 + 2, Y = y * 16 + sy * 4 + 2;
-          const int lx = right ? X - cx : cx - X, ly = Y - cy;
-          for (int k = count - 1; k >= 0; k--) {
-            const Box &bb = boxes[k];
-            if (lx < bb.x0 || lx > bb.x1 || ly < bb.y0 || ly > bb.y1)
-              continue;
-            if (!inside(points + shapes[k].first, shapes[k].count, lx, ly))
-              continue;
-            const Rgb c = shapes[k].color == Rgb() ? band : shapes[k].color;
-            r += c.r, g += c.g, b += c.b, hit++;
-            break;
-          }
+  if (px0 > px1 || py0 > py1)
+    return;
+  const int columns = (px1 - px0 + 1) * 4;  // the samples of a row: x = (px0 * 4 + c) * 4 + 2
+  int8_t shape_at[kW * 4];
+  int r[kW], g[kW], b[kW], hit[kW];
+  int spans[16];
+  for (int y = py0; y <= py1; y++) {
+    for (int x = px0; x <= px1; x++)
+      r[x] = g[x] = b[x] = hit[x] = 0;
+    for (int sy = 0; sy < 4; sy++) {
+      const int ly = y * 16 + sy * 4 + 2 - cy;
+      std::memset(shape_at, -1, size_t(columns));
+      for (int k = 0; k < count; k++) {
+        if (ly < boxes[k].y0 || ly > boxes[k].y1)
+          continue;
+        const int n = row_spans(points + shapes[k].first, shapes[k].count, ly, spans);
+        for (int i = 0; i + 1 < n; i += 2) {
+          // The screen's x of the span (inclusive): a < x - cx <= b to the right, a < cx - x <= b to the left.
+          const int lo = right ? cx + spans[i] + 1 : cx - spans[i + 1];
+          const int hi = right ? cx + spans[i + 1] : cx - spans[i] - 1;
+          int c0 = int(-floor_div(-(lo - 2), 4)) - px0 * 4, c1 = int(floor_div(hi - 2, 4)) - px0 * 4;
+          c0 = c0 < 0 ? 0 : c0, c1 = c1 >= columns ? columns - 1 : c1;
+          for (int c = c0; c <= c1; c++)
+            shape_at[c] = int8_t(k);
         }
-      if (hit == 0)
+      }
+      for (int c = 0; c < columns; c++) {
+        if (shape_at[c] < 0)
+          continue;
+        const Rgb color = shapes[shape_at[c]].color == Rgb() ? band : shapes[shape_at[c]].color;
+        const int x = px0 + c / 4;
+        r[x] += color.r, g[x] += color.g, b[x] += color.b, hit[x]++;
+      }
+    }
+    for (int x = px0; x <= px1; x++) {
+      if (hit[x] == 0)
         continue;
       const Rgb under = canvas.get(x, y);
-      canvas.set(x, y, Rgb(uint8_t((under.r * (16 - hit) + r) / 16), uint8_t((under.g * (16 - hit) + g) / 16),
-                           uint8_t((under.b * (16 - hit) + b) / 16)));
+      canvas.set(x, y, Rgb(uint8_t((under.r * (16 - hit[x]) + r[x]) / 16), uint8_t((under.g * (16 - hit[x]) + g[x]) / 16),
+                           uint8_t((under.b * (16 - hit[x]) + b[x]) / 16)));
     }
+  }
 }
 
 // The night sky above the ground: a dark gradient and five faint stars (placed by a hash, the same at every step).

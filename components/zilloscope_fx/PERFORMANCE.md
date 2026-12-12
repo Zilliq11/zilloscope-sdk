@@ -219,6 +219,7 @@ Measured on the test board, before -> after (the Zillominee, `-Os` then `hot.h`)
 | plasma neon | 16 ms | 4.8 ms | tables of the waves of x, of y and of x + y (three of the field's four terms) |
 | aurora | 16 ms | 7.6 ms | the sky per sample row; `hot.h` |
 | aquarium, plasma rainbow | 8.6, 4.7 ms | 3.4, 2.0 ms | `fx::floor`; `hot.h` |
+| the Zillominee's flyover (flights mode, an aircraft of 16 polygons, 4 x 4 samples per pixel) | 15.3 ms | 4.1 ms | each row of samples filled by spans, shape after shape (the edges' crossings of the row, in integers), instead of a point-in-polygon test per sample and shape; `hot.h` |
 
 ### Approximations: tried, not kept
 
