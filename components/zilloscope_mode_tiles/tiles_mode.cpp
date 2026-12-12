@@ -235,10 +235,8 @@ RotationForced TilesMode::forced_(uint64_t now_ms, const Inputs &inputs, const s
 void TilesMode::fill_(TileItem &out, int index, uint64_t shown_ms, uint8_t position, uint8_t count, uint64_t now_ms,
                       const WallClock &clock, const Inputs &inputs) const {
   // A countdown counts on the wall clock (the step's, the same everywhere), not on the steps' time; none without it.
-  const uint64_t wall_ms =
-      clock.valid ? uint64_t(epoch_seconds(clock.year, clock.month, clock.day, clock.hour, clock.minute, clock.second,
-                                           clock.utc_offset_min)) * 1000
-                  : 0;
+  const int64_t epoch_ms = step_epoch_ms(now_ms, clock);
+  const uint64_t wall_ms = epoch_ms >= 0 ? uint64_t(epoch_ms) : 0;
   auto text_of = [&](const std::string *value, const ValueFormat &format) {
     if (value == nullptr || (format.countdown && !clock.valid))
       return std::string();
