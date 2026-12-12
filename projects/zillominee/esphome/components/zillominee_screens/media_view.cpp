@@ -19,7 +19,7 @@ namespace fx = zilloscope::fx;
 
 namespace {
 
-constexpr Rgb kAmber = Rgb::hex(0xffb030), kKhaki = Rgb::hex(0x9fbf6f), kDimKhaki = Rgb::hex(0x4a5a32);
+using style::kAmber, style::kKhaki, style::kDimKhaki;
 constexpr Rgb kGaugeEmpty = Rgb::hex(0x26301a), kRed = Rgb::hex(0xff2020);
 constexpr Rgb kShine = Rgb::hex(0x9a9a90);
 // The record: centre (17.5, 12) in screen units (pixel x covers x..x+1), radius 11, rows 1 to 22; its label's radius.

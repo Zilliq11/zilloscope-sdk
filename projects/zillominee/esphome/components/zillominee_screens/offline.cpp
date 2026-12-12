@@ -13,8 +13,8 @@ using namespace zilloscope;
 
 namespace {
 
-constexpr Rgb kAmber = Rgb::hex(0xffb030), kKhaki = Rgb::hex(0x9fbf6f), kDimKhaki = Rgb::hex(0x4a5a32);
-constexpr Rgb kMast = Rgb::hex(0x6f8a4a), kRed = Rgb::hex(0xff321e), kWhite = Rgb::hex(0xffffff);
+using style::kAmber, style::kKhaki, style::kDimKhaki, style::kWhite;
+constexpr Rgb kMast = Rgb::hex(0x6f8a4a), kRed = Rgb::hex(0xff321e);
 constexpr Rgb kSpark = Rgb::hex(0xffdc78), kPin = Rgb::hex(0xc8c8c8), kSocket = Rgb::hex(0x3c3c38);
 
 uint8_t level(float k) { return uint8_t(std::lround(std::fmin(1.0f, std::fmax(0.0f, k)) * 255)); }

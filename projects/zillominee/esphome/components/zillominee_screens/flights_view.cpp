@@ -10,6 +10,7 @@
 #include "../zilloscope_fonts/fonts.h"
 #include "../zilloscope_gfx/angle.h"
 #include "../zilloscope_gfx/radar.h"
+#include "style.h"
 #include "../zilloscope_gfx/transition.h"
 
 namespace zillominee {
@@ -19,11 +20,8 @@ using namespace zilloscope;
 namespace {
 
 constexpr int kW = 35, kH = 25;
-constexpr Rgb kAmber = Rgb::hex(0xffb000);
+using style::kAmber, style::kKhaki, style::kDimKhaki, style::kWhite;
 constexpr Rgb kGold = Rgb::hex(0xffcc33);
-constexpr Rgb kKhaki = Rgb::hex(0x9fbf6f);
-constexpr Rgb kDimKhaki = Rgb::hex(0x4a5a32);
-constexpr Rgb kWhite = Rgb::hex(0xffffff);
 constexpr Rgb kRed = Rgb::hex(0xff2a2a);
 constexpr Rgb kOrange = Rgb::hex(0xff8c1a);
 constexpr Rgb kGrey = Rgb::hex(0x8a8a8a);

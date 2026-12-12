@@ -14,8 +14,8 @@ using namespace zilloscope;
 
 namespace {
 
-constexpr Rgb kAmber = Rgb::hex(0xffb030), kKhaki = Rgb::hex(0x9fbf6f), kDimKhaki = Rgb::hex(0x4a5a32);
-constexpr Rgb kDone = Rgb::hex(0x50e66e), kError = Rgb::hex(0xff321e), kWhite = Rgb::hex(0xffffff);
+using style::kAmber, style::kKhaki, style::kDimKhaki, style::kWhite;
+constexpr Rgb kDone = Rgb::hex(0x50e66e), kError = Rgb::hex(0xff321e);
 
 // Linear mix of two colours, f from 0 to 1.
 Rgb blend(Rgb a, Rgb b, float f) {

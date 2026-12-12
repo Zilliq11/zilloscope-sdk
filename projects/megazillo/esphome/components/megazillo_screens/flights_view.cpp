@@ -17,8 +17,6 @@ using namespace zilloscope;
 namespace {
 
 constexpr Rgb kGold = Rgb::hex(0xffcc33);
-constexpr Rgb kWhite = Rgb::hex(0xffffff);
-constexpr Rgb kRed = Rgb::hex(0xff2a2a);
 constexpr Rgb kOrange = Rgb::hex(0xff8c1a);
 constexpr Rgb kGrey = Rgb::hex(0x8a8a8a);
 constexpr Rgb kClimb = Rgb::hex(0x40d860);
@@ -123,12 +121,6 @@ int altitude(Canvas &canvas, int x, int y, const flights::Aircraft &a) {
   return w + 9;
 }
 
-void dots(Canvas &canvas, int x, int y, int count, int current) {
-  if (count < 2)
-    return;
-  for (int i = 0; i < count; i++)
-    canvas.fill_rect(x + i * 4, y, 2, 2, i == current ? kKhaki : kDimKhaki);
-}
 
 // The message of a state without aircraft (nothing when aircraft are shown).
 struct Message {
@@ -365,7 +357,7 @@ void FlightsView::render_both_(Canvas &canvas, const FlightsSky &sky, uint64_t n
            [&](Canvas &target, int x, int y, const FlightsPlane &plane, uint64_t since_ms) {
              small_card(target, scrolled_, x, y, plane, since_ms, now_ms);
            });
-    dots(canvas, 68, 56, int(sky.cards.size()), sky.card);
+    draw_page_dots(canvas, 68, 56, int(sky.cards.size()), sky.card, Align::LEFT);
     Rgb color;
     if (const char *word = trouble(sky, color))
       canvas.text(190, 54, fonts::HUD_5, word, color, 1, Align::RIGHT);
@@ -407,7 +399,7 @@ void FlightsView::render_board_(Canvas &canvas, const FlightsSky &sky, uint64_t 
                                                 uint64_t since_ms) {
     board_card(target, scrolled_, x, y, plane, since_ms, now_ms);
   });
-  dots(canvas, 3, 59, int(sky.cards.size()), sky.card);
+  draw_page_dots(canvas, 3, 59, int(sky.cards.size()), sky.card, Align::LEFT);
   Rgb color;
   if (const char *word = trouble(sky, color))
     canvas.text(w - 3, 57, fonts::HUD_5, word, color, 1, Align::RIGHT);

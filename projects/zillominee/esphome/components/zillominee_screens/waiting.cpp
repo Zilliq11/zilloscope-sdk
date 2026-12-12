@@ -5,6 +5,7 @@
 #include <cstring>
 
 #include "../zillominee_effects/kit.h"
+#include "style.h"
 
 namespace zillominee {
 
@@ -13,7 +14,7 @@ using namespace kit;
 
 namespace {
 
-constexpr Color kAmber = rgb(255, 176, 48), kRed = rgb(255, 40, 20), kDimRed = rgb(70, 10, 5);
+constexpr Color kAmber = rgb(style::kAmberHex), kRed = rgb(255, 40, 20), kDimRed = rgb(70, 10, 5);
 constexpr int kScopeX = 7, kScopeY = 7, kScopeR = 7, kBlips = 3;
 constexpr uint32_t kSweepMs = 3000;
 

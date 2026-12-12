@@ -16,9 +16,6 @@ using namespace zilloscope;
 
 namespace {
 
-constexpr Rgb kGaugeEmpty = Rgb::hex(0x26301a);
-constexpr Rgb kGreen = Rgb::hex(0x40d860);
-constexpr Rgb kWhite = Rgb::hex(0xffffff);
 constexpr int kIconSize = 48, kIconLeft = (64 - kIconSize) / 2, kIconTop = 6;
 constexpr Rgb kConfetti[] = {Rgb::hex(0xff4040), Rgb::hex(0xffd000), Rgb::hex(0x40d860),
                              Rgb::hex(0x40a0ff), Rgb::hex(0xff60d0), Rgb::hex(0xffffff)};
@@ -135,20 +132,12 @@ void draw_gauge(Canvas &canvas, int x, int y, int w, int h, int permille, Rgb co
     canvas.fill_rect(x, y, (w * permille + 500) / 1000, h, color);
 }
 
-void draw_dots(Canvas &canvas, int cx, int y, int count, int current) {
-  if (count < 2)
-    return;
-  const int x0 = cx - (count * 4 - 2) / 2;
-  for (int i = 0; i < count; i++)
-    canvas.fill_rect(x0 + i * 4, y, 2, 2, i == current ? kKhaki : kDimKhaki);
-}
-
 }  // namespace
 
 void TilesView::render(Canvas &canvas, const TileItem &item, const ViewContext &ctx) {
   if (item.icon != nullptr)
     draw_icon(canvas, kIconLeft, kIconTop - bounce_height(item), *item.icon, item.shown_ms);
-  draw_dots(canvas, 32, std::min(59, kIconTop + kIconSize + 2), item.count, item.index);
+  draw_page_dots(canvas, 32, std::min(59, kIconTop + kIconSize + 2), item.count, item.index);
   if (item.rows.size() == 1) {
     // One row: the value as large as it fits, centred on the right; its label (or its unit), the item's label.
     const TileRow &row = item.rows[0];

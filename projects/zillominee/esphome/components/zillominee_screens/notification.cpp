@@ -10,7 +10,7 @@ using namespace zilloscope;
 
 namespace {
 
-constexpr Rgb kWhite = Rgb::hex(0xffffff);
+using style::kWhite;
 constexpr uint32_t kStillMs = 4000;  // a text that fits stays this long (no timeout given)
 
 Rgb type_color(int type) {

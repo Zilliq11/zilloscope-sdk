@@ -15,9 +15,6 @@ using namespace zilloscope;
 
 namespace {
 
-constexpr Rgb kGaugeEmpty = Rgb::hex(0x26301a);
-constexpr Rgb kGreen = Rgb::hex(0x40d860);
-constexpr Rgb kRed = Rgb::hex(0xff2020);
 constexpr Rgb kHalfAmber = Rgb::hex(0x805800);
 // The cover's place (where the tiles mode puts its icon), the texts' column, the progress row.
 constexpr int kCoverLeft = 8, kCoverTop = 6, kCoverSize = 48;
@@ -34,13 +31,6 @@ constexpr const char *kSpeaker[] = {"...#...", "..##.#.", "####..#", "####..#", 
 // m:ss, or h:mm:ss from an hour; "-:--" when unknown.
 std::string time_text(int64_t ms) { return ms < 0 ? "-:--" : clock_text(ms / 1000); }
 
-void dots(Canvas &canvas, int cx, int y, int count, int current) {
-  if (count < 2)
-    return;
-  const int x0 = cx - (count * 4 - 2) / 2;
-  for (int i = 0; i < count; i++)
-    canvas.fill_rect(x0 + i * 4, y, 2, 2, i == current ? kKhaki : kDimKhaki);
-}
 
 // Buffering: three dots, lit one after the other.
 void buffering_dots(Canvas &canvas, int x, int y, uint64_t now_ms) {
@@ -136,7 +126,7 @@ void MediaView::render(Canvas &canvas, const MediaItem &item, const ViewContext 
     canvas.rect(kCoverLeft, kCoverTop, kCoverSize, kCoverSize, kDimKhaki);
     draw_rows(canvas, kNote, kCoverLeft + (kCoverSize - 33) / 2, kCoverTop + (kCoverSize - 33) / 2, kKhaki, 3);
   }
-  dots(canvas, kCoverLeft + kCoverSize / 2, 56, item.count, item.index);
+  draw_page_dots(canvas, kCoverLeft + kCoverSize / 2, 56, item.count, item.index);
   progress(canvas, item, kTextLeft, kTextRight, kProgressTop, ctx.now_ms);
   draw_color_line(canvas, canvas.height() - 2, 2, ctx.now_ms);
   if (item.volume_age_ms < kVolumeMs)
