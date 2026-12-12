@@ -1,12 +1,14 @@
 # Fonts
 
-Fonts shared by the displays. They are **not** under the repository's MIT license: each keeps its own, its C++
-conversion by `tools/make_font.py` included (`components/zilloscope_fonts/font_*.h`).
+Fonts shared by the displays. The TTF fonts are **not** under the repository's MIT license: each keeps its own, its
+C++ conversion by `tools/make_font.py` included (`components/zilloscope_fonts/font_*.h`). `tiny-3x5.txt` was drawn for
+the repository and is under its MIT license.
 
 | File | Font | Author | License | Generated header |
 |---|---|---|---|---|
 | `PressStart2P-Regular.ttf` | Press Start 2P 2.14 | © 2012 Cody "CodeMan38" Boisclair, reserved name "Press Start 2P" | SIL Open Font License 1.1: `OFL-PressStart2P.txt` | `font_press_start_8.h` |
 | `8-bit-hud.ttf` | 8-bit HUD 1.0 | © 2018 lSPl, made with FontStruct ([the font's page](https://fontstruct.com/fontstructions/show/1558832/8-bit-hud)) | SIL Open Font License 1.1: `OFL-8-bit-HUD.txt` | `font_hud_5.h` |
+| `tiny-3x5.txt` | tiny 3 x 5 (capitals, digits, signs; a lowercase letter drawn as its capital) | drawn for this repository (2026-12-13) | the repository's MIT license | `font_tiny_5.h` |
 | `pixelmix.ttf` | pixelmix | © 2012 Andrew Tyler ([andrewtyler.net](http://www.andrewtyler.net)) | Creative Commons BY-NC-ND 3.0 US (non-commercial): `LICENSE-pixelmix.txt`, see below | `font_pixelmix_8.h` |
 
 The authors and the licenses are those of the name table of each TTF file.
