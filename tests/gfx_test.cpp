@@ -160,6 +160,21 @@ void test_clipping() {
   check(lit(c) > 0 && c.get(0, 0) == Rgb(0, 0, 255) && c.get(5, 5) == Rgb(), "clip: a disc on the corner");
   c.clear(Rgb(7, 8, 9));
   check(c.get(9, 5) == Rgb(7, 8, 9) && c.get(0, 0) == Rgb(7, 8, 9), "clear: a colour everywhere");
+
+  // A canvas copied into another (Canvas::blit): in place, and cut off at the edges
+  Canvas small(3, 2);
+  small.clear(Rgb(10, 20, 30));
+  small.set(2, 1, Rgb(40, 50, 60));
+  Canvas big(6, 4);
+  big.blit(small, 2, 1);
+  check(lit(big) == 6 && big.get(2, 1) == Rgb(10, 20, 30) && big.get(4, 2) == Rgb(40, 50, 60) && big.get(1, 1) == Rgb(),
+        "blit: in place");
+  big.clear();
+  big.blit(small, -2, 3);
+  check(lit(big) == 1 && big.get(0, 3) == Rgb(10, 20, 30), "blit: cut off at the left and the bottom");
+  big.clear();
+  big.blit(small, 6, 0);
+  check(lit(big) == 0, "blit: outside, nothing copied");
 }
 
 void test_colors() {

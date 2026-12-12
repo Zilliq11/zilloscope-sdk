@@ -53,8 +53,6 @@ def params(config):
     return {
         "entity": config[CONF_ENTITY_ID],
         "cards": str(config[CONF_CARDS]),
-        "dwell_ms": str(config[_rotation.CONF_DWELL]),
-        "transition": config[_rotation.CONF_TRANSITION],
-        "transition_ms": str(config[_rotation.CONF_TRANSITION_MS]),
+        **_rotation.mode_params(config),  # dwell_ms, transition, transition_ms: the cards' rotation (item_rotation.h)
         "blend_ms": str(config[CONF_BLEND]),
     }

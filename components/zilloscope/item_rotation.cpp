@@ -127,7 +127,7 @@ uint8_t ItemRotation::position(int item, const std::vector<int> &showable) {
   return uint8_t(0);
 }
 
-uint32_t ItemRotation::seed_(const RotationShown &shown) {
+uint32_t transition_seed(const RotationShown &shown) {
   return lowbias32(uint32_t(shown.since_ms) ^ lowbias32(uint32_t(shown.since_ms >> 32)));
 }
 

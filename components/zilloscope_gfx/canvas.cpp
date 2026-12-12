@@ -94,6 +94,17 @@ void Canvas::fill_rect(int x, int y, int w, int h, Rgb color) {
     fill_span_(x0, x1, j, color);
 }
 
+void Canvas::blit(const Canvas &from, int x, int y) {
+  const int x0 = std::max(x, 0), x1 = std::min(x + int(from.width_), int(width_));
+  const int y0 = std::max(y, 0), y1 = std::min(y + int(from.height_), int(height_));
+  if (x0 >= x1)
+    return;
+  const size_t row = size_t(x1 - x0) * 3;
+  for (int j = y0; j < y1; j++)
+    std::memcpy(&pixels_[(size_t(j) * width_ + size_t(x0)) * 3],
+                &from.pixels_[(size_t(j - y) * from.width_ + size_t(x0 - x)) * 3], row);
+}
+
 void Canvas::rect(int x, int y, int w, int h, Rgb color) {
   hline(x, y, w, color);
   hline(x, y + h - 1, w, color);

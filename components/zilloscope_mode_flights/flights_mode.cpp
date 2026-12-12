@@ -5,19 +5,42 @@
 
 namespace zilloscope {
 
+namespace {
+
+// The rotation's options for the cards: the mode's dwell and transition, none when it would last the whole dwell.
+Params rotation_params(uint32_t dwell_ms, uint32_t transition_ms, Transition transition) {
+  return {{"dwell_ms", std::to_string(dwell_ms)}, {"transition", transition_name(transition)},
+          {"transition_ms", std::to_string(transition_ms)}};
+}
+
+uint32_t dwell_of(const Params &params) {
+  const uint32_t dwell_ms = uint32_t(param_int(params, "dwell_ms", 6000));
+  return dwell_ms == 0 ? 1 : dwell_ms;
+}
+
+uint32_t transition_ms_of(const Params &params) {
+  const uint32_t transition_ms = uint32_t(param_int(params, "transition_ms", 400));
+  return transition_ms >= dwell_of(params) ? 0 : transition_ms;
+}
+
+Transition transition_of(const Params &params) {
+  Transition transition = Transition::SLIDE_UP;
+  transition_from_name(param_text(params, "transition", "slide_up"), transition);
+  return transition;
+}
+
+}  // namespace
+
 FlightsMode::FlightsMode(std::unique_ptr<FlightsView> view, const Params &params)
     : view_(std::move(view)),
       entity_(param_text(params, "entity")),
       max_cards_(size_t(param_int(params, "cards", 3))),
-      dwell_ms_(uint32_t(param_int(params, "dwell_ms", 6000))),
-      transition_ms_(uint32_t(param_int(params, "transition_ms", 400))),
-      blend_ms_(uint32_t(param_int(params, "blend_ms", 1000))) {
-  transition_from_name(param_text(params, "transition", "slide_up"), transition_);
-  if (dwell_ms_ == 0)
-    dwell_ms_ = 1;
-  if (transition_ms_ >= dwell_ms_)
-    transition_ms_ = 0;
-}
+      dwell_ms_(dwell_of(params)),
+      transition_ms_(transition_ms_of(params)),
+      transition_(transition_of(params)),
+      blend_ms_(uint32_t(param_int(params, "blend_ms", 1000))),
+      rotation_(rotation_params(dwell_ms_, transition_ms_, transition_),
+                std::vector<std::string>(max_cards_, std::string())) {}
 
 const std::string &FlightsMode::key_() const {
   if (key_name_ != name()) {
@@ -52,6 +75,7 @@ const FlightsSky &FlightsMode::sky(uint64_t now_ms, const WallClock &clock, cons
   sky.card = sky.previous_card = -1;
   sky.card_elapsed_ms = 0;
   sky.card_shown_ms = 0;
+  sky.card_since_ms = 0;
   sky.dwell_ms = dwell_ms_;
   sky.transition_ms = transition_ms_;
   sky.transition = transition_;
@@ -135,18 +159,18 @@ void FlightsMode::cards_(uint64_t now_ms) {
   for (int i = 0; i < int(sky.planes.size()) && sky.cards.size() < max_cards_; i++)
     if (i != sky.tracked)
       sky.cards.push_back(i);
-  const uint64_t count = sky.cards.size();
-  if (count == 0)
+  if (sky.cards.empty())
     return;
-  // Each card for the dwell, in turn from the epoch.
-  const uint64_t slot = now_ms / dwell_ms_;
-  const uint64_t into = now_ms - slot * dwell_ms_;
-  sky.card = int(slot % count);
-  sky.card_shown_ms = into;
-  if (count > 1 && slot > 0 && into < transition_ms_) {
-    sky.previous_card = int((slot - 1) % count);
-    sky.card_elapsed_ms = uint32_t(into);
-  }
+  // Each card for the dwell, in turn from the epoch: the rotation of the tiles and media modes, without a choice
+  showable_.clear();
+  for (int i = 0; i < int(sky.cards.size()); i++)
+    showable_.push_back(i);
+  const RotationShown shown = rotation_.shown(now_ms, showable_, ItemChoice());
+  sky.card = shown.item;
+  sky.card_since_ms = shown.since_ms;
+  sky.card_shown_ms = now_ms - shown.since_ms;
+  sky.previous_card = shown.previous;
+  sky.card_elapsed_ms = shown.elapsed_ms;
 }
 
 void FlightsMode::render(Canvas &canvas, const ModeContext &ctx) {

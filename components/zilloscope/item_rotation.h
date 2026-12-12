@@ -31,6 +31,48 @@ struct RotationShown {
   Transition transition{Transition::CUT};
 };
 
+// The order of a dissolve's pixels for what `shown` shows: drawn from the time the item came on screen, the same on the
+// device, the simulator and the mirrors, another at each change.
+uint32_t transition_seed(const RotationShown &shown);
+
+// Draws what a rotation shows into a rectangle of the screen: the item alone on the screen itself, or, during a
+// transition, both items on canvases of the rectangle's size, composed by the transition (transition_seed) and copied
+// into the rectangle (composed on the screen itself when the rectangle is the whole of it). draw(canvas, x, y, item,
+// since_ms) draws an item with its top left corner at (x, y) of `canvas`: the rectangle's of the screen, or (0, 0)
+// of a canvas of the rectangle's size. The canvases are kept from one transition to the next.
+class TransitionCanvases {
+ public:
+  template <typename Draw>
+  void render(Canvas &canvas, int x, int y, int w, int h, const RotationShown &shown, uint64_t previous_since_ms,
+              uint32_t transition_ms, Draw draw) {
+    if (shown.item < 0)
+      return;
+    if (shown.previous < 0) {
+      draw(canvas, x, y, shown.item, shown.since_ms);
+      return;
+    }
+    const bool whole = x == 0 && y == 0 && w == canvas.width() && h == canvas.height();
+    if (!from_ || from_->width() != w || from_->height() != h) {
+      from_.reset(new Canvas(uint16_t(w), uint16_t(h)));
+      to_.reset(new Canvas(uint16_t(w), uint16_t(h)));
+      out_.reset();
+    }
+    if (!whole && !out_)
+      out_.reset(new Canvas(uint16_t(w), uint16_t(h)));
+    from_->clear();
+    draw(*from_, 0, 0, shown.previous, previous_since_ms);
+    to_->clear();
+    draw(*to_, 0, 0, shown.item, shown.since_ms);
+    Canvas &out = whole ? canvas : *out_;
+    compose_transition(out, *from_, *to_, shown.transition, shown.elapsed_ms, transition_ms, transition_seed(shown));
+    if (!whole)
+      canvas.blit(out, x, y);
+  }
+
+ private:
+  std::unique_ptr<Canvas> from_, to_, out_;  // the two items of a transition, and their composition
+};
+
 // An item the mode brings on screen by itself, from `since_ms` (-1: none).
 struct RotationForced {
   int item{-1};
@@ -61,25 +103,14 @@ class ItemRotation {
   // The place of `item` among `showable` (0 when it is not there): the page dots.
   static uint8_t position(int item, const std::vector<int> &showable);
 
-  // Draws what `shown` shows: draw(canvas, item, since_ms) once, or for both items of a transition on canvases of
-  // the rotation's, composed by the transition (the dissolve's order drawn from the time the item came on screen).
+  // Draws what `shown` shows on the whole canvas: draw(canvas, item, since_ms) once, or for both items of a
+  // transition (TransitionCanvases).
   template <typename Draw>
   void render(Canvas &canvas, const RotationShown &shown, Draw draw) {
-    if (shown.item < 0)
-      return;
-    if (shown.previous < 0) {
-      draw(canvas, shown.item, shown.since_ms);
-      return;
-    }
-    if (!from_ || from_->width() != canvas.width() || from_->height() != canvas.height()) {
-      from_.reset(new Canvas(canvas.width(), canvas.height()));
-      to_.reset(new Canvas(canvas.width(), canvas.height()));
-    }
-    from_->clear();
-    draw(*from_, shown.previous, shown.since_ms - items_[size_t(shown.previous)].dwell_ms);
-    to_->clear();
-    draw(*to_, shown.item, shown.since_ms);
-    compose_transition(canvas, *from_, *to_, shown.transition, shown.elapsed_ms, transition_ms_, seed_(shown));
+    const uint64_t previous_since =
+        shown.previous < 0 ? 0 : shown.since_ms - items_[size_t(shown.previous)].dwell_ms;
+    canvases_.render(canvas, 0, 0, canvas.width(), canvas.height(), shown, previous_since, transition_ms_,
+                     [&draw](Canvas &target, int, int, int item, uint64_t since_ms) { draw(target, item, since_ms); });
   }
 
  private:
@@ -89,11 +120,9 @@ class ItemRotation {
     Transition transition{Transition::CUT};
   };
 
-  static uint32_t seed_(const RotationShown &shown);
-
   std::vector<Item> items_;
   uint32_t transition_ms_{0};
-  std::unique_ptr<Canvas> from_, to_;  // the two items of a transition
+  TransitionCanvases canvases_;
 };
 
 }  // namespace zilloscope

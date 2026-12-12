@@ -139,12 +139,18 @@ void test_cards() {
   Fixture off;
   off.set(contract(10, "off"), 0);
   check(off.sky(10000).card == -1 && off.sky(10000).cards.empty(), "cards: none without aircraft");
-  // The first period after the epoch: the first card, without a transition from the last one (none came before)
+  // The first period after the epoch: the first card, from the last one, as the items of the tiles and media modes
+  // (ItemRotation: the turn goes on before the epoch)
   const FlightsSky &first = f.sky(100);
-  check(first.card == 0 && first.previous_card < 0 && first.card_shown_ms == 100, "cards: the first period, no transition");
+  check(first.card == 0 && first.previous_card == 2 && first.card_shown_ms == 100 && first.card_since_ms == 0,
+        "cards: the first period, from the last card");
   const FlightsSky &second = f.sky(6100);
-  check(second.card == 1 && second.previous_card == 0 && second.card_elapsed_ms == 100,
+  check(second.card == 1 && second.previous_card == 0 && second.card_elapsed_ms == 100 && second.card_since_ms == 6000,
         "cards: the second period, the transition from the first");
+  const RotationShown rotation = second.card_rotation();
+  check(rotation.item == 1 && rotation.previous == 0 && rotation.since_ms == 6000 && rotation.elapsed_ms == 100 &&
+            rotation.transition == Transition::FADE,
+        "cards: their rotation, for the view's transition");
 }
 
 void test_inputs_and_render() {

@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 
+#include "../zilloscope/item_rotation.h"
 #include "../zilloscope/mode.h"
 #include "../zilloscope/registry.h"
 #include "../zilloscope_gfx/transition.h"
@@ -46,16 +47,30 @@ struct FlightsSky {
                                      // ERROR or LIMIT (the last aircraft read, moved forward)
   int tracked{-1};                   // its index in planes, -1: none
   // The cards: indexes in planes, the tracked aircraft first, then the others in the reading's order, at most the
-  // mode's `cards`; each shown for `dwell` in turn from the epoch, with the mode's transition.
+  // mode's `cards`; each shown for `dwell` in turn from the epoch, with the mode's transition (ItemRotation, as the
+  // items of the tiles and media modes).
   std::vector<int> cards;
   int card{-1};              // the one shown, an index in cards (-1: none)
   int previous_card{-1};     // during a transition, the one leaving (an index in cards; -1: none)
   uint32_t card_elapsed_ms{0};  // since the transition began (while previous_card >= 0)
   uint64_t card_shown_ms{0};    // since the card shown came on screen (where a scrolling text starts)
+  uint64_t card_since_ms{0};    // when it came on screen (the step's time, ms)
   uint32_t dwell_ms{0};         // each card's time on screen (the one leaving came on screen dwell_ms earlier)
   uint32_t transition_ms{0};
   Transition transition{Transition::CUT};
   WallClock clock;
+
+  // The cards' rotation at the step, for TransitionCanvases (item_rotation.h): the card, when it came on screen, the
+  // one leaving and the transition. The leaving card came on screen at card_since_ms - dwell_ms.
+  RotationShown card_rotation() const {
+    RotationShown shown;
+    shown.item = card;
+    shown.since_ms = card_since_ms;
+    shown.previous = previous_card;
+    shown.elapsed_ms = card_elapsed_ms;
+    shown.transition = transition;
+    return shown;
+  }
 };
 
 class FlightsView {
@@ -94,6 +109,8 @@ class FlightsMode : public Mode {
   uint32_t transition_ms_{400};
   Transition transition_{Transition::SLIDE_UP};
   uint32_t blend_ms_{1000};
+  ItemRotation rotation_;     // one item per card place
+  std::vector<int> showable_;  // the card places of the step (reused)
   mutable std::string key_text_, key_name_;
   Parsed current_, previous_;
   FlightsSky sky_;  // reused at every step
