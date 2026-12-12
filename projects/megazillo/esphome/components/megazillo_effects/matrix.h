@@ -33,7 +33,7 @@ class MatrixEffect : public zilloscope::Effect {
   void origin_(zilloscope::Canvas &canvas, uint64_t now);
 
   bool origin_on_;
-  uint32_t pace_;  // the speed option, in thousandths
+  zilloscope::fx::Pace pace_;  // the speed option, in thousandths
   uint8_t line_[4][80][2]{};  // origin: a line's red and green, per length (20, 40, 60, 80) and distance
 
   static constexpr int kCols = 48, kRows = 11, kGlyphs = 48;

@@ -16,7 +16,7 @@ namespace megazillo {
 // cycles of their own.
 class FireEffect : public zilloscope::Effect {
  public:
-  explicit FireEffect(int block_size = 2, uint32_t pace = 1000)
+  explicit FireEffect(int block_size, zilloscope::fx::Pace pace)
       : block_(block_size == 1 || block_size == 4 ? block_size : 2), pace_(pace) {}
   const char *type() const override { return "fire"; }
   void start(zilloscope::Canvas &canvas, zilloscope::Rng &rng) override;
@@ -29,7 +29,7 @@ class FireEffect : public zilloscope::Effect {
   static constexpr int kSparks = 16;
   static constexpr uint32_t kSparkPeriod = 3200;  // ms: a spark rises once per period
   int block_;
-  uint32_t pace_;  // the speed option, in thousandths
+  zilloscope::fx::Pace pace_;  // the speed option, in thousandths
   int fw_{0}, fh_{0}, mask_{0}, base_{0}, rate_{0};
   uint32_t seed_{0};
   int64_t last_step_{0};  // the last step run (numbered from the effect's start)

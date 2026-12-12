@@ -16,6 +16,7 @@
 #include "../zilloscope/effect.h"
 #include "../zilloscope/registry.h"
 #include "../zilloscope/params.h"
+#include "../zilloscope_fx/fx.h"
 
 namespace zillominee {
 
@@ -26,7 +27,7 @@ class WarpEffect : public zilloscope::Effect {
   void render(zilloscope::Canvas &canvas, uint64_t elapsed_ms, uint32_t dt_ms, zilloscope::Rng &rng) override;
 
  private:
-  uint32_t pace_;             // thousandths of the mock-up's pace (option "speed", 1 = 1000)
+  zilloscope::fx::Pace pace_;             // thousandths of the mock-up's pace (option "speed", 1 = 1000)
   bool hud_, tunnel_, colors_;
   std::vector<float> light_;  // the frame being drawn, RGB as floats (rounded once)
 };

@@ -26,7 +26,7 @@ class SunsetEffect : public zilloscope::Effect {
   void city_(zilloscope::Canvas &canvas, uint64_t now);
   void sea_(zilloscope::Canvas &canvas, uint64_t now, float dusk, float dim);
 
-  uint32_t pace_;  // the speed option, in thousandths
+  zilloscope::fx::Pace pace_;  // the speed option, in thousandths
   bool cycle_, city_on_, sea_on_;
   uint32_t city_seed_{0};
   std::vector<uint8_t> hf_, hn_, sky_, night_, sea_colors_, body_;

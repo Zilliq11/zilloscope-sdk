@@ -20,7 +20,7 @@ class BubblesEffect : public zilloscope::Effect {
   void render(zilloscope::Canvas &canvas, uint64_t now_ms, uint32_t dt_ms, zilloscope::Rng &rng) override;
 
  private:
-  uint32_t pace_;  // the speed option, in thousandths
+  zilloscope::fx::Pace pace_;  // the speed option, in thousandths
   float x_of_(int i, uint32_t rise, int w) const;
 
   static constexpr int kBubbles = 44, kWeeds = 8;

@@ -34,7 +34,7 @@ const SunGlow &glow() {
 }  // namespace
 
 SunsetEffect::SunsetEffect(const Params &params)
-    : pace_(uint32_t(std::max(1L, std::lround(param_float(params, "speed", 1.0f) * 1000)))),
+    : pace_(params),
       cycle_(param_bool(params, "cycle", false)),
       city_on_(param_text(params, "background", "mountains") == "city"),
       sea_on_(param_text(params, "foreground", "grid") == "sea") {}
@@ -136,7 +136,7 @@ void SunsetEffect::sea_(Canvas &canvas, uint64_t now, float dusk, float dim) {
 }
 
 void SunsetEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t dt_ms, Rng &rng) {
-  const uint64_t now_ms = elapsed_ms * pace_ / 1000;
+  const uint64_t now_ms = pace_.at(elapsed_ms);
   fx::Fb fb(canvas);
   const int W = fb.width(), H = fb.height();
   uint8_t *p = fb.data();

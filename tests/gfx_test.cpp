@@ -356,6 +356,12 @@ void test_fx_helpers() {
   check(fx::wrapf(-1.0f, 10.0f) == 9.0f && fx::wrapf(10.0f, 10.0f) == 0.0f && fx::wrapf(3.5f, 10.0f) == 3.5f,
         "fx: wrapf below, at and within the loop");
   check(fx::units(0.0f) == 0 && fx::units(3.14159265f) == 128, "fx: units, half a turn");
+  const fx::Pace normal(Params{}), slow(Params{{"speed", "0.25"}}), none(Params{{"speed", "0"}}),
+      weather(Params{}, "speed", 2.0f), fast(Params{{"speed", "4"}});
+  const uint64_t days35 = uint64_t(35) * 24 * 3600 * 1000;
+  check(normal.at(1234) == 1234 && slow.at(1000) == 250 && none.thousandths() == 1 && none.at(5000) == 5 &&
+            weather.at(33) == 66 && fast.at(days35) == days35 * 4,
+        "fx: Pace, the speed option in thousandths (at least 1), the time at that speed for weeks");
   check(fx::channel(-3.0f) == 0 && fx::channel(254.5f) == 255 && fx::channel(300.0f) == 255 && fx::channel(12.4f) == 12,
         "fx: channel, rounded once and bounded");
 }

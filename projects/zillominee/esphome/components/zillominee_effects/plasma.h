@@ -15,6 +15,7 @@
 #include "../zilloscope/effect.h"
 #include "../zilloscope/registry.h"
 #include "../zilloscope/params.h"
+#include "../zilloscope_fx/fx.h"
 
 namespace zillominee {
 
@@ -33,7 +34,7 @@ class PlasmaEffect : public zilloscope::Effect {
   void neon_(zilloscope::Canvas &canvas, uint64_t now);
 
   Style style_;
-  uint32_t pace_;             // thousandths of the mock-up's pace (option "speed", 1 = 1000)
+  zilloscope::fx::Pace pace_;             // thousandths of the mock-up's pace (option "speed", 1 = 1000)
   std::vector<float> light_;  // the frame being drawn, RGB as floats (rounded once)
   // The neon style's terms of the field, per sample column and row: a wave and a squared distance to the centre; and
   // per sum x + y (buffers kept to avoid allocations).

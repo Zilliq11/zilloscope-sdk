@@ -52,14 +52,14 @@ constexpr int kBlobs = 6;
 }  // namespace
 
 PlasmaEffect::PlasmaEffect(const Params &params)
-    : pace_(uint32_t(std::max(1L, std::lround(param_float(params, "speed", 1.0f) * 1000)))) {
+    : pace_(params) {
   const std::string style = param_text(params, "style", "megazillo");
   style_ = style == "rainbow" ? Style::RAINBOW : style == "lava" ? Style::LAVA : style == "neon" ? Style::NEON
                                                                                                   : Style::MEGAZILLO;
 }
 
 void PlasmaEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) {
-  const uint64_t now = uint64_t(elapsed_ms) * pace_ / 1000;
+  const uint64_t now = pace_.at(elapsed_ms);
   switch (style_) {
     case Style::MEGAZILLO:
       megazillo_(canvas, now);

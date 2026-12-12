@@ -27,16 +27,16 @@ _effect("fire", cv.Schema({
     cv.Optional("speed"): cv.float_range(0.25, 2),
 }))
 for _name in ("bubbles", "trees", "aliens", "aurora"):
-    _effect(_name, cv.Schema({cv.Optional("speed"): cv.float_range(0.25, 4)}))
+    _effect(_name, cv.Schema({cv.Optional("speed"): registry.SPEED}))
 # snow: speed, pace of the whole scene, 1 = as designed.
-_effect("snow", cv.Schema({cv.Optional("speed"): cv.float_range(0.25, 4)}))
+_effect("snow", cv.Schema({cv.Optional("speed"): registry.SPEED}))
 # crystals: six-armed snow crystals spinning as they fall. speed: pace of the whole scene, 1 = as designed.
-_effect("crystals", cv.Schema({cv.Optional("speed"): cv.float_range(0.25, 4)}))
+_effect("crystals", cv.Schema({cv.Optional("speed"): registry.SPEED}))
 # matrix: style megazillo (Megazillo's glyph rain, the default) or origin (the Zillominee's original effect, scaled to
 # 64 rows). speed: pace of the whole scene, 1 = as designed.
 _effect("matrix", cv.Schema({
     cv.Optional("style"): cv.one_of("megazillo", "origin", lower=True),
-    cv.Optional("speed"): cv.float_range(0.25, 4),
+    cv.Optional("speed"): registry.SPEED,
 }))
 # warp: hud (the HUD, on by default), tunnel (rings rushing past during the jump), colors (rainbow streaks during the
 # jump); they combine freely. speed: pace of the whole scene, 1 = as designed.
@@ -44,7 +44,7 @@ _effect("warp", cv.Schema({
     cv.Optional("hud"): cv.boolean,
     cv.Optional("tunnel"): cv.boolean,
     cv.Optional("colors"): cv.boolean,
-    cv.Optional("speed"): cv.float_range(0.25, 4),
+    cv.Optional("speed"): registry.SPEED,
 }))
 # sunset: cycle (the sun sets and rises over 90 s), background (mountains or city), foreground (grid or sea); they
 # combine freely. speed: pace of the whole scene, 1 = as designed.
@@ -52,13 +52,13 @@ _effect("sunset", cv.Schema({
     cv.Optional("cycle"): cv.boolean,
     cv.Optional("background"): cv.one_of("mountains", "city", lower=True),
     cv.Optional("foreground"): cv.one_of("grid", "sea", lower=True),
-    cv.Optional("speed"): cv.float_range(0.25, 4),
+    cv.Optional("speed"): registry.SPEED,
 }))
 # plasma: style megazillo (Megazillo's own, the default), lava (a lava lamp in a wide tank) or neon (the contour lines
 # of a plasma field). speed: pace of the whole scene, 1 = as designed.
 _effect("plasma", cv.Schema({
     cv.Optional("style"): cv.one_of("megazillo", "lava", "neon", lower=True),
-    cv.Optional("speed"): cv.float_range(0.25, 4),
+    cv.Optional("speed"): registry.SPEED,
 }))
 
 # aquarium: the Zillominee's panorama of a reef and an abyss, scrolling. depth (a near plane in parallax, soft light
@@ -68,7 +68,7 @@ _effect("aquarium", cv.Schema({
     cv.Optional("depth"): cv.boolean,
     cv.Optional("inhabitants"): cv.boolean,
     cv.Optional("life"): cv.boolean,
-    cv.Optional("speed"): cv.float_range(0.25, 4),
+    cv.Optional("speed"): registry.SPEED,
 }))
 
 # marbles: glass marbles that roll with the display's tilt and jump at a tap on the frame (the motion capability,
@@ -77,6 +77,6 @@ _effect("marbles", cv.Schema({cv.Optional("count"): cv.int_range(4, 80)}), exten
 
 # sweep: a bar of light sweeping across the display and back.
 # speed: pace of the sweep, 1 = one way and back in 4 s.
-_effect("sweep", cv.Schema({cv.Optional("speed"): cv.float_range(0.25, 4)}))
+_effect("sweep", cv.Schema({cv.Optional("speed"): registry.SPEED}))
 
 CONFIG_SCHEMA = cv.Schema({})

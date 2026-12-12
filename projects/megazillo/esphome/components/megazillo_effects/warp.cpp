@@ -54,7 +54,7 @@ constexpr int kRings = 8;
 }  // namespace
 
 WarpEffect::WarpEffect(const Params &params)
-    : pace_(uint32_t(std::max(1L, std::lround(param_float(params, "speed", 1.0f) * 1000)))),
+    : pace_(params),
       hud_(param_bool(params, "hud", true)),
       tunnel_on_(param_bool(params, "tunnel", false)),
       colors_(param_bool(params, "colors", false)),
@@ -120,7 +120,7 @@ void WarpEffect::tunnel_(Canvas &canvas, uint64_t now, double depth, float jump)
 }
 
 void WarpEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) {
-  const uint64_t now_ms = elapsed_ms * pace_ / 1000;
+  const uint64_t now_ms = pace_.at(elapsed_ms);
   fx::Fb fb(canvas);
   const int W = fb.width(), H = fb.height();
   const float sp = speed_at(now_ms), jump = (sp - kCruise) / (kJump - kCruise);

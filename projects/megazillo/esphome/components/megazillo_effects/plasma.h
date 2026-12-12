@@ -43,7 +43,7 @@ class PlasmaEffect : public zilloscope::Effect {
   void neon_(zilloscope::Canvas &canvas, uint64_t now);
 
   Style style_ = Style::MEGAZILLO;
-  uint32_t pace_;  // the speed option, in thousandths
+  zilloscope::fx::Pace pace_;  // the speed option, in thousandths
   uint8_t sine_[256];
   // lava
   std::vector<Blob> blobs_;

@@ -14,6 +14,7 @@
 #include "../zilloscope/effect.h"
 #include "../zilloscope/registry.h"
 #include "../zilloscope/params.h"
+#include "../zilloscope_fx/fx.h"
 
 namespace zillominee {
 
@@ -24,7 +25,7 @@ class SunsetEffect : public zilloscope::Effect {
   void render(zilloscope::Canvas &canvas, uint64_t elapsed_ms, uint32_t dt_ms, zilloscope::Rng &rng) override;
 
  private:
-  uint32_t pace_;             // thousandths of the mock-up's pace (option "speed", 1 = 1000)
+  zilloscope::fx::Pace pace_;             // thousandths of the mock-up's pace (option "speed", 1 = 1000)
   bool cycle_, city_, sea_;
   std::vector<float> light_;  // the frame being drawn, RGB as floats (rounded once)
   std::vector<float> columns_;  // per sample column, px - kCX (a buffer kept to avoid allocations)

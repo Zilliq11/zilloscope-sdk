@@ -29,7 +29,7 @@ class WarpEffect : public zilloscope::Effect {
   static constexpr int kMaxStars = 260;
   void tunnel_(zilloscope::Canvas &canvas, uint64_t now, double depth, float jump);
 
-  uint32_t pace_;  // the speed option, in thousandths
+  zilloscope::fx::Pace pace_;  // the speed option, in thousandths
   bool hud_, tunnel_on_, colors_;
   int stars_;
   uint32_t seed_{0};

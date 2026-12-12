@@ -82,7 +82,7 @@ MatrixEffect::Fall MatrixEffect::fall_(int c, uint32_t cycle) const {
 
 MatrixEffect::MatrixEffect(const Params &params)
     : origin_on_(param_text(params, "style", "megazillo") == "origin"),
-      pace_(uint32_t(std::max(1L, std::lround(param_float(params, "speed", 1.0f) * 1000)))) {
+      pace_(params) {
   for (int l = 0; l < 4; l++) {
     const int size = (l + 1) * 20;
     for (int dist = 0; dist < size; dist++) {
@@ -123,7 +123,7 @@ void MatrixEffect::origin_(Canvas &canvas, uint64_t now) {
 }
 
 void MatrixEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) {
-  const uint64_t now_ms = elapsed_ms * pace_ / 1000;
+  const uint64_t now_ms = pace_.at(elapsed_ms);
   if (origin_on_) {
     origin_(canvas, now_ms);
     return;

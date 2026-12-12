@@ -4,6 +4,7 @@
 #include "../zilloscope/effect.h"
 #include "../zilloscope/params.h"
 #include "../zilloscope/registry.h"
+#include "../zilloscope_fx/fx.h"
 
 namespace megazillo {
 
@@ -32,7 +33,7 @@ class CrystalsEffect : public zilloscope::Effect {
   };
   static constexpr int kCrystals = 22, kFlakes = 130;
 
-  uint32_t pace_;  // the speed option, in thousandths
+  zilloscope::fx::Pace pace_;  // the speed option, in thousandths
   Crystal crystals_[kCrystals]{};
   Flake flakes_[kFlakes]{};
   std::vector<uint8_t> sky_;  // per row

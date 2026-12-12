@@ -10,6 +10,7 @@
 #include "../zilloscope/effect.h"
 #include "../zilloscope/registry.h"
 #include "../zilloscope/params.h"
+#include "../zilloscope_fx/fx.h"
 
 namespace zillominee {
 
@@ -20,7 +21,7 @@ class AuroraEffect : public zilloscope::Effect {
   void render(zilloscope::Canvas &canvas, uint64_t elapsed_ms, uint32_t dt_ms, zilloscope::Rng &rng) override;
 
  private:
-  uint32_t pace_;             // thousandths of the mock-up's pace (option "speed", 1 = 1000)
+  zilloscope::fx::Pace pace_;             // thousandths of the mock-up's pace (option "speed", 1 = 1000)
   std::vector<float> light_;  // the frame being drawn, RGB as floats (rounded once)
   // One sample column of the curtains: where each hem is (Megazillo rows) and how strong its rays are.
   struct Curtains {

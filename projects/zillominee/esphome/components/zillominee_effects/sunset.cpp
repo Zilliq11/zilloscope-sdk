@@ -125,13 +125,13 @@ Color sample(const SampleRow &row, float dx, bool sea, float dusk, float dim) {
 }  // namespace
 
 SunsetEffect::SunsetEffect(const Params &params)
-    : pace_(uint32_t(std::max(1L, std::lround(param_float(params, "speed", 1.0f) * 1000)))),
+    : pace_(params),
       cycle_(param_bool(params, "cycle", false)),
       city_(param_text(params, "background", "mountains") == "city"),
       sea_(param_text(params, "foreground", "grid") == "sea") {}
 
 void SunsetEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) {
-  const uint64_t now = uint64_t(elapsed_ms) * pace_ / 1000;
+  const uint64_t now = pace_.at(elapsed_ms);
   const int w = canvas.width(), h = canvas.height();
   light_.resize(size_t(w) * h * 3);
   Frame f(light_, w, h);

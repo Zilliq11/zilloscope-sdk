@@ -17,7 +17,7 @@ class AuroraEffect : public zilloscope::Effect {
   void render(zilloscope::Canvas &canvas, uint64_t now_ms, uint32_t dt_ms, zilloscope::Rng &rng) override;
 
  private:
-  uint32_t pace_;  // the speed option, in thousandths
+  zilloscope::fx::Pace pace_;  // the speed option, in thousandths
   static constexpr int kStars = 70;
   std::vector<float> base1_, ray1_, base2_, ray2_;
   std::vector<uint8_t> hm_, tl_, sky_;

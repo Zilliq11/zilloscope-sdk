@@ -210,7 +210,7 @@ void bubble(Px &px, float fxp, float fyp, int r) {
 }  // namespace
 
 AquariumEffect::AquariumEffect(const Params &params)
-    : pace_(uint32_t(std::max(1L, std::lround(param_float(params, "speed", 1.0f) * 1000)))),
+    : pace_(params),
       depth_(param_bool(params, "depth", false)),
       inhabitants_(param_bool(params, "inhabitants", false)),
       life_(param_bool(params, "life", false)) {}
@@ -350,7 +350,7 @@ void AquariumEffect::water_(Canvas &canvas, uint64_t now, int cam) {
 }
 
 void AquariumEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) {
-  const uint64_t now = elapsed_ms * pace_ / 1000;
+  const uint64_t now = pace_.at(elapsed_ms);
   const int W = canvas.width(), H = canvas.height();
   const int cam = int(now * 6 / 1000 % kWorld);
   water_(canvas, now, cam);

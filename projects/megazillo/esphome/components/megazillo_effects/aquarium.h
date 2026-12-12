@@ -2,6 +2,7 @@
 #include "../zilloscope/effect.h"
 #include "../zilloscope/params.h"
 #include "../zilloscope/registry.h"
+#include "../zilloscope_fx/fx.h"
 
 namespace megazillo {
 
@@ -49,7 +50,7 @@ class AquariumEffect : public zilloscope::Effect {
   };
   void water_(zilloscope::Canvas &canvas, uint64_t now, int cam);
 
-  uint32_t pace_;  // the speed option, in thousandths
+  zilloscope::fx::Pace pace_;  // the speed option, in thousandths
   bool depth_, inhabitants_, life_;
   uint32_t seed_{0};
   Column columns_[kWorld]{};

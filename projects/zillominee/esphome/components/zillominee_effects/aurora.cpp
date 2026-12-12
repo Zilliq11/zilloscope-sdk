@@ -109,10 +109,10 @@ constexpr Stop kSky[] = {{0, rgb(0, 2, 10)}, {0.7f, rgb(3, 10, 26)}, {1, rgb(10,
 }  // namespace
 
 AuroraEffect::AuroraEffect(const Params &params)
-    : pace_(uint32_t(std::max(1L, std::lround(param_float(params, "speed", 1.0f) * 1000)))) {}
+    : pace_(params) {}
 
 void AuroraEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) {
-  const uint64_t now = uint64_t(elapsed_ms) * pace_ / 1000;
+  const uint64_t now = pace_.at(elapsed_ms);
   const int w = canvas.width(), h = canvas.height();
   light_.resize(size_t(w) * h * 3);
   Frame f(light_, w, h);

@@ -16,6 +16,7 @@
 #include "../zilloscope/effect.h"
 #include "../zilloscope/registry.h"
 #include "../zilloscope/params.h"
+#include "../zilloscope_fx/fx.h"
 
 namespace zillominee {
 
@@ -35,7 +36,7 @@ class MatrixEffect : public zilloscope::Effect {
   void origin_(zilloscope::Canvas &canvas, uint64_t now);
 
   Style style_;
-  uint32_t pace_;             // thousandths of the mock-up's pace (option "speed", 1 = 1000)
+  zilloscope::fx::Pace pace_;             // thousandths of the mock-up's pace (option "speed", 1 = 1000)
   std::vector<float> light_;  // the frame being drawn, RGB as floats (rounded once)
   uint16_t glyph_[kGlyphs];   // 3 x 4 glyphs, 12 bits read from the top left, drawn from a hash once for all
 };

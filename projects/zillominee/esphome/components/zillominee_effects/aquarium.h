@@ -11,6 +11,7 @@
 #include "../zilloscope/effect.h"
 #include "../zilloscope/registry.h"
 #include "../zilloscope/params.h"
+#include "../zilloscope_fx/fx.h"
 
 namespace zillominee {
 
@@ -21,7 +22,7 @@ class AquariumEffect : public zilloscope::Effect {
   void render(zilloscope::Canvas &canvas, uint64_t now_ms, uint32_t dt_ms, zilloscope::Rng &rng) override;
 
  private:
-  uint32_t pace_;             // thousandths of the mock-up's pace (option "speed", 1 = 1000; camera at 2 px/s)
+  zilloscope::fx::Pace pace_;             // thousandths of the mock-up's pace (option "speed", 1 = 1000; camera at 2 px/s)
   std::vector<float> light_;  // the frame being drawn, RGB as floats (blended, then rounded once)
 };
 

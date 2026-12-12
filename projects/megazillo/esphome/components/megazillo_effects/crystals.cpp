@@ -39,7 +39,7 @@ constexpr int kSide = 37;                             // a side branch, 0.9 radi
 }  // namespace
 
 CrystalsEffect::CrystalsEffect(const Params &params)
-    : pace_(uint32_t(std::max(1L, std::lround(param_float(params, "speed", 1.0f) * 1000)))) {}
+    : pace_(params) {}
 
 void CrystalsEffect::start(Canvas &canvas, Rng &rng) {
   const int W = canvas.width(), H = canvas.height();
@@ -68,7 +68,7 @@ void CrystalsEffect::start(Canvas &canvas, Rng &rng) {
 }
 
 void CrystalsEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) {
-  const uint64_t now = elapsed_ms * pace_ / 1000;
+  const uint64_t now = pace_.at(elapsed_ms);
   const int W = canvas.width(), H = canvas.height();
   uint8_t *p = canvas.data();
   for (int y = 0; y < H; y++) {

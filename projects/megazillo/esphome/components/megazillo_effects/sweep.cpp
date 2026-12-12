@@ -11,12 +11,12 @@ namespace megazillo {
 using namespace zilloscope;
 
 SweepEffect::SweepEffect(const Params &params)
-    : pace_(uint32_t(std::max(1L, std::lround(param_float(params, "speed", 1.0f) * 1000)))) {}
+    : pace_(params) {}
 
 void SweepEffect::start(Canvas &canvas, Rng &rng) { hue_ = uint8_t(rng.below(256)); }
 
 void SweepEffect::render(Canvas &canvas, uint64_t now_ms, uint32_t dt_ms, Rng &rng) {
-  const uint64_t now = now_ms * pace_ / 1000;
+  const uint64_t now = pace_.at(now_ms);
   const int width = canvas.width(), height = canvas.height();
   // One way and back in 4 s; the colour turns once in 25.6 s
   const float bar = (fx::sin_phase(now, 4000) + 1.0f) * 0.5f * float(width - 1);

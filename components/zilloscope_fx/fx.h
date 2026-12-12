@@ -10,6 +10,7 @@
 #include <type_traits>
 #include <vector>
 
+#include "../zilloscope/params.h"
 #include "../zilloscope_gfx/canvas.h"
 #include "../zilloscope_gfx/rng.h"
 
@@ -68,6 +69,19 @@ template<typename A, typename B> constexpr std::common_type_t<A, B> max(A a, B b
 inline int round_js(float v) { return int(floor(v + 0.5f)); }
 // A colour channel rounded once (round_js) and bounded to 0..255.
 inline uint8_t channel(float v) { return uint8_t(std::clamp(round_js(v), 0, 255)); }
+
+// An effect's `speed` option (registry.SPEED in its schema: 0.25 to 4), in thousandths and at least 1 (the test bench
+// may send 0), and the effect's time at that speed: `now = pace_.at(elapsed_ms)`, in 64 bits.
+class Pace {
+ public:
+  explicit Pace(const Params &params, const char *key = "speed", float fallback = 1.0f)
+      : thousandths_(uint32_t(std::max(1L, std::lround(param_float(params, key, fallback) * 1000)))) {}
+  uint64_t at(uint64_t elapsed_ms) const { return elapsed_ms * thousandths_ / 1000; }
+  uint32_t thousandths() const { return thousandths_; }
+
+ private:
+  uint32_t thousandths_;
+};
 
 // Time as an angle: on the sine table (256 per turn), something turning once every `period_ms`; exact for any uptime.
 inline int turn(uint64_t now_ms, uint32_t period_ms) { return int(uint64_t(now_ms % period_ms) * 256 / period_ms); }

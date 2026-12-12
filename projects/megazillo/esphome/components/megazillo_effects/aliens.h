@@ -21,7 +21,7 @@ class AliensEffect : public zilloscope::Effect {
   void render(zilloscope::Canvas &canvas, uint64_t now_ms, uint32_t dt_ms, zilloscope::Rng &rng) override;
 
  private:
-  uint32_t pace_;  // the speed option, in thousandths
+  zilloscope::fx::Pace pace_;  // the speed option, in thousandths
   static constexpr int kStars = 50;
   std::vector<uint8_t> bg_, gy_;
   std::vector<uint8_t> saucer_pal_;  // the saucer's palette, lights rewritten each frame

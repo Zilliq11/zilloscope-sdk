@@ -2,6 +2,7 @@
 #include "../zilloscope/effect.h"
 #include "../zilloscope/params.h"
 #include "../zilloscope/registry.h"
+#include "../zilloscope_fx/fx.h"
 
 namespace megazillo {
 
@@ -14,7 +15,7 @@ class SweepEffect : public zilloscope::Effect {
   void render(zilloscope::Canvas &canvas, uint64_t now_ms, uint32_t dt_ms, zilloscope::Rng &rng) override;
 
  private:
-  uint32_t pace_;     // the speed option, in thousandths
+  zilloscope::fx::Pace pace_;     // the speed option, in thousandths
   uint8_t hue_ = 0;   // the first colour, drawn at the start
 };
 

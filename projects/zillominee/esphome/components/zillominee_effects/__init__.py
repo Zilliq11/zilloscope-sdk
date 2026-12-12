@@ -22,18 +22,18 @@ FILTER_SOURCE_FILES = registry.source_filter(__name__)
 # fire: the original Zillominee fire, Liemmerle's fire effect algorithm (fire.h).
 _effect("fire", cv.Schema({cv.Optional("speed"): cv.int_range(1, 100)}))
 # speed: pace of the whole scene, 1 = the mock-up (camera at 2 px/s, a lap of the world in 75 s).
-_effect("aquarium", cv.Schema({cv.Optional("speed"): cv.float_range(0.25, 4)}))
+_effect("aquarium", cv.Schema({cv.Optional("speed"): registry.SPEED}))
 # speed: pace of the whole scene, 1 = the mock-up.
-_effect("sapin", cv.Schema({cv.Optional("speed"): cv.float_range(0.25, 4)}))
-_effect("snow", cv.Schema({cv.Optional("speed"): cv.float_range(0.25, 4)}))
-_effect("aliens", cv.Schema({cv.Optional("speed"): cv.float_range(0.25, 4)}))
-_effect("aurora", cv.Schema({cv.Optional("speed"): cv.float_range(0.25, 4)}))
+_effect("sapin", cv.Schema({cv.Optional("speed"): registry.SPEED}))
+_effect("snow", cv.Schema({cv.Optional("speed"): registry.SPEED}))
+_effect("aliens", cv.Schema({cv.Optional("speed"): registry.SPEED}))
+_effect("aurora", cv.Schema({cv.Optional("speed"): registry.SPEED}))
 # style: rain (Megazillo's rain, one LED per character), glyphs (its 3 x 4 glyphs) or origin (the original effect).
 _effect(
     "matrix",
     cv.Schema({
         cv.Optional("style"): cv.one_of("rain", "glyphs", "origin", lower=True),
-        cv.Optional("speed"): cv.float_range(0.25, 4),
+        cv.Optional("speed"): registry.SPEED,
     }),
 )
 
@@ -43,7 +43,7 @@ _effect(
     "plasma",
     cv.Schema({
         cv.Optional("style"): cv.one_of("megazillo", "rainbow", "lava", "neon", lower=True),
-        cv.Optional("speed"): cv.float_range(0.25, 4),
+        cv.Optional("speed"): registry.SPEED,
     }),
 )
 
@@ -55,7 +55,7 @@ _effect(
         cv.Optional("hud"): cv.boolean,
         cv.Optional("tunnel"): cv.boolean,
         cv.Optional("colors"): cv.boolean,
-        cv.Optional("speed"): cv.float_range(0.25, 4),
+        cv.Optional("speed"): registry.SPEED,
     }),
 )
 
@@ -66,7 +66,7 @@ _effect(
         cv.Optional("cycle"): cv.boolean,
         cv.Optional("background"): cv.one_of("mountains", "city", lower=True),
         cv.Optional("foreground"): cv.one_of("grid", "sea", lower=True),
-        cv.Optional("speed"): cv.float_range(0.25, 4),
+        cv.Optional("speed"): registry.SPEED,
     }),
 )
 

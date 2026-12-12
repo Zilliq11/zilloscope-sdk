@@ -97,7 +97,7 @@ Color noise(int x, int y, int64_t t) {
 }  // namespace
 
 MatrixEffect::MatrixEffect(const Params &params)
-    : pace_(uint32_t(std::max(1L, std::lround(param_float(params, "speed", 1.0f) * 1000)))) {
+    : pace_(params) {
   const std::string style = param_text(params, "style", "rain");
   style_ = style == "glyphs" ? Style::GLYPHS : style == "origin" ? Style::ORIGIN : Style::RAIN;
   // 5 to 8 LED lit out of 12, touching all four sides of the cell.
@@ -113,7 +113,7 @@ MatrixEffect::MatrixEffect(const Params &params)
 }
 
 void MatrixEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) {
-  const uint64_t now = uint64_t(elapsed_ms) * pace_ / 1000;
+  const uint64_t now = pace_.at(elapsed_ms);
   switch (style_) {
     case Style::RAIN:
       rain_(canvas, now);

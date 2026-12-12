@@ -20,7 +20,7 @@ float BubblesEffect::x_of_(int i, uint32_t rise, int w) const {
   return float(vent + fx::below(rng, 9) - 4);
 }
 
-BubblesEffect::BubblesEffect(const Params &params) : pace_(uint32_t(std::max(1L, std::lround(param_float(params, "speed", 1.0f) * 1000)))) {}
+BubblesEffect::BubblesEffect(const Params &params) : pace_(params) {}
 
 void BubblesEffect::start(Canvas &canvas, Rng &rng) {
   const int h = canvas.height();
@@ -43,7 +43,7 @@ void BubblesEffect::start(Canvas &canvas, Rng &rng) {
 }
 
 void BubblesEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) {
-  const uint64_t now_ms = elapsed_ms * pace_ / 1000;  // the speed option
+  const uint64_t now_ms = pace_.at(elapsed_ms);  // the speed option
   fx::Fb fb(canvas);
   const int W = fb.width(), H = fb.height();
   uint8_t *p = fb.data();

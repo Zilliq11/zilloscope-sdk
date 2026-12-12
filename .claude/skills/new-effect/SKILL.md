@@ -91,8 +91,9 @@ witness).
 fixed layouts, tables); `render(canvas, elapsed_ms, dt_ms, rng)` draws **the whole canvas** at every step.
 `elapsed_ms` is the time since the effect started, a multiple of 33 ms (Megazillo's headers call it `now_ms`, the same
 value), in 64 bits: keep it in 64 bits through every product (`fx::tmul`, `fx::sin_phase` take it), and reduce
-it modulo a period before an `int` (`int(t / 12 % w)`, not `int(t / 12) % w`). A `speed` option as the Zillominee
-does: `pace_` in thousandths, `now = elapsed_ms * pace_ / 1000`.
+it modulo a period before an `int` (`int(t / 12 % w)`, not `int(t / 12) % w`). A `speed` option through the kit: a
+member `zilloscope::fx::Pace pace_`, built from the params (`pace_(params)`), and `now = pace_.at(elapsed_ms)`; its
+schema `cv.Optional("speed"): registry.SPEED`.
 
 **The rules** (also in the docs' planned page `dev/custom/component-rules`):
 - **Determinism**: 33 ms steps numbered from the epoch, given by the controller; never `millis()`, a clock or a
@@ -125,7 +126,7 @@ does: `pace_` in thousandths, `now = elapsed_ms * pace_ / 1000`.
   `registry.register_effect(name, "<project>::register_<type>", sizes=_SIZE, schema=schema,
   sources=("<type>.cpp", "<type>.h"), component=__name__)`; `_SIZE = registry.exactly(w, h)`;
   `FILTER_SOURCE_FILES = registry.source_filter(__name__)` keeps on the device only the effects its YAML names (the
-  simulator builds them all, for its test bench). Options as `cv.Optional("speed"): cv.float_range(0.25, 4)`,
+  simulator builds them all, for its test bench). Options as `cv.Optional("speed"): registry.SPEED`,
   `cv.Optional("style"): cv.one_of(..., lower=True)`, `cv.boolean`, with a comment above saying what each does. The
   schema also gives the test bench its controls. The native build (`CMakeLists.txt`) globs the projects' `*.cpp`:
   nothing to add there.

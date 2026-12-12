@@ -24,7 +24,7 @@ class SnowEffect : public zilloscope::Effect {
   void sleigh_(zilloscope::fx::Fb &fb, uint64_t now_ms);
 
   static constexpr int kFlakes = 150, kStars = 36;
-  uint32_t pace_;  // the speed option, in thousandths
+  zilloscope::fx::Pace pace_;  // the speed option, in thousandths
   static constexpr uint32_t kSleighCycle = 26000;  // ms: one crossing per cycle
   std::vector<uint8_t> bg_;
   uint32_t seed_{0};

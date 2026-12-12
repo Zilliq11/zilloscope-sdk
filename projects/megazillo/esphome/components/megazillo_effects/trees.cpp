@@ -90,7 +90,7 @@ int TreesEffect::tree_(fx::Fb &bg, int cx, int h, int hw, int tiers, int trunk_h
   return top_y;
 }
 
-TreesEffect::TreesEffect(const Params &params) : pace_(uint32_t(std::max(1L, std::lround(param_float(params, "speed", 1.0f) * 1000)))) {}
+TreesEffect::TreesEffect(const Params &params) : pace_(params) {}
 
 void TreesEffect::start(Canvas &canvas, Rng &rng) {
   const int W = canvas.width(), H = canvas.height();
@@ -143,7 +143,7 @@ void TreesEffect::start(Canvas &canvas, Rng &rng) {
 }
 
 void TreesEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) {
-  const uint64_t now_ms = elapsed_ms * pace_ / 1000;  // the speed option
+  const uint64_t now_ms = pace_.at(elapsed_ms);  // the speed option
   fx::Fb fb(canvas);
   const int W = fb.width(), H = fb.height();
   std::memcpy(fb.data(), bg_.data(), bg_.size());

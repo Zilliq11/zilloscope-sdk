@@ -90,7 +90,7 @@ registry.register_view(
     _REGISTER,
     sizes=_SIZE,
     schema=cv.Schema({
-        cv.Optional("speed"): cv.float_range(0.25, 4),
+        cv.Optional("speed"): registry.SPEED,
         cv.Optional("temp_colors"): _temp_colors,
     }),
 )

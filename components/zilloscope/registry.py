@@ -74,6 +74,9 @@ ANY_SIZE = Sizes()
 
 REQUIRED = "required"
 OPTIONAL = "optional"
+
+# An effect's `speed` option, the pace of its whole scene (1 = as designed): read by fx::Pace (zilloscope_fx/fx.h).
+SPEED = cv.float_range(min=0.25, max=4)
 _NAME_PATTERN = re.compile(r"^[a-z][a-z0-9_]{0,23}$")
 # An entity's key: an option of the YAML (the core's display_notification_sensor is 27 characters long).
 _KEY_PATTERN = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
