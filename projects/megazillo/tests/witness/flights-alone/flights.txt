@@ -1,11 +1,11 @@
-# Megazillo's flights mode (its view megazillo_flights alone: the radar on the whole width, then the departure board,
-# flights-alone/megazillo.yaml): waiting for a reading, four
-# aircraft (a light aircraft overhead, the tracked one; an airliner on approach that will pass overhead; one higher
-# up; one beyond the radius, on the circle's edge) moved to the step's time and their cards in turn, a new reading
-# blended in with an emergency, the source's error and its limit (with aircraft, then without, and the time it
-# resumes), the switch off, no aircraft, then a reading too old. The wall clock agrees with the steps (the clock set
-# at 07:59:33 UTC after 100 steps): the readings are measured at 07:59:30 (1795679970000 ms). In an input value, \n
-# is a line break (the contract's lines). tests/witness_test.cpp replays it and must give the image fingerprints of
+# Megazillo's flights view alone (flights-alone/megazillo.yaml): the radar on the whole width (the mode radar), then
+# the departure board (the mode board): waiting for a reading, four aircraft (a light aircraft overhead, the tracked
+# one; an airliner on approach that will pass overhead, its airline too long for its card, scrolling; one higher up;
+# one beyond the radius, on the circle's edge) moved to the step's time and their cards in turn, a new reading blended
+# in with an emergency, the source's error and its limit (with aircraft, then without, and the time it resumes), the
+# switch off, no aircraft, then a reading too old. The wall clock agrees with the steps (the clock set at 07:59:33 UTC
+# after 100 steps): the readings are measured at 07:59:30 (1795679970000 ms). In an input value, \n is a line break
+# (the contract's lines). tests/witness_test.cpp replays it and must give the image fingerprints of
 # flights-alone/megazillo.witness (commands: scenario.txt).
 
 section boot
@@ -16,20 +16,20 @@ run 10
 section waiting
 run 30
 section aircraft
-input radar.contract "v1;1795679970000;40;ok;;0\n3a51c2,15,-10,90,95,1100,0,FGHRT,F-GHRT,DR40,,,,A1,\n39924c,93,34,250,180,3400,-700,AFR61LM,F-HZUA,A20N,Air France,NCE,ORY,A3,\n4ca9f1,-55,206,165,460,37000,0,RYR92TB,EI-IHK,B38M,Ryanair,DUB,RAK,A3,\n3c6dd4,40,-412,350,410,24000,2100,EZY43MP,G-UZHA,A20N,easyJet Europe Airline,BOD,LGW,A3,"
-input board.contract "v1;1795679970000;40;ok;;0\n3a51c2,15,-10,90,95,1100,0,FGHRT,F-GHRT,DR40,,,,A1,\n39924c,93,34,250,180,3400,-700,AFR61LM,F-HZUA,A20N,Air France,NCE,ORY,A3,\n4ca9f1,-55,206,165,460,37000,0,RYR92TB,EI-IHK,B38M,Ryanair,DUB,RAK,A3,\n3c6dd4,40,-412,350,410,24000,2100,EZY43MP,G-UZHA,A20N,easyJet Europe Airline,BOD,LGW,A3,"
+input radar.contract "v1;1795679970000;40;ok;;0\n3a51c2,15,-10,90,95,1100,0,FGHRT,F-GHRT,DR40,,,,A1,\n39924c,93,34,250,180,3400,-700,AFR61LM,F-HZUA,A20N,Air France Hop Regional,NCE,ORY,A3,\n4ca9f1,-55,206,165,460,37000,0,RYR92TB,EI-IHK,B38M,Ryanair,DUB,RAK,A3,\n3c6dd4,40,-412,350,410,24000,2100,EZY43MP,G-UZHA,A20N,easyJet Europe Airline,BOD,LGW,A3,"
+input board.contract "v1;1795679970000;40;ok;;0\n3a51c2,15,-10,90,95,1100,0,FGHRT,F-GHRT,DR40,,,,A1,\n39924c,93,34,250,180,3400,-700,AFR61LM,F-HZUA,A20N,Air France Hop Regional,NCE,ORY,A3,\n4ca9f1,-55,206,165,460,37000,0,RYR92TB,EI-IHK,B38M,Ryanair,DUB,RAK,A3,\n3c6dd4,40,-412,350,410,24000,2100,EZY43MP,G-UZHA,A20N,easyJet Europe Airline,BOD,LGW,A3,"
 run 240
 section blend
-input radar.contract "v1;1795679980000;40;ok;;0\n3a51c2,20,-12,120,95,1100,0,FGHRT,F-GHRT,DR40,,,,A1,\n39924c,84,31,250,180,3300,-700,AFR61LM,F-HZUA,A20N,Air France,NCE,ORY,A3,\n4ca9f1,-49,183,165,460,37000,0,RYR92TB,EI-IHK,B38M,Ryanair,DUB,RAK,A3,\n4ca1f0,-100,180,160,290,9000,-1800,RYR81FD,EI-DWL,B738,Ryanair,STN,MAD,A3,E\n3c6dd4,36,-391,350,410,24300,2100,EZY43MP,G-UZHA,A20N,easyJet Europe Airline,BOD,LGW,A3,"
-input board.contract "v1;1795679980000;40;ok;;0\n3a51c2,20,-12,120,95,1100,0,FGHRT,F-GHRT,DR40,,,,A1,\n39924c,84,31,250,180,3300,-700,AFR61LM,F-HZUA,A20N,Air France,NCE,ORY,A3,\n4ca9f1,-49,183,165,460,37000,0,RYR92TB,EI-IHK,B38M,Ryanair,DUB,RAK,A3,\n4ca1f0,-100,180,160,290,9000,-1800,RYR81FD,EI-DWL,B738,Ryanair,STN,MAD,A3,E\n3c6dd4,36,-391,350,410,24300,2100,EZY43MP,G-UZHA,A20N,easyJet Europe Airline,BOD,LGW,A3,"
+input radar.contract "v1;1795679980000;40;ok;;0\n3a51c2,20,-12,120,95,1100,0,FGHRT,F-GHRT,DR40,,,,A1,\n39924c,84,31,250,180,3300,-700,AFR61LM,F-HZUA,A20N,Air France Hop Regional,NCE,ORY,A3,\n4ca9f1,-49,183,165,460,37000,0,RYR92TB,EI-IHK,B38M,Ryanair,DUB,RAK,A3,\n4ca1f0,-100,180,160,290,9000,-1800,RYR81FD,EI-DWL,B738,Ryanair,STN,MAD,A3,E\n3c6dd4,36,-391,350,410,24300,2100,EZY43MP,G-UZHA,A20N,easyJet Europe Airline,BOD,LGW,A3,"
+input board.contract "v1;1795679980000;40;ok;;0\n3a51c2,20,-12,120,95,1100,0,FGHRT,F-GHRT,DR40,,,,A1,\n39924c,84,31,250,180,3300,-700,AFR61LM,F-HZUA,A20N,Air France Hop Regional,NCE,ORY,A3,\n4ca9f1,-49,183,165,460,37000,0,RYR92TB,EI-IHK,B38M,Ryanair,DUB,RAK,A3,\n4ca1f0,-100,180,160,290,9000,-1800,RYR81FD,EI-DWL,B738,Ryanair,STN,MAD,A3,E\n3c6dd4,36,-391,350,410,24300,2100,EZY43MP,G-UZHA,A20N,easyJet Europe Airline,BOD,LGW,A3,"
 run 240
 section error
-input radar.contract "v1;1795679980000;40;error;;0\n3a51c2,20,-12,120,95,1100,0,FGHRT,F-GHRT,DR40,,,,A1,\n39924c,84,31,250,180,3300,-700,AFR61LM,F-HZUA,A20N,Air France,NCE,ORY,A3,"
-input board.contract "v1;1795679980000;40;error;;0\n3a51c2,20,-12,120,95,1100,0,FGHRT,F-GHRT,DR40,,,,A1,\n39924c,84,31,250,180,3300,-700,AFR61LM,F-HZUA,A20N,Air France,NCE,ORY,A3,"
+input radar.contract "v1;1795679980000;40;error;;0\n3a51c2,20,-12,120,95,1100,0,FGHRT,F-GHRT,DR40,,,,A1,\n39924c,84,31,250,180,3300,-700,AFR61LM,F-HZUA,A20N,Air France Hop Regional,NCE,ORY,A3,"
+input board.contract "v1;1795679980000;40;error;;0\n3a51c2,20,-12,120,95,1100,0,FGHRT,F-GHRT,DR40,,,,A1,\n39924c,84,31,250,180,3300,-700,AFR61LM,F-HZUA,A20N,Air France Hop Regional,NCE,ORY,A3,"
 run 90
 section limit
-input radar.contract "v1;1795679990000;40;limit;1795680600000;0\n39924c,75,28,250,180,3200,-700,AFR61LM,F-HZUA,A20N,Air France,NCE,ORY,A3,"
-input board.contract "v1;1795679990000;40;limit;1795680600000;0\n39924c,75,28,250,180,3200,-700,AFR61LM,F-HZUA,A20N,Air France,NCE,ORY,A3,"
+input radar.contract "v1;1795679990000;40;limit;1795680600000;0\n39924c,75,28,250,180,3200,-700,AFR61LM,F-HZUA,A20N,Air France Hop Regional,NCE,ORY,A3,"
+input board.contract "v1;1795679990000;40;limit;1795680600000;0\n39924c,75,28,250,180,3200,-700,AFR61LM,F-HZUA,A20N,Air France Hop Regional,NCE,ORY,A3,"
 run 60
 section limit_empty
 input radar.contract "v1;1795680000000;40;limit;1795680600000;"
@@ -51,20 +51,20 @@ section board
 call mode name=board
 run 30
 section board_aircraft
-input radar.contract "v1;1795679970000;40;ok;;0\n3a51c2,15,-10,90,95,1100,0,FGHRT,F-GHRT,DR40,,,,A1,\n39924c,93,34,250,180,3400,-700,AFR61LM,F-HZUA,A20N,Air France,NCE,ORY,A3,\n4ca9f1,-55,206,165,460,37000,0,RYR92TB,EI-IHK,B38M,Ryanair,DUB,RAK,A3,\n3c6dd4,40,-412,350,410,24000,2100,EZY43MP,G-UZHA,A20N,easyJet Europe Airline,BOD,LGW,A3,"
-input board.contract "v1;1795679970000;40;ok;;0\n3a51c2,15,-10,90,95,1100,0,FGHRT,F-GHRT,DR40,,,,A1,\n39924c,93,34,250,180,3400,-700,AFR61LM,F-HZUA,A20N,Air France,NCE,ORY,A3,\n4ca9f1,-55,206,165,460,37000,0,RYR92TB,EI-IHK,B38M,Ryanair,DUB,RAK,A3,\n3c6dd4,40,-412,350,410,24000,2100,EZY43MP,G-UZHA,A20N,easyJet Europe Airline,BOD,LGW,A3,"
+input radar.contract "v1;1795679970000;40;ok;;0\n3a51c2,15,-10,90,95,1100,0,FGHRT,F-GHRT,DR40,,,,A1,\n39924c,93,34,250,180,3400,-700,AFR61LM,F-HZUA,A20N,Air France Hop Regional,NCE,ORY,A3,\n4ca9f1,-55,206,165,460,37000,0,RYR92TB,EI-IHK,B38M,Ryanair,DUB,RAK,A3,\n3c6dd4,40,-412,350,410,24000,2100,EZY43MP,G-UZHA,A20N,easyJet Europe Airline,BOD,LGW,A3,"
+input board.contract "v1;1795679970000;40;ok;;0\n3a51c2,15,-10,90,95,1100,0,FGHRT,F-GHRT,DR40,,,,A1,\n39924c,93,34,250,180,3400,-700,AFR61LM,F-HZUA,A20N,Air France Hop Regional,NCE,ORY,A3,\n4ca9f1,-55,206,165,460,37000,0,RYR92TB,EI-IHK,B38M,Ryanair,DUB,RAK,A3,\n3c6dd4,40,-412,350,410,24000,2100,EZY43MP,G-UZHA,A20N,easyJet Europe Airline,BOD,LGW,A3,"
 run 300
 section board_blend
-input radar.contract "v1;1795679980000;40;ok;;0\n3a51c2,20,-12,120,95,1100,0,FGHRT,F-GHRT,DR40,,,,A1,\n39924c,84,31,250,180,3300,-700,AFR61LM,F-HZUA,A20N,Air France,NCE,ORY,A3,\n4ca9f1,-49,183,165,460,37000,0,RYR92TB,EI-IHK,B38M,Ryanair,DUB,RAK,A3,\n4ca1f0,-100,180,160,290,9000,-1800,RYR81FD,EI-DWL,B738,Ryanair,STN,MAD,A3,E\n3c6dd4,36,-391,350,410,24300,2100,EZY43MP,G-UZHA,A20N,easyJet Europe Airline,BOD,LGW,A3,"
-input board.contract "v1;1795679980000;40;ok;;0\n3a51c2,20,-12,120,95,1100,0,FGHRT,F-GHRT,DR40,,,,A1,\n39924c,84,31,250,180,3300,-700,AFR61LM,F-HZUA,A20N,Air France,NCE,ORY,A3,\n4ca9f1,-49,183,165,460,37000,0,RYR92TB,EI-IHK,B38M,Ryanair,DUB,RAK,A3,\n4ca1f0,-100,180,160,290,9000,-1800,RYR81FD,EI-DWL,B738,Ryanair,STN,MAD,A3,E\n3c6dd4,36,-391,350,410,24300,2100,EZY43MP,G-UZHA,A20N,easyJet Europe Airline,BOD,LGW,A3,"
+input radar.contract "v1;1795679980000;40;ok;;0\n3a51c2,20,-12,120,95,1100,0,FGHRT,F-GHRT,DR40,,,,A1,\n39924c,84,31,250,180,3300,-700,AFR61LM,F-HZUA,A20N,Air France Hop Regional,NCE,ORY,A3,\n4ca9f1,-49,183,165,460,37000,0,RYR92TB,EI-IHK,B38M,Ryanair,DUB,RAK,A3,\n4ca1f0,-100,180,160,290,9000,-1800,RYR81FD,EI-DWL,B738,Ryanair,STN,MAD,A3,E\n3c6dd4,36,-391,350,410,24300,2100,EZY43MP,G-UZHA,A20N,easyJet Europe Airline,BOD,LGW,A3,"
+input board.contract "v1;1795679980000;40;ok;;0\n3a51c2,20,-12,120,95,1100,0,FGHRT,F-GHRT,DR40,,,,A1,\n39924c,84,31,250,180,3300,-700,AFR61LM,F-HZUA,A20N,Air France Hop Regional,NCE,ORY,A3,\n4ca9f1,-49,183,165,460,37000,0,RYR92TB,EI-IHK,B38M,Ryanair,DUB,RAK,A3,\n4ca1f0,-100,180,160,290,9000,-1800,RYR81FD,EI-DWL,B738,Ryanair,STN,MAD,A3,E\n3c6dd4,36,-391,350,410,24300,2100,EZY43MP,G-UZHA,A20N,easyJet Europe Airline,BOD,LGW,A3,"
 run 300
 section board_error
-input radar.contract "v1;1795679980000;40;error;;0\n3a51c2,20,-12,120,95,1100,0,FGHRT,F-GHRT,DR40,,,,A1,\n39924c,84,31,250,180,3300,-700,AFR61LM,F-HZUA,A20N,Air France,NCE,ORY,A3,"
-input board.contract "v1;1795679980000;40;error;;0\n3a51c2,20,-12,120,95,1100,0,FGHRT,F-GHRT,DR40,,,,A1,\n39924c,84,31,250,180,3300,-700,AFR61LM,F-HZUA,A20N,Air France,NCE,ORY,A3,"
+input radar.contract "v1;1795679980000;40;error;;0\n3a51c2,20,-12,120,95,1100,0,FGHRT,F-GHRT,DR40,,,,A1,\n39924c,84,31,250,180,3300,-700,AFR61LM,F-HZUA,A20N,Air France Hop Regional,NCE,ORY,A3,"
+input board.contract "v1;1795679980000;40;error;;0\n3a51c2,20,-12,120,95,1100,0,FGHRT,F-GHRT,DR40,,,,A1,\n39924c,84,31,250,180,3300,-700,AFR61LM,F-HZUA,A20N,Air France Hop Regional,NCE,ORY,A3,"
 run 90
 section board_limit
-input radar.contract "v1;1795679990000;40;limit;1795680600000;0\n39924c,75,28,250,180,3200,-700,AFR61LM,F-HZUA,A20N,Air France,NCE,ORY,A3,"
-input board.contract "v1;1795679990000;40;limit;1795680600000;0\n39924c,75,28,250,180,3200,-700,AFR61LM,F-HZUA,A20N,Air France,NCE,ORY,A3,"
+input radar.contract "v1;1795679990000;40;limit;1795680600000;0\n39924c,75,28,250,180,3200,-700,AFR61LM,F-HZUA,A20N,Air France Hop Regional,NCE,ORY,A3,"
+input board.contract "v1;1795679990000;40;limit;1795680600000;0\n39924c,75,28,250,180,3200,-700,AFR61LM,F-HZUA,A20N,Air France Hop Regional,NCE,ORY,A3,"
 run 60
 section board_limit_empty
 input radar.contract "v1;1795680000000;40;limit;1795680600000;"

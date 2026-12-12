@@ -15,7 +15,8 @@
 // The radar: rings, a dashed cross, north, the sweep (one turn in kTurnMs) and its trail, each aircraft by its
 // heading with its wake, lit by the arm's afterglow, those beyond the circle as a dot on its edge (with the cards).
 // The states without aircraft as two lines of text (the radar alone: one line at the bottom); a source in trouble
-// while the last aircraft are still shown, as a word in a corner. Keeps no state (its canvases are scratch).
+// while the last aircraft are still shown, as a word in a corner. Keeps no state (its canvases are scratch: the
+// cards are drawn on them during a transition only).
 #include <memory>
 
 #include "../zilloscope/params.h"
@@ -39,8 +40,8 @@ class FlightsView : public zilloscope::FlightsView {
   void render_both_(zilloscope::Canvas &canvas, const zilloscope::FlightsSky &sky, uint64_t now_ms);
   void render_radar_(zilloscope::Canvas &canvas, const zilloscope::FlightsSky &sky, uint64_t now_ms);
   void render_board_(zilloscope::Canvas &canvas, const zilloscope::FlightsSky &sky, uint64_t now_ms);
-  // The card shown (and the one leaving, composed by the mode's transition) drawn by `draw` on a canvas of w x h,
-  // copied at (x, y).
+  // The card shown, w x h at (x, y): drawn there by `draw`, or during a transition drawn with the one leaving on
+  // canvases of w x h, composed by the mode's transition and copied there.
   template <typename Draw>
   void cards_(zilloscope::Canvas &canvas, const zilloscope::FlightsSky &sky, uint64_t now_ms, int x, int y, int w,
               int h, Draw draw);
@@ -48,6 +49,7 @@ class FlightsView : public zilloscope::FlightsView {
   bool radar_;
   bool card_;
   std::unique_ptr<zilloscope::Canvas> from_, to_, out_;
+  std::unique_ptr<zilloscope::Canvas> strip_;  // a scrolling line of text (scratch)
 };
 
 // Its own registration (its sources compiled only when the device's YAML has a flights mode: screens' __init__.py).
