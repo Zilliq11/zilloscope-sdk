@@ -526,7 +526,7 @@ class PngRows {
     const uint32_t index = x * channels_ + channel;
     switch (h_.depth) {
       case 16:
-        return uint16_t(row[index * 2] << 8 | row[index * 2 + 1]);
+        return load_be16(row + index * 2);
       case 8:
         return row[index];
       default: {
@@ -656,11 +656,11 @@ ImageResult decode_png(const uint8_t *data, size_t size, uint16_t width, uint16_
         alphas_size = int(length > 256 ? 256 : length);
       } else if (h.type == 0 && length >= 2) {
         has_key = true;
-        key[0] = uint16_t(body[0] << 8 | body[1]);
+        key[0] = load_be16(body);
       } else if (h.type == 2 && length >= 6) {
         has_key = true;
         for (int i = 0; i < 3; i++)
-          key[i] = uint16_t(body[i * 2] << 8 | body[i * 2 + 1]);
+          key[i] = load_be16(body + i * 2);
       }
     } else if (std::memcmp(type, "IDAT", 4) == 0) {
       idat.push_back({body, length});

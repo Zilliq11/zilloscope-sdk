@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cstring>
 
+#include "../zilloscope/bytes.h"
+
 namespace zilloscope {
 
 namespace {
@@ -53,12 +55,8 @@ void ImageIndex::assign(std::vector<StoredImageInfo> images) {
 
 std::vector<uint8_t> zsi_header(const StoredImageInfo &info) {
   const char *magic = info.icon ? kIconMagic : kMagic;
-  std::vector<uint8_t> head(magic, magic + 4);
-  for (int i = 0; i < 4; i++)
-    head.push_back(uint8_t(info.saved >> (8 * i)));
-  const size_t name = std::min(info.name.size(), kMaxName);
-  head.push_back(uint8_t(name));
-  head.insert(head.end(), info.name.begin(), info.name.begin() + name);
+  std::vector<uint8_t> head;
+  ByteWriter(head).bytes(magic, 4).u32(info.saved).text(info.name);  // its first kMaxName bytes
   return head;
 }
 
@@ -69,7 +67,7 @@ bool read_zsi_header(FILE *file, StoredImageInfo &info) {
   info.icon = std::memcmp(head, kIconMagic, 4) == 0;
   if (!info.icon && std::memcmp(head, kMagic, 4) != 0)
     return false;
-  info.saved = uint32_t(head[4]) | uint32_t(head[5]) << 8 | uint32_t(head[6]) << 16 | uint32_t(head[7]) << 24;
+  info.saved = load_le32(head + 4);
   info.name.resize(head[8]);
   if (head[8] != 0 && std::fread(&info.name[0], 1, head[8], file) != head[8])
     return false;

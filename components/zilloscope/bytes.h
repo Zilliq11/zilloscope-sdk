@@ -1,8 +1,9 @@
 #pragma once
 // Bytes read and written in order, the one way the core does it: the web channel's messages, a live effect's
 // snapshot and its sensed values, the pictures the decoders read (held whole, or read as they download), the
-// operations of paint, the packets of E1.31. Numbers in little-endian order unless their name says big endian (be16,
-// be32: the formats that are, PNG, JPEG, E1.31); floats bit for bit.
+// operations of paint, the packets of E1.31. Numbers in little-endian order unless their name says big endian
+// (load_be16, load_be32: the formats that are, PNG, JPEG, E1.31); floats bit for bit. No byte is read nor written by
+// hand elsewhere in the core.
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -54,14 +55,6 @@ class ByteReader {
   uint32_t u32() {
     const uint8_t *p = this->bytes(4);
     return p != nullptr ? load_le32(p) : 0;
-  }
-  uint16_t be16() {
-    const uint8_t *p = this->bytes(2);
-    return p != nullptr ? load_be16(p) : 0;
-  }
-  uint32_t be32() {
-    const uint8_t *p = this->bytes(4);
-    return p != nullptr ? load_be32(p) : 0;
   }
   int16_t i16() { return int16_t(this->u16()); }
   float f32() {

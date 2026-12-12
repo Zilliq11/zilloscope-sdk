@@ -9,9 +9,7 @@ bool web_http_frame(std::vector<uint8_t> &out, const uint8_t *data, size_t lengt
   if (length > 0xFFFF)
     return false;
   out.reserve(out.size() + 2 + length);
-  out.push_back(uint8_t(length));
-  out.push_back(uint8_t(length >> 8));
-  out.insert(out.end(), data, data + length);
+  ByteWriter(out).u16(uint16_t(length)).bytes(data, length);
   return true;
 }
 

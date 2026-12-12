@@ -495,13 +495,12 @@ ImageResult Decoder::headers(bool frame_only) {
       return ImageResult::CORRUPT;  // the end before any scan
     if (code == 0x01 || (code >= 0xD0 && code <= 0xD7))
       continue;  // no length
-    const int high = src_.peek(0), low = src_.peek(1);
-    if (low < 0)
+    const uint8_t *field = src_.bytes(2);
+    if (field == nullptr)
       return ImageResult::TRUNCATED;
-    const size_t length = size_t(high << 8 | low);
+    const size_t length = load_be16(field);
     if (length < 2)
       return ImageResult::CORRUPT;
-    src_.advance(2);
     const size_t n = length - 2;
     // The segments read are taken whole (a few hundred bytes); the others passed (an APP segment may be 64 KB).
     const uint8_t *body = nullptr;
