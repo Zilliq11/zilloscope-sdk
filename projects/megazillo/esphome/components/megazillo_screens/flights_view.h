@@ -48,7 +48,7 @@ class FlightsView : public zilloscope::FlightsView {
 
   bool radar_;
   bool card_;
-  std::unique_ptr<zilloscope::Canvas> from_, to_, out_;
+  zilloscope::TransitionCanvases transition_;  // the cards' transition
   std::unique_ptr<zilloscope::Canvas> strip_;  // a scrolling line of text (scratch)
 };
 

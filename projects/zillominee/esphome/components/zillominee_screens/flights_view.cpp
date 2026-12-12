@@ -381,22 +381,15 @@ void FlightsView::render_card_(Canvas &canvas, const FlightsSky &sky, uint64_t n
     state_icon(canvas, sky, 15, 10, now_ms);
     return;
   }
-  // A scrolling text counts from the time its card came on screen; a lone card's, from the epoch (it never leaves).
-  const uint64_t shown_ms = sky.cards.size() < 2 ? now_ms : sky.card_shown_ms;
-  const FlightsPlane &shown = sky.planes[size_t(sky.cards[size_t(sky.card)])];
-  if (sky.previous_card < 0) {
-    board(canvas, strip_, 0, 0, shown, shown_ms);
-    return;
-  }
-  if (!to_) {
-    from_.reset(new Canvas(kW, kH));
-    to_.reset(new Canvas(kW, kH));
-  }
-  to_->clear();
-  board(*to_, strip_, 0, 0, shown, shown_ms);
-  from_->clear();
-  board(*from_, strip_, 0, 0, sky.planes[size_t(sky.cards[size_t(sky.previous_card)])], shown_ms + sky.dwell_ms);
-  compose_transition(canvas, *from_, *to_, sky.transition, sky.card_elapsed_ms, sky.transition_ms, 7);
+  // The card on the whole screen; during a transition, both composed (item_rotation.h). A scrolling text counts from
+  // the time its card came on screen; a lone card's, from the epoch (it never leaves).
+  const bool lone = sky.cards.size() < 2;
+  transition_.render(canvas, 0, 0, canvas.width(), canvas.height(), sky.card_rotation(),
+                     sky.card_since_ms - sky.dwell_ms, sky.transition_ms,
+                     [&](Canvas &target, int x, int y, int card, uint64_t since_ms) {
+                       board(target, strip_, x, y, sky.planes[size_t(sky.cards[size_t(card)])],
+                             lone ? now_ms : now_ms - since_ms);
+                     });
 }
 
 void FlightsView::render_radar_(Canvas &canvas, const FlightsSky &sky, uint64_t now_ms) {

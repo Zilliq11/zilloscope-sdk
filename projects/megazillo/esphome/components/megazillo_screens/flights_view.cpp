@@ -127,12 +127,6 @@ std::string overhead_text(const FlightsPlane &plane) {
   return text;
 }
 
-// `from` copied at (x, y) of `to` (within it).
-void blit(Canvas &to, const Canvas &from, int x, int y) {
-  const size_t row = size_t(from.width()) * 3;
-  for (int j = 0; j < from.height(); j++)
-    std::memcpy(to.data() + (size_t(y + j) * to.width() + size_t(x)) * 3, from.data() + size_t(j) * row, row);
-}
 
 // A line of PIXELMIX_8 at (x, y) in a column of `width`: as is when it fits; otherwise held at its start, then
 // scrolled to the left in a loop, from `since_ms` ago, drawn on `strip` (on `background`) and copied into its column:
@@ -157,7 +151,7 @@ void scrolled(Canvas &canvas, std::unique_ptr<Canvas> &strip, int x, int y, int 
   strip->text(-shift, 0, font, text.c_str(), color);
   if (travel - shift < width)
     strip->text(travel - shift, 0, font, text.c_str(), color);
-  blit(canvas, *strip, x, y);
+  canvas.blit(*strip, x, y);
 }
 
 // The altitude in amber and its trend (an arrow when climbing or descending over 300 ft/min); its width.
@@ -389,24 +383,14 @@ void FlightsView::cards_(Canvas &canvas, const FlightsSky &sky, uint64_t now_ms,
                          Draw draw) {
   if (sky.card < 0)
     return;
-  if (sky.previous_card >= 0 && (!to_ || to_->width() != w || to_->height() != h)) {
-    from_.reset(new Canvas(uint16_t(w), uint16_t(h)));
-    to_.reset(new Canvas(uint16_t(w), uint16_t(h)));
-    out_.reset(new Canvas(uint16_t(w), uint16_t(h)));
-  }
+  // Most steps on the screen itself; during a transition, both cards composed into the rectangle (item_rotation.h).
   // A scrolling text counts from the time its card came on screen; a lone card's, from the epoch (it never leaves).
-  const uint64_t shown_ms = sky.cards.size() < 2 ? now_ms : sky.card_shown_ms;
-  const FlightsPlane &shown = sky.planes[size_t(sky.cards[size_t(sky.card)])];
-  if (sky.previous_card < 0) {  // most steps: on the screen itself
-    draw(canvas, x, y, shown, shown_ms);
-    return;
-  }
-  to_->clear();
-  draw(*to_, 0, 0, shown, shown_ms);
-  from_->clear();
-  draw(*from_, 0, 0, sky.planes[size_t(sky.cards[size_t(sky.previous_card)])], shown_ms + sky.dwell_ms);
-  compose_transition(*out_, *from_, *to_, sky.transition, sky.card_elapsed_ms, sky.transition_ms, 7);
-  blit(canvas, *out_, x, y);
+  const bool lone = sky.cards.size() < 2;
+  transition_.render(canvas, x, y, w, h, sky.card_rotation(), sky.card_since_ms - sky.dwell_ms, sky.transition_ms,
+                     [&](Canvas &target, int at_x, int at_y, int card, uint64_t since_ms) {
+                       draw(target, at_x, at_y, sky.planes[size_t(sky.cards[size_t(card)])],
+                            lone ? now_ms : now_ms - since_ms);
+                     });
 }
 
 void FlightsView::render(Canvas &canvas, const FlightsSky &sky, const ViewContext &ctx) {

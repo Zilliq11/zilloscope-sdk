@@ -45,7 +45,8 @@ class FlightsView : public zilloscope::FlightsView {
                        uint64_t now_ms);
 
   bool radar_;
-  std::unique_ptr<zilloscope::Canvas> from_, to_, out_, strip_;
+  zilloscope::TransitionCanvases transition_;  // the cards' transition
+  std::unique_ptr<zilloscope::Canvas> strip_;
   // The scope's pixels, computed once: their bearing from its centre (degrees) and their squared distance from it
   // (quarter pixels).
   int16_t bearing_[25][35];

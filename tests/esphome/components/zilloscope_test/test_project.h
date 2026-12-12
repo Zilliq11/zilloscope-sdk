@@ -225,22 +225,20 @@ class TestFlightsView : public FlightsView {
     }
     if (sky.card < 0)
       return;
+    // The card fills its rectangle (card() clears its canvas): drawn on a canvas of its size, copied into it; during
+    // a transition, both composed there (item_rotation.h)
     const int width = canvas.width() - 66, height = canvas.height() - 18;
-    if (!to_ || to_->width() != width) {
-      from_.reset(new Canvas(width, height));
-      to_.reset(new Canvas(width, height));
-      out_.reset(new Canvas(width, height));
-    }
-    card(*to_, sky, sky.card);
-    const Canvas *shown = to_.get();
-    if (sky.previous_card >= 0) {
-      card(*from_, sky, sky.previous_card);
-      compose_transition(*out_, *from_, *to_, sky.transition, sky.card_elapsed_ms, sky.transition_ms, 7);
-      shown = out_.get();
-    }
-    for (int y = 0; y < height; y++)
-      for (int x = 0; x < width; x++)
-        canvas.set(66 + x, 9 + y, shown->get(x, y));
+    transition_.render(canvas, 66, 9, width, height, sky.card_rotation(), sky.card_since_ms - sky.dwell_ms,
+                       sky.transition_ms, [&](Canvas &target, int x, int y, int index, uint64_t) {
+                         if (&target != &canvas) {
+                           card(target, sky, index);
+                           return;
+                         }
+                         if (!scratch_ || scratch_->width() != width || scratch_->height() != height)
+                           scratch_.reset(new Canvas(uint16_t(width), uint16_t(height)));
+                         card(*scratch_, sky, index);
+                         canvas.blit(*scratch_, x, y);
+                       });
   }
 
  private:
@@ -285,7 +283,8 @@ class TestFlightsView : public FlightsView {
     }
   }
 
-  std::unique_ptr<Canvas> from_, to_, out_;
+  TransitionCanvases transition_;   // the cards' transition
+  std::unique_ptr<Canvas> scratch_;  // a card drawn on the screen: on a canvas of its own first
 };
 
 // Random dots that stay: the effect's state is its canvas, a late mirror has to replay it.
