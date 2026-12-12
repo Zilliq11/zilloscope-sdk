@@ -1,18 +1,10 @@
 #include "tiles_mode.h"
 
 #include <cmath>
-#include <cstdlib>
 
 namespace zilloscope {
 
 namespace {
-
-// "#rrggbb" (tiles_config.color).
-Rgb color_of(const std::string &text) {
-  return Rgb::hex(uint32_t(std::strtoul(text.c_str() + (text.empty() || text[0] != '#' ? 0 : 1), nullptr, 16)));
-}
-
-float float_of(const std::string &text) { return std::strtof(text.c_str(), nullptr); }
 
 // The lines of a text, each split once at its tab: "state\ttext\n...".
 std::vector<std::pair<std::string, std::string>> pairs_of(const std::string &text) {
@@ -35,9 +27,7 @@ ValueFormat format_of(const Params &params, const std::string &prefix) {
   auto text = [&](const char *key) { return param_text(params, (prefix + "format." + key).c_str()); };
   auto flag = [&](const char *key) { return param_bool(params, (prefix + "format." + key).c_str(), false); };
   format.locale = text("locale") == "fr" ? Locale::FR : Locale::EN;
-  const std::string decimals = text("decimals");
-  if (!decimals.empty())
-    format.decimals = std::atoi(decimals.c_str());
+  format.decimals = int(param_int(params, (prefix + "format.decimals").c_str(), format.decimals));
   const std::string scale = text("scale");
   if (!scale.empty() && !parse_decimal(scale, format.scale))
     format.scale = Decimal{1, 0};
@@ -127,10 +117,10 @@ TilesMode::TilesMode(std::unique_ptr<TilesView> view, const Params &params, cons
     item.if_attribute = text("if.attribute");
     for (const auto &state : pairs_of(text("if.states")))
       item.if_states.push_back(state.first);
-    item.has_above = !text("if.above").empty();
-    item.has_below = !text("if.below").empty();
-    item.above = float_of(text("if.above"));
-    item.below = float_of(text("if.below"));
+    item.above = param_float(params, (at + "if.above").c_str(), NAN);
+    item.below = param_float(params, (at + "if.below").c_str(), NAN);
+    item.has_above = !std::isnan(item.above);
+    item.has_below = !std::isnan(item.below);
     const long rows = param_int(params, (at + "rows").c_str(), 0);
     for (long j = 0; j < rows; j++) {
       const std::string prefix = at + "r" + std::to_string(j) + ".";
@@ -142,19 +132,24 @@ TilesMode::TilesMode(std::unique_ptr<TilesView> view, const Params &params, cons
       row.value.format = format_of(params, prefix);
       row.unit = row_text("unit");
       row.unit_auto = row.unit == "auto";
-      row.has_color = !row_text("color").empty();
-      row.color = color_of(row_text("color"));
-      for (const auto &threshold : pairs_of(row_text("thresholds")))
-        row.thresholds.emplace_back(float_of(threshold.first), color_of(threshold.second));
+      const uint32_t kNoColor = 0x1000000;  // beyond 0xRRGGBB
+      const uint32_t color = param_color(params, (prefix + "color").c_str(), kNoColor);
+      row.has_color = color != kNoColor;
+      row.color = Rgb::hex(row.has_color ? color : 0);
+      for (const auto &threshold : pairs_of(row_text("thresholds"))) {
+        const float above = text_float(threshold.first, NAN);
+        if (!std::isnan(above))  // a threshold that is not a number is left out
+          row.thresholds.emplace_back(above, Rgb::hex(text_color(threshold.second, 0)));
+      }
       row.style = row_text("style");
       if (row.style.empty())
         row.style = "value";
       row.on_change = row_text("on_change");
       if (row.on_change.empty())
         row.on_change = "none";
-      row.min = float_of(row_text("min"));
-      row.max = float_of(row_text("max"));
-      row.milestone = float_of(row_text("milestone"));
+      row.min = param_float(params, (prefix + "min").c_str(), 0.0f);
+      row.max = param_float(params, (prefix + "max").c_str(), 0.0f);
+      row.milestone = param_float(params, (prefix + "milestone").c_str(), 0.0f);
       row.detail.entity = row_text("detail.entity");
       row.has_detail = !row.detail.entity.empty();
       row.detail.attribute = row_text("detail.attribute");
@@ -276,7 +271,7 @@ void TilesMode::fill_(TileItem &out, int index, uint64_t shown_ms, uint8_t posit
       const std::string counted = count_between(*previous, *value, uint32_t(tile.change_age_ms), change_ms_);
       if (!counted.empty()) {
         tile.text = format_value(counted, row.value.format, wall_ms);
-        number = float_of(counted);
+        number = text_float(counted, NAN);
       }
     }
     if (row.unit_auto) {

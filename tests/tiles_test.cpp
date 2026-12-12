@@ -203,6 +203,28 @@ void test_view_data() {
   check(!f.render(600).rows[0].milestone_crossed, "view: a change that stays between two multiples");
 }
 
+// Options the schema refuses but the test bench could send (free text): nan, inf, a number followed by letters. Read as
+// the other options are (params.h): the default, or the threshold left out.
+void test_options_not_numbers() {
+  Params params = testbed_params();
+  params["i1.r0.max"] = "inf";
+  params["i1.r0.thresholds"] = "nan\t#00ff00\n70\t#ff9000\n90abc\t#ff2020";
+  params["i1.r0.color"] = "#zz0000";
+  params["i2.if.above"] = "nan";
+  Fixture f(params);
+  f.set("tiles.i1.r0", "95", 0);
+  const TileItem &usage = f.render(3600);
+  check(usage.label == "USAGE" && usage.rows[0].fraction_permille == -1, "not numbers: max inf, no gauge");
+  check(usage.rows[0].has_color && usage.rows[0].color == Rgb::hex(0xff9000),
+        "not numbers: only the threshold that is a number, the colour that is not one left out");
+  f.set("tiles.i2.r0", "printing", 0);
+  f.set("tiles.i2.if", "printing", 0);
+  bool shown = false;
+  for (uint64_t ms = 0; ms < 8000; ms += 500)
+    shown = shown || f.mode->shown(ms, f.inputs).item == 2;
+  check(shown, "not numbers: a bound that is not a number is no bound");
+}
+
 void test_show_on_change() {
   Params params = testbed_params();
   params["show_on_change"] = "true";
@@ -300,6 +322,7 @@ int main() {
   test_rotation();
   test_choice();
   test_view_data();
+  test_options_not_numbers();
   test_show_on_change();
   test_count_between();
   test_count_drawn();
