@@ -2,7 +2,7 @@
 import { statSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-import { labText, type Description, type Sensed } from '../shared/messages.js';
+import { clockShiftAt, labText, NO_CLOCK_SHIFT, type ClockShift, type Description, type Sensed } from '../shared/messages.js';
 import { firmwareCrypto } from './crypto.js';
 import { parseEvents } from './events.js';
 import { SIM_MODULE } from './project.js';
@@ -56,6 +56,19 @@ export class Firmware {
       date.getFullYear(), date.getMonth() + 1, date.getDate(), date.getDay(),
       date.getHours(), date.getMinutes(), date.getSeconds(), -date.getTimezoneOffset(),
     ]);
+  }
+
+  /* The time shown during the step of epochMs: the step's start, as on the device and the mirrors (types.h,
+     step_start_ms), shifted by the test bench's time (clock). What the server, the mirror test and the illustrations
+     give before each step. */
+  showTime(epochMs: number, clock: ClockShift = NO_CLOCK_SHIFT): void {
+    const start = this.stepStart(epochMs);
+    this.setTime(new Date(start + clockShiftAt(clock, start)));
+  }
+
+  /* FNV-1a of the frame (sim.cpp, zs_frame_hash), as zsm_frame_hash() of the mirror */
+  frameHash(): number {
+    return (this.wasm.ccall('zs_frame_hash', 'number', [], []) as number) >>> 0;
   }
 
   /* One frame: dtMs of monotonic time (API), epochMs = the clock that numbers the display steps */

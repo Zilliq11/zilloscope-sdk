@@ -46,13 +46,6 @@ const SETTINGS = (() => {
   return settings;
 })();
 
-/* FNV-1a, as the server and zsm_frame_hash() */
-function hash(frame: Uint8Array): number {
-  let h = 2166136261;
-  for (let i = 0; i < frame.length; i++) h = Math.imul(h ^ frame[i], 16777619) >>> 0;
-  return h >>> 0;
-}
-
 interface Frame { hash: number; frame: Uint8Array }
 
 interface Result { compared: number; lines: string[]; mirrored: boolean; unknown: number }
@@ -84,13 +77,13 @@ async function replay(mode: string, durationMs: number): Promise<Result> {
       sensed.lux = Math.round(random() * 500);
       device.sensed(sensed);
     }
-    device.setTime(new Date(device.stepStart(t)));
+    device.showTime(t);
     device.step(t - last, t);
     last = t;
     const step = device.stepIndex();
     if (!deviceFrames.has(step)) {
       const frame = device.frame().slice();
-      deviceFrames.set(step, { hash: hash(frame), frame });
+      deviceFrames.set(step, { hash: device.frameHash(), frame });
     }
     for (const [key, value] of device.events()) events.push({ at: t, key, value });
     for (const message of device.livePending()) {
@@ -162,8 +155,7 @@ async function replay(mode: string, durationMs: number): Promise<Result> {
     if (frame && !mirror.frameKnown && t >= knownFrom) unknown++;
     if (frame && mirror.frameKnown) {  // the paint mode's frames are the device's alone
       const step = Math.floor((t - DELAY_MS) / 33) >>> 0;
-      const copy = frame.slice();
-      mirrorFrames.set(step, { hash: hash(copy), frame: copy });
+      mirrorFrames.set(step, { hash: mirror.frameHash ?? 0, frame: frame.slice() });
     }
   }
 
@@ -193,7 +185,7 @@ async function liveEffects(): Promise<string[]> {
   let t = Date.now();
   const steps = (n: number): void => {
     for (let i = 0; i < n; i++, t += 33) {
-      device.setTime(new Date(device.stepStart(t)));
+      device.showTime(t);
       device.step(33, t);
     }
   };

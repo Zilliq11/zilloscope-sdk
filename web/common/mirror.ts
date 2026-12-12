@@ -347,6 +347,11 @@ export class Mirror {
     return this.lastFrame;
   }
 
+  /* The hash of the last step rendered (zsm_frame_hash), undefined when its frame cannot be known (paint mode) */
+  get frameHash(): number | undefined {
+    return this.hashes.get(this.lastStep);
+  }
+
   /* true / false when this step was rendered here too, undefined otherwise */
   matches(step: number, hash: number): boolean | undefined {
     const own = this.hashes.get(step >>> 0);

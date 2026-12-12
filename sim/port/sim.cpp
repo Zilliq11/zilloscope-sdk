@@ -19,6 +19,7 @@
 #include "../lab.h"
 #include "zilloscope/bytes.h"
 #include "zilloscope/core_entities.h"
+#include "zilloscope/hash.h"
 #include "zilloscope_clock/clock_extension.h"
 #include "zilloscope_config.h"
 #include "zilloscope_sd/sd_extension.h"
@@ -556,6 +557,11 @@ EMSCRIPTEN_KEEPALIVE const char *zs_display_state() {
 EMSCRIPTEN_KEEPALIVE const char *zs_notification_text() { return g_controller->notification_text().c_str(); }
 
 EMSCRIPTEN_KEEPALIVE const uint8_t *zs_frame() { return g_controller->frame().data(); }
+// FNV-1a of the frame, as zsm_frame_hash() of the mirror: what the page compares with its own (web/common/mirror.ts).
+EMSCRIPTEN_KEEPALIVE uint32_t zs_frame_hash() {
+  const zilloscope::Canvas &frame = g_controller->frame();
+  return zilloscope::fnv1a(zilloscope::kFnvOffset, frame.data(), size_t(frame.width()) * frame.height() * 3);
+}
 EMSCRIPTEN_KEEPALIVE uint32_t zs_frame_seq() { return g_frame_seq; }
 EMSCRIPTEN_KEEPALIVE int zs_width() { return g_controller->canvas().width(); }
 EMSCRIPTEN_KEEPALIVE int zs_height() { return g_controller->canvas().height(); }

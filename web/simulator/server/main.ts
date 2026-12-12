@@ -15,6 +15,7 @@ import { startApi } from './api.js';
 import { startE131 } from './e131.js';
 import { BuiltinSources } from './e131-source.js';
 import { Firmware, ROOT } from './firmware.js';
+import { SimulatedOta } from './ota.js';
 import { startWeb } from './web.js';
 import { deviceSettings, PROJECT, projectConfig, SERVED_FILES, simulatorSettings, startInputs, STATE_DIR,
   WEB_MODULE } from './project.js';
@@ -194,13 +195,6 @@ function send(ws: WebSocket, message: ServerMessage): void {
   if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message));
 }
 
-/* FNV-1a of a frame, as zsm_frame_hash() of the mirror */
-function frameHash(frame: Uint8Array): number {
-  let h = 2166136261;
-  for (let i = 0; i < frame.length; i++) h = Math.imul(h ^ frame[i], 16777619) >>> 0;
-  return h >>> 0;
-}
-
 /* Last lines of the native API log, replayed to a page that connects */
 const logHistory: string[] = [];
 function apiLog(line: string): void {
@@ -304,10 +298,7 @@ wss.on('connection', (ws) => {
         await restart();
         break;
       case 'ota':
-        if (ota) break;
-        ota = { startedAt: performance.now(), outcome: message.outcome, endedAt: 0 };
-        firmware.otaStart();
-        apiLog(`ota: started (simulated, ${message.outcome})`);
+        if (!ota) ota = new SimulatedOta(firmware, message.outcome, performance.now(), apiLog);
         break;
     }
   });
@@ -330,43 +321,14 @@ function restart(): Promise<void> {
   return restarting;
 }
 
-/* A simulated OTA (page, Device card): the progress as the device smooths it, then the outcome shown, then a reboot
-   (success) or the mode again (error). The device publishes nothing meanwhile: the pages get its frames, as in the
-   stream mode. */
-const OTA_MS = 8000;              // an upload of about 1 MB, as on the Zillo Devkit
-const OTA_ERROR_AT = 0.6;         // an error stops it there
-const OTA_REBOOT_MS = 1500;       // OK shown, then the reboot
-const OTA_RESUME_MS = 3000;       // ERR shown, then back to the mode (zilloscope_esphome.cpp)
-let ota: { startedAt: number; outcome: 'success' | 'error'; endedAt: number } | undefined;
-
+/* A simulated OTA (page, Device card): ota.ts; the device restarted after a success */
+let ota: SimulatedOta | undefined;
 async function otaTick(now: number): Promise<void> {
   if (!ota) return;
-  if (ota.endedAt) {
-    const success = ota.outcome === 'success';
-    if (now - ota.endedAt < (success ? OTA_REBOOT_MS : OTA_RESUME_MS)) return;
-    ota = undefined;
-    if (success) {
-      apiLog('ota: rebooting');
-      await restart();
-    } else {
-      firmware.otaResume();
-      apiLog('ota: back to the mode');
-    }
-    return;
-  }
-  const fraction = Math.min(1, (now - ota.startedAt) / OTA_MS);
-  if (ota.outcome === 'error' && fraction >= OTA_ERROR_AT) {
-    firmware.otaEnd(false);
-    ota.endedAt = now;
-    apiLog('ota: error');
-  } else if (fraction >= 1) {
-    firmware.otaProgress(1);
-    firmware.otaEnd(true);
-    ota.endedAt = now;
-    apiLog('ota: done');
-  } else {
-    firmware.otaProgress(fraction);
-  }
+  const next = ota.tick(now, firmware);
+  if (next === 'running') return;
+  ota = undefined;
+  if (next === 'reboot') await restart();
 }
 
 const e131 = startE131(() => firmware, apiLog, Number(process.env.ZS_E131_PORT ?? settings.e131_port ?? 5568));
@@ -388,8 +350,7 @@ setInterval(() => {
   // counts as set once Home Assistant gave it, or after a short delay without it (the waiting screen shows the wait).
   const epochMs = Date.now();
   if (epochMs >= noTimeUntil && (firmware.haTime() || epochMs - bootedAt >= TIME_SYNC_DELAY_MS)) {
-    const start = firmware.stepStart(epochMs);
-    firmware.setTime(new Date(start + clockShiftAt(clock, start)));
+    firmware.showTime(epochMs, clock);
   }
   void otaTick(now);
   firmware.step(dt, epochMs);
@@ -442,7 +403,7 @@ setInterval(() => {
     const status: Status = {
       ...deviceStatus, fps: Math.round(fps * 10) / 10, e131_pps: e131Pps,
       api_clients: firmware.apiClients(), api_encrypted: storedKey() !== '',
-      step: firmware.stepIndex(), frame_hash: frameHash(firmware.frame()),
+      step: firmware.stepIndex(), frame_hash: firmware.frameHash(),
       ...(config.web ? { web_port: WEB_PORT } : {}),
     };
     broadcast({ t: 'status', status });

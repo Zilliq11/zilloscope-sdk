@@ -13,6 +13,7 @@ import { resolveLook, type LedLook } from '../../common/display.js';
 import { Mirror } from '../../common/mirror.js';
 import { e131Packet, LIGHTS_PER_UNIVERSE, makePattern } from '../server/e131-packets.js';
 import { Firmware } from '../server/firmware.js';
+import { OTA_MS, OTA_REBOOT_MS, SimulatedOta } from '../server/ota.js';
 import { deviceSettings, projectConfig, simulatorSettings, startInputs, WEB_MODULE } from '../server/project.js';
 import { NO_SENSED } from '../shared/messages.js';
 
@@ -56,8 +57,6 @@ export interface Frames {
 const STEP_MS = 10;
 const BOOT_LIMIT_MS = 20000;  // splash and wait end on their own: a longer start is an error
 const STREAM_FPS = 30;
-const OTA_MS = 8000;          // as the simulator (server/main.ts)
-const OTA_SHOWN_MS = 1500;    // the outcome, before the reboot
 const CLOCK = new Date(2026, 10, 25, 12, 30, 0);  // fixed, for repeatable images
 const LAB_EFFECT = 'lab';     // as the test bench (common/lab.ts)
 const SETTLE_MS = 100;        // after a change of mode or effect: the previous screen's last step is not recorded
@@ -104,7 +103,7 @@ class Recorder {
       each?.(this.now - start);
       this.moving?.(record);
       // The time shown is that of the step's start, as on the device, the server and the mirrors
-      if (this.timeKnown) this.fw.setTime(new Date(this.fw.stepStart(this.epoch)));
+      if (this.timeKnown) this.fw.showTime(this.epoch);
       this.fw.step(STEP_MS, this.epoch);
       this.feedStream();
       this.now += STEP_MS;
@@ -193,11 +192,9 @@ function scenario(r: Recorder, name: NonNullable<Recording['scenario']>, seconds
     case 'ota': {
       r.boot();
       r.run(1000, true);
-      r.fw.otaStart();
-      r.run(OTA_MS, true, (elapsed) => r.fw.otaProgress(Math.min(1, elapsed / OTA_MS)));
-      r.fw.otaProgress(1);
-      r.fw.otaEnd(true);
-      r.run(OTA_SHOWN_MS, true);
+      // As the simulator runs it (server/ota.ts): the progress, then OK shown until the reboot
+      const ota = new SimulatedOta(r.fw, 'success', 0);
+      r.run(OTA_MS + OTA_REBOOT_MS, true, (elapsed) => ota.tick(elapsed, r.fw));
       return;
     }
     case 'stream':
