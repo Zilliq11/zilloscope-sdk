@@ -23,6 +23,7 @@
 
 #include "../components/zilloscope/value_format.h"
 #include "../components/zilloscope_fonts/fonts.h"
+#include "../components/zilloscope_gfx/angle.h"
 #include "../components/zilloscope_gfx/canvas.h"
 #include "../components/zilloscope_gfx/icon.h"
 #include "../components/zilloscope_gfx/image_decoder.h"
@@ -813,7 +814,7 @@ void flights_vectors(const std::string &file) {
       got = std::to_string(flights::heading8(std::stoi(in_words[0])));
     } else if (f[0] == "sin" && in_words.size() == 1) {
       const int degrees = std::stoi(in_words[0]);
-      got = std::to_string(flights::sin_q14(degrees)) + " " + std::to_string(flights::cos_q14(degrees));
+      got = std::to_string(zilloscope::sin_q14(degrees)) + " " + std::to_string(zilloscope::cos_q14(degrees));
     } else {
       fail(where, "unknown line");
       continue;

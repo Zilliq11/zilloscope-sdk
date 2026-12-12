@@ -12,22 +12,6 @@ constexpr int kTurn16 = 360 * 16;
 const char *const kPlaneNorth[7] = {"...#...", "...#...", "..###..", ".#.#.#.", "#..#..#", "...#...", "..#.#.."};
 const char *const kPlaneNorthEast[7] = {"......#", ".....#.", ".####..", "...##..", "..#.#..", "##..#..", ".#....."};
 
-uint64_t isqrt(uint64_t value) {
-  uint64_t root = 0, bit = uint64_t(1) << 62;
-  while (bit > value)
-    bit >>= 2;
-  while (bit != 0) {
-    if (value >= root + bit) {
-      value -= root + bit;
-      root = (root >> 1) + bit;
-    } else {
-      root >>= 1;
-    }
-    bit >>= 2;
-  }
-  return root;
-}
-
 // The end of a line from the centre, `length` pixels towards `angle16`.
 RadarPoint towards(int cx, int cy, int length, int angle16) {
   return {cx + int(div_round(int64_t(length) * sin_q14_fine(angle16), 16384)),

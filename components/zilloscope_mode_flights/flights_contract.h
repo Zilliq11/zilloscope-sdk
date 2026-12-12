@@ -77,11 +77,6 @@ struct Position {
   int32_t east_m = 0, north_m = 0;
 };
 
-// The sine of a whole number of degrees, x 16384, from a table of 91 values (rounded): the core's
-// (components/zilloscope_gfx/angle.h), named here for the vectors.
-int32_t sin_q14(int degrees);
-int32_t cos_q14(int degrees);
-
 // The aircraft at `epoch_ms`: its measured position moved along its track at its speed for the time since the
 // measurement (`time_ms`), at least 0 and at most kMaxMoveMs; as measured without a track or a speed.
 Position position_at(const Aircraft &aircraft, int64_t time_ms, int64_t epoch_ms);
@@ -110,9 +105,6 @@ struct Approach {
   int32_t along_m = 0;
 };
 Approach approach(const Aircraft &aircraft, const Position &position);
-
-// The integer square root, floor.
-uint64_t isqrt(uint64_t value);
 
 }  // namespace flights
 }  // namespace zilloscope

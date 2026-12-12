@@ -158,10 +158,6 @@ bool parse(const std::string &text, Reading &out, std::string *error) {
   return true;
 }
 
-int32_t sin_q14(int degrees) { return zilloscope::sin_q14(degrees); }
-
-int32_t cos_q14(int degrees) { return zilloscope::cos_q14(degrees); }
-
 Position position_at(const Aircraft &aircraft, int64_t time_ms, int64_t epoch_ms) {
   Position out;
   out.east_m = aircraft.east_hm * 100;
@@ -185,22 +181,6 @@ Position blend(const Position &from, const Position &to, int64_t since_ms, int64
   out.east_m = from.east_m + int32_t(div_round(int64_t(to.east_m - from.east_m) * since, blend_ms));
   out.north_m = from.north_m + int32_t(div_round(int64_t(to.north_m - from.north_m) * since, blend_ms));
   return out;
-}
-
-uint64_t isqrt(uint64_t value) {
-  uint64_t root = 0, bit = uint64_t(1) << 62;
-  while (bit > value)
-    bit >>= 2;
-  while (bit != 0) {
-    if (value >= root + bit) {
-      value -= root + bit;
-      root = (root >> 1) + bit;
-    } else {
-      root >>= 1;
-    }
-    bit >>= 2;
-  }
-  return root;
 }
 
 int32_t distance_m(const Position &p) {

@@ -6,6 +6,8 @@
 // Python. Checked by tests/gfx_test.cpp and tests/flights/vectors.txt.
 #include <cstdint>
 
+#include "int_math.h"  // div_round, which the angles' users take with them
+
 namespace zilloscope {
 
 // The sine of a whole number of degrees (any, negative too), x 16384, rounded.
@@ -19,8 +21,5 @@ int32_t cos_q14_fine(int sixteenths);
 // The compass bearing of a vector, `east` and `north` (any unit), in whole degrees 0 to 359 (the floor): 0 north,
 // 90 east. 0 for the null vector.
 int bearing_deg(int64_t east, int64_t north);
-
-// a / b rounded to the nearest, halves away from zero; b > 0.
-inline int64_t div_round(int64_t a, int64_t b) { return a >= 0 ? (a + b / 2) / b : -((-a + b / 2) / b); }
 
 }  // namespace zilloscope
