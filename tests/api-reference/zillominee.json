@@ -133,6 +133,52 @@
   ],
   "services": [
     {
+      "name": "item",
+      "key": 1222624712,
+      "args": [
+        {
+          "name": "name",
+          "type": "string",
+          "description": "",
+          "example": "",
+          "optional": false,
+          "default_value": ""
+        }
+      ],
+      "supports_response": "none",
+      "description": ""
+    },
+    {
+      "name": "item_next",
+      "key": 2999608760,
+      "args": [],
+      "supports_response": "none",
+      "description": ""
+    },
+    {
+      "name": "item_prev",
+      "key": 3727031248,
+      "args": [],
+      "supports_response": "none",
+      "description": ""
+    },
+    {
+      "name": "item_rotation",
+      "key": 3764638917,
+      "args": [
+        {
+          "name": "on",
+          "type": "bool",
+          "description": "",
+          "example": "",
+          "optional": false,
+          "default_value": ""
+        }
+      ],
+      "supports_response": "none",
+      "description": ""
+    },
+    {
       "name": "mode",
       "key": 3313201736,
       "args": [
