@@ -65,26 +65,13 @@ export class Firmware {
 
   /* The icons it asks for (remote_icons.h), and its modes' pictures: fetched and handed back; `seen` gets each request
      (the page's mirror may then fetch the same addresses through this server). An address relative to Home Assistant
-     is put after `homeAssistant()`; while it is unknown, the request waits (as on the device). */
+     is put after `homeAssistant()`; while it is unknown, the module keeps the request (Controller::
+     network_icon_requests, as on the device). */
   serveIcons(seen: (request: IconRequest) => void, log: (line: string) => void,
     homeAssistant: () => string | undefined = () => undefined): void {
-    const requests = [...this.waitingIcons];
-    this.waitingIcons = [];
-    for (const request of parseIconRequests(this.wasm.ccall('zs_icon_requests', 'string', [], []) as string)) {
-      const same = requests.findIndex((r) => r.name === request.name);
-      if (same >= 0) requests[same] = request;  // a newer one replaces it
-      else requests.push(request);
-    }
-    for (const request of requests) {
-      let url = request.url;
-      if (relativeToHomeAssistant(url)) {
-        const base = homeAssistant();
-        if (!base) {
-          this.waitingIcons.push(request);
-          continue;
-        }
-        url = base + url;
-      }
+    const base = homeAssistant() ?? '';
+    for (const request of parseIconRequests(this.wasm.ccall('zs_icon_requests', 'string', ['string'], [base]) as string)) {
+      const url = relativeToHomeAssistant(request.url) ? base + request.url : request.url;
       seen(request);
       void fetchIcon(url, request.etag).then((fetched) => {
         const outcome = deliverIcon(this.wasm, 'zs', request, fetched);
@@ -95,8 +82,6 @@ export class Firmware {
       });
     }
   }
-
-  private waitingIcons: IconRequest[] = [];
 
   stepIndex(): number {
     return (this.wasm.ccall('zs_step_index', 'number', [], []) as number) >>> 0;

@@ -1870,6 +1870,28 @@ void test_remote_icons() {
   c.setup();
   std::vector<IconRequest> fourth = c.icon_requests();
   check(fourth.size() == 1 && fourth[0].generation == 4, "remote icons: and at a new start");
+  // An address relative to Home Assistant: it waits while Home Assistant's address is unknown, a newer request of the
+  // same name replacing it, then goes, its address as asked (network_icon_requests: the caller completes it).
+  check(c.add_remote_icon("ha_8", "/api/image/ha.png", {{"size", "8"}, {"mode", "time"}}), "remote icons: relative");
+  c.setup();
+  int asked_base = 0;
+  auto unknown = [&asked_base] {
+    asked_base++;
+    return std::string();
+  };
+  std::vector<IconRequest> network = c.network_icon_requests(unknown);
+  check(network.size() == 1 && network[0].name == "logo_8" && asked_base == 1,
+        "remote icons: the absolute one goes, the relative one waits for Home Assistant (asked once)");
+  c.setup();
+  network = c.network_icon_requests(unknown);
+  check(network.size() == 1 && network[0].name == "logo_8" && network[0].generation == 6,
+        "remote icons: still waiting, replaced by the newer request");
+  network = c.network_icon_requests([] { return std::string("http://ha.local:8123"); });
+  check(network.size() == 1 && network[0].name == "ha_8" && network[0].url == "/api/image/ha.png" &&
+            network[0].generation == 2,
+        "remote icons: once Home Assistant is known");
+  check(c.network_icon_requests([] { return std::string("http://ha.local:8123"); }).empty(),
+        "remote icons: given once");
   check(!c.add_remote_icon("", "https://example.org/x.gif", {{"size", "8"}}) && !c.add_remote_icon("x_8", "", {{"size", "8"}}) &&
             !c.add_remote_icon("x_8", "https://example.org/x.gif", {}),
         "remote icons: a name, a URL and a size needed");

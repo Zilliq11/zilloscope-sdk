@@ -699,10 +699,12 @@ EMSCRIPTEN_KEEPALIVE int zs_service(const char *name, const char *args) {
 }
 
 // The icons to download (remote_icons.h), each request once: "name\tgeneration\turl\tetag" lines; the server
-// fetches them and hands the bytes to zs_icon_bytes (in memory from _malloc), or says zs_icon_failed.
-EMSCRIPTEN_KEEPALIVE const char *zs_icon_requests() {
-  // Those on the network: the icons it keeps are served here (zs_tick, storage_icons.h)
-  g_json = zilloscope::icon_requests_text(g_controller->icon_requests(zilloscope::IconWhere::NETWORK));
+// fetches them and hands the bytes to zs_icon_bytes (in memory from _malloc), or says zs_icon_failed. Those on the
+// network: the icons it keeps are served here (zs_tick, storage_icons.h); one relative to Home Assistant only once
+// `home_assistant` (its address, from the server) is known, the server putting it before (as on the device).
+EMSCRIPTEN_KEEPALIVE const char *zs_icon_requests(const char *home_assistant) {
+  const std::string base = home_assistant != nullptr ? home_assistant : "";
+  g_json = zilloscope::icon_requests_text(g_controller->network_icon_requests([&base] { return base; }));
   return g_json.c_str();
 }
 // The image's bytes for a request: decoded and shown if the request is the last one; its ImageResult (0: shown).

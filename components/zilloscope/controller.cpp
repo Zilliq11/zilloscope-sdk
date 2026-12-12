@@ -865,6 +865,36 @@ std::vector<IconRequest> Controller::icon_requests(IconWhere where) {
   return out;
 }
 
+std::vector<IconRequest> Controller::network_icon_requests(const std::function<std::string()> &home_assistant) {
+  std::vector<IconRequest> requests;
+  requests.swap(waiting_icons_);
+  for (IconRequest &request : icon_requests(IconWhere::NETWORK)) {
+    auto same = std::find_if(requests.begin(), requests.end(),
+                             [&](const IconRequest &waiting) { return waiting.name == request.name; });
+    if (same != requests.end())
+      *same = std::move(request);  // a newer one replaces it
+    else
+      requests.push_back(std::move(request));
+  }
+  std::vector<IconRequest> out;
+  std::string base;
+  bool asked = false;
+  for (IconRequest &request : requests) {
+    if (relative_to_home_assistant(request.url)) {
+      if (!asked) {
+        base = home_assistant();
+        asked = true;
+      }
+      if (base.empty()) {  // Home Assistant not connected: it waits
+        waiting_icons_.push_back(std::move(request));
+        continue;
+      }
+    }
+    out.push_back(std::move(request));
+  }
+  return out;
+}
+
 void Controller::advance_icons_() {
   // The pictures of the mode shown, from its inputs (a player's cover): a new request when one changes.
   if (state_ == State::MAIN) {

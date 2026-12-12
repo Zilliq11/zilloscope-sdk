@@ -379,27 +379,15 @@ std::string ZilloscopeComponent::homeassistant_base_() const {
 }
 
 void ZilloscopeComponent::serve_icons_() {
-  std::vector<::zilloscope::IconRequest> requests;
-  requests.swap(this->waiting_icons_);
-  for (::zilloscope::IconRequest &request : this->controller_->icon_requests(::zilloscope::IconWhere::NETWORK)) {
-    auto same = std::find_if(requests.begin(), requests.end(),
-                             [&](const ::zilloscope::IconRequest &r) { return r.name == request.name; });
-    if (same != requests.end())
-      *same = std::move(request);  // a newer one replaces it
-    else
-      requests.push_back(std::move(request));
-  }
+  // The controller keeps those relative to Home Assistant until its address is known
   std::string base;
-  for (::zilloscope::IconRequest &request : requests) {
-    if (::zilloscope::relative_to_home_assistant(request.url)) {
-      if (base.empty())
-        base = this->homeassistant_base_();
-      if (base.empty()) {  // Home Assistant not connected: it waits
-        this->waiting_icons_.push_back(std::move(request));
-        continue;
-      }
+  auto home_assistant = [this, &base] {
+    base = this->homeassistant_base_();
+    return base;
+  };
+  for (::zilloscope::IconRequest &request : this->controller_->network_icon_requests(home_assistant)) {
+    if (::zilloscope::relative_to_home_assistant(request.url))
       request.url = base + request.url;
-    }
     ESP_LOGD(TAG, "Icon %s: fetching %s", request.name.c_str(), request.url.c_str());
     this->icon_downloader_.submit(request);
   }

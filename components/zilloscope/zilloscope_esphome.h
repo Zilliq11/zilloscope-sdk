@@ -371,7 +371,6 @@ class ZilloscopeComponent : public Component,
   // Home Assistant's address (homeassistant_url_, else the API client's), "" while none is known.
   std::string homeassistant_base_() const;
   IconDownloader icon_downloader_;
-  std::vector<::zilloscope::IconRequest> waiting_icons_;  // relative to Home Assistant, its address not known yet
 #endif
 };
 

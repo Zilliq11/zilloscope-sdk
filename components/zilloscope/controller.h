@@ -125,6 +125,10 @@ class Controller {
   // What the platform fetches (each request given once: those of `where`, the others kept for whoever takes them), and
   // what it hands back (remote_icons.h).
   std::vector<IconRequest> icon_requests(IconWhere where = IconWhere::ANY);
+  // What the device or the simulator downloads now (the network's requests): one relative to Home Assistant only once
+  // `home_assistant()` is not empty (asked once a call, only when one needs it), the caller putting that address
+  // before it; until then (Home Assistant not connected) it waits, and a newer request of the same name replaces it.
+  std::vector<IconRequest> network_icon_requests(const std::function<std::string()> &home_assistant);
   // Fetches again the icons of that address (a file the display keeps, sent anew).
   void reload_icon_url(const std::string &url) { remote_icons_.reload_url(url); }
   ImageResult icon_bytes(const std::string &name, uint32_t generation, const uint8_t *data, size_t size,
@@ -425,6 +429,7 @@ class Controller {
   Registry &registry_;
   RemoteIcons remote_icons_{registry_.icons()};
   std::vector<IconRequest> icon_requests_;  // asked, not taken yet (icon_requests)
+  std::vector<IconRequest> waiting_icons_;  // relative to Home Assistant, its address unknown (network_icon_requests)
   std::vector<PictureWant> picture_wants_;  // the mode shown's, at each step (advance_icons_)
   bool icons_started_{false};
   std::string icons_mode_;
