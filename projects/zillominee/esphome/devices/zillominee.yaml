@@ -51,7 +51,7 @@ zilloscope:
 zilloscope_mode:
   - platform: zilloscope_mode_clock
     name: time
-    # style: digital (default) or analog; hour_color, min_color, date_color (digital), second_color as 0xRRGGBB;
+    # style: digital (default) or analog; hour_color, min_color, date_color (digital), second_color as "#RRGGBB";
     # scroller: the colour line along the bottom (default true).
     view: { type: zillominee_clock, style: digital }
   - platform: zilloscope_mode_weather

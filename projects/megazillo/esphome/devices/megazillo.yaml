@@ -115,7 +115,7 @@ zilloscope_mode:
             style: gauge
             min: 0
             max: 100
-            thresholds: [ { above: 70, color: 0xff9000 }, { above: 90, color: 0xff2020 } ]
+            thresholds: [ { above: 70, color: "#ff9000" }, { above: 90, color: "#ff2020" } ]
             detail: { entity_id: sensor.claude_reset_session, format: { countdown: true, duration: units } }
           - label: Week
             entity_id: sensor.claude_usage_semaine
@@ -124,7 +124,7 @@ zilloscope_mode:
             style: gauge
             min: 0
             max: 100
-            thresholds: [ { above: 70, color: 0xff9000 }, { above: 90, color: 0xff2020 } ]
+            thresholds: [ { above: 70, color: "#ff9000" }, { above: 90, color: "#ff2020" } ]
             detail: { entity_id: sensor.claude_reset_semaine, format: { countdown: true, duration: units } }
       - label: U1 printing
         icon: print_progress_48.gif
@@ -136,7 +136,7 @@ zilloscope_mode:
             style: gauge
             min: 0
             max: 100
-            color: 0x00aaff
+            color: "#00aaff"
             on_change: celebrate  # confetti when the print reaches 100 %
             milestone: 100
             detail: { entity_id: sensor.u1_time_left, format: { duration: units } }

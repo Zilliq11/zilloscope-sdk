@@ -35,21 +35,6 @@ registry.register_notification(
 )
 
 
-@registry.option_kind("color")
-def _color(value):
-    """A colour as 0xRRGGBB (a number in YAML) or "#RRGGBB", given to the C++ as "#RRGGBB"."""
-    if isinstance(value, str):
-        text = value.strip().lstrip("#")
-        if text.lower().startswith("0x"):
-            text = text[2:]
-        try:
-            value = int(text, 16)
-        except ValueError as err:
-            raise cv.Invalid(f"expected a colour as 0xRRGGBB or '#RRGGBB', got '{value}'") from err
-    value = cv.int_range(min=0, max=0xFFFFFF)(value)
-    return f"#{value:06x}"
-
-
 # The clock view (clock_view.h): digital (Megazillo's clock) or analog (a dial), its colours, the colour line.
 registry.register_view(
     "clock",
@@ -58,10 +43,10 @@ registry.register_view(
     sizes=_SIZE,
     schema=cv.Schema({
         cv.Optional("style"): cv.one_of("digital", "analog", lower=True),
-        cv.Optional("hour_color"): _color,
-        cv.Optional("min_color"): _color,
-        cv.Optional("date_color"): _color,
-        cv.Optional("second_color"): _color,
+        cv.Optional("hour_color"): registry.color,
+        cv.Optional("min_color"): registry.color,
+        cv.Optional("date_color"): registry.color,
+        cv.Optional("second_color"): registry.color,
         cv.Optional("scroller"): cv.boolean,
     }),
 )
@@ -71,7 +56,7 @@ registry.register_view(
 def _temp_colors(value):
     """The temperature's colours by steps: a list of {below: °C, color}, ascending, the last one without `below`
     (the warmest). Given to the C++ view as "below:#rrggbb;...;:#rrggbb"."""
-    steps = cv.ensure_list(cv.Schema({cv.Optional("below"): cv.float_, cv.Required("color"): _color}))(value)
+    steps = cv.ensure_list(cv.Schema({cv.Optional("below"): cv.float_, cv.Required("color"): registry.color}))(value)
     if len(steps) < 2:
         raise cv.Invalid("temp_colors needs at least two steps")
     for i, step in enumerate(steps):

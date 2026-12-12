@@ -493,6 +493,22 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class Colors(unittest.TestCase):
+    """The one form of a colour in a YAML (registry.color, the user's decision of 2026-12-12): "#RRGGBB", in quotes."""
+
+    def test_accepted(self):
+        self.assertEqual(registry.color("#FF9000"), "#ff9000")
+        self.assertEqual(registry.color("#a271ff"), "#a271ff")
+        self.assertEqual(registry.color.zs_option, {"kind": "color"})  # the test bench's colour picker
+
+    def test_refused(self):
+        for value, said in ((0xff9000, 'write it "#ff9000"'), ("ff9000", '"#RRGGBB"'), ("0xff9000", '"#RRGGBB"'),
+                            ("#fff", '"#RRGGBB"'), ("red", '"#RRGGBB"'), (None, "in quotes"), (True, '"#RRGGBB"')):
+            with self.subTest(value=value), self.assertRaises(cv.Invalid) as raised:
+                registry.color(value)
+            self.assertIn(said, str(raised.exception))
+
+
 class Discovery(unittest.TestCase):
     """A component that fails to load is named with the type that stays unknown (its error, not only the type)."""
 

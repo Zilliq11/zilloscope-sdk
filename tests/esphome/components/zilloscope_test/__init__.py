@@ -9,7 +9,7 @@ DEPENDENCIES = ["zilloscope"]
 _REGISTER = "zilloscope_test::test_project_register"
 _SCREEN_OPTIONS = cv.Schema(
     {
-        cv.Optional("color"): cv.hex_uint32_t,
+        cv.Optional("color"): registry.color,
         cv.Optional("duration_ms"): cv.positive_int,
         cv.Optional("label"): cv.string_strict,
     }
@@ -28,7 +28,7 @@ registry.register_view("media", "test_media", _REGISTER)
 # The flights view (components/zilloscope_mode_flights/flights_mode.h): TestFlightsView.
 registry.register_view("flights", "test_flights", _REGISTER)
 registry.register_effect("sparks", _REGISTER)
-registry.register_effect("fill", _REGISTER, schema=cv.Schema({cv.Optional("color"): cv.hex_uint32_t}))
+registry.register_effect("fill", _REGISTER, schema=cv.Schema({cv.Optional("color"): registry.color}))
 registry.register_effect("tilt", _REGISTER, extensions={"motion": registry.REQUIRED, "light": registry.OPTIONAL})
 registry.register_effect("glow", _REGISTER, extensions={"sd": registry.OPTIONAL})
 registry.register_effect("roll", _REGISTER, extensions={"motion": registry.REQUIRED})

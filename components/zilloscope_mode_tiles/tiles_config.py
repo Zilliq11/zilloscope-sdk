@@ -52,9 +52,11 @@ from esphome.const import CONF_ENTITY_ID
 try:
     from esphome.components.zilloscope import icons as _icons
     from esphome.components.zilloscope import item_rotation as _rotation
+    from esphome.components.zilloscope import registry as _registry
 except ImportError:  # the tests import this module on its own, with components/zilloscope on the path
     import icons as _icons
     import item_rotation as _rotation
+    import registry as _registry
 
 TRANSITIONS = _rotation.TRANSITIONS
 DEFAULT_TRANSITION = _rotation.DEFAULT_TRANSITION
@@ -92,7 +94,6 @@ CONF_SHOW_IF = "show_if"
 CONF_STATE = "state"
 
 _DECIMAL = re.compile(r"^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$")
-_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
 def number_text(value):
@@ -109,16 +110,7 @@ def decimal_text(value):
     return text
 
 
-def color(value):
-    """A colour as 0xRRGGBB (a number in the YAML) or "#RRGGBB", given to the C++ as "#rrggbb"."""
-    if isinstance(value, int) and not isinstance(value, bool):
-        if not 0 <= value <= 0xFFFFFF:
-            raise cv.Invalid(f"colour {value:#x} beyond 0xffffff")
-        return f"#{value:06x}"
-    text = cv.string_strict(value)
-    if not _COLOR.match(text):
-        raise cv.Invalid(f"colour '{text}': 0xRRGGBB or \"#RRGGBB\"")
-    return text.lower()
+color = _registry.color  # "#RRGGBB", the one form of a colour in a YAML
 
 
 def icon_name(value):

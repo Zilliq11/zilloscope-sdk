@@ -21,13 +21,13 @@ zilloscope:
   width: 192
   height: 64
   screens:
-    splash: { type: test_screen, label: SPLASH, color: 0x001000, duration_ms: 2000 }
-    waiting: { type: test_screen, label: WAITING, color: 0x100000 }
+    splash: { type: test_screen, label: SPLASH, color: "#001000", duration_ms: 2000 }
+    waiting: { type: test_screen, label: WAITING, color: "#100000" }
     notification: test_notification
-    ota: { type: test_screen, label: OTA, color: 0x000010 }
+    ota: { type: test_screen, label: OTA, color: "#000010" }
     stream_waiting: { type: test_screen, label: STREAM WAITING }
     stream_remote: { type: test_screen, label: STREAM REMOTE }
-    offline: { type: test_screen, label: OFFLINE, color: 0x100808 }
+    offline: { type: test_screen, label: OFFLINE, color: "#100808" }
   full_white_watts: 72
   icons_dir: ../assets/icons  # the icons the effects name (tests/esphome/assets/icons/)
   # Capabilities of the test project's effects tilt (motion, light) and glow (sd): the simulator brings none of them
@@ -112,7 +112,7 @@ zilloscope_mode:
             style: gauge
             min: 0
             max: 100
-            thresholds: [ { above: 70, color: 0xff9000 }, { above: 90, color: 0xff2020 } ]
+            thresholds: [ { above: 70, color: "#ff9000" }, { above: 90, color: "#ff2020" } ]
             on_change: flash
             detail: { entity_id: sensor.test_session_reset, format: { countdown: true, duration: units } }
           - label: WEEK
@@ -172,7 +172,7 @@ zilloscope_web:
 
 zilloscope_effects:
   - sparks: { name: sparks }
-  - fill: { name: fill, color: 0x405060 }
+  - fill: { name: fill, color: "#405060" }
   - tilt: { name: tilt }  # motion missing: the core's unavailable screen
   - glow: { name: glow }
   - icon: { name: icon_gif, icon: test_blink_16.gif }   # a compiled icon: 2 frames, 4 bits

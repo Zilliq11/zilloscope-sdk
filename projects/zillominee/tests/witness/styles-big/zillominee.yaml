@@ -24,4 +24,4 @@ zilloscope:
 zilloscope_mode:
   - platform: zilloscope_mode_clock
     name: time
-    view: { type: zillominee_clock, style: digital, scroller: false, hour_color: 0x40ff40, date_color: "#ff8000" }
+    view: { type: zillominee_clock, style: digital, scroller: false, hour_color: "#40ff40", date_color: "#ff8000" }

@@ -13,13 +13,13 @@ zilloscope:
   height: 64
   default_mode: flights
   screens:
-    splash: { type: test_screen, label: SPLASH, color: 0x001000, duration_ms: 2000 }
-    waiting: { type: test_screen, label: WAITING, color: 0x100000 }
+    splash: { type: test_screen, label: SPLASH, color: "#001000", duration_ms: 2000 }
+    waiting: { type: test_screen, label: WAITING, color: "#100000" }
     notification: test_notification
-    ota: { type: test_screen, label: OTA, color: 0x000010 }
+    ota: { type: test_screen, label: OTA, color: "#000010" }
     stream_waiting: { type: test_screen, label: STREAM WAITING }
     stream_remote: { type: test_screen, label: STREAM REMOTE }
-    offline: { type: test_screen, label: OFFLINE, color: 0x100808 }
+    offline: { type: test_screen, label: OFFLINE, color: "#100808" }
 
 zilloscope_mode:
   - platform: zilloscope_mode_flights

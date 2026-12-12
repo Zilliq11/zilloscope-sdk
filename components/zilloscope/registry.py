@@ -1037,6 +1037,22 @@ def option_kind(kind, **extra):
     return mark
 
 
+_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+@option_kind("color")
+def color(value):
+    """A colour in a YAML, its one form (the user's decision of 2026-12-12): "#RRGGBB", in quotes, since # starts a
+    comment in YAML. Given to the C++ as "#rrggbb" (params.h's param_color reads it)."""
+    if value is None:
+        raise cv.Invalid('colour missing: write it in quotes, "#RRGGBB" (# starts a comment in YAML)')
+    if isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 0xFFFFFF:
+        raise cv.Invalid(f'colour {value:#08x}: write it "#{value:06x}", in quotes')
+    if not isinstance(value, str) or not _COLOR.match(value):
+        raise cv.Invalid(f'colour {value!r}: "#RRGGBB", in quotes')
+    return value.lower()
+
+
 def _describe_validator(validator):
     import voluptuous as vol
     from esphome.schema_extractors import SCHEMA_EXTRACT

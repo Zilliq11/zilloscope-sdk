@@ -50,10 +50,10 @@ class Options(unittest.TestCase):
                        "show_if": {"entity_id": "sensor.state", "states": ["printing", "paused"]},
                        "rows": [{"label": "SESSION", "entity_id": "sensor.session", "attribute": "level",
                                  "style": "gauge", "min": 0, "max": 100, "on_change": "flash",
-                                 "thresholds": [{"above": 90, "color": "#FF2020"}, {"above": 70.5, "color": 0xff9000}],
+                                 "thresholds": [{"above": 90, "color": "#FF2020"}, {"above": 70.5, "color": "#ff9000"}],
                                  "detail": {"entity_id": "sensor.reset", "format": {"countdown": True}},
                                  "states": {"on": "Open", "off": "Shut"}},
-                                {"entity_id": "sensor.week", "color": 0x00ff00}]}],
+                                {"entity_id": "sensor.week", "color": "#00ff00"}]}],
                      show_on_change=True, transition="fade")
         self.assertEqual(out["transition"], "fade")
         self.assertEqual(out["show_on_change"], "true")
