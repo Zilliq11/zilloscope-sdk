@@ -55,8 +55,8 @@ class Canvas {
   }
 
   void fill_rect(int x, int y, int w, int h, Rgb color);
-  // `from` copied with its top left corner at (x, y), what falls outside cut off.
-  void blit(const Canvas &from, int x, int y);
+  // `from` copied with its top left corner at (x, y), what falls outside cut off; only its top left w x h when given.
+  void blit(const Canvas &from, int x, int y, int w = -1, int h = -1);
   void rect(int x, int y, int w, int h, Rgb color);
   void hline(int x, int y, int w, Rgb color);
   void vline(int x, int y, int h, Rgb color);

@@ -128,32 +128,6 @@ std::string overhead_text(const FlightsPlane &plane) {
 }
 
 
-// A line of PIXELMIX_8 at (x, y) in a column of `width`: as is when it fits; otherwise held at its start, then
-// scrolled to the left in a loop, from `since_ms` ago, drawn on `strip` (on `background`) and copied into its column:
-// nothing spills out of it.
-void scrolled(Canvas &canvas, std::unique_ptr<Canvas> &strip, int x, int y, int width, const std::string &text,
-              Rgb color, Rgb background, uint64_t since_ms) {
-  const Font &font = fonts::PIXELMIX_8;
-  const int text_w = text_width(font, text.c_str());
-  if (text_w <= width) {
-    canvas.text(x, y, font, text.c_str(), color);
-    return;
-  }
-  if (!strip || strip->width() != width)
-    strip.reset(new Canvas(uint16_t(width), 9));
-  strip->clear(background);
-  const int travel = text_w + FlightsView::kScrollGap;
-  const uint64_t cycle = FlightsView::kScrollHoldMs + uint64_t(travel) * 1000 / FlightsView::kScrollPixelsPerSecond;
-  const uint64_t t = since_ms % cycle;
-  const int shift = t < FlightsView::kScrollHoldMs
-                        ? 0
-                        : int((t - FlightsView::kScrollHoldMs) * FlightsView::kScrollPixelsPerSecond / 1000);
-  strip->text(-shift, 0, font, text.c_str(), color);
-  if (travel - shift < width)
-    strip->text(travel - shift, 0, font, text.c_str(), color);
-  canvas.blit(*strip, x, y);
-}
-
 // The altitude in amber and its trend (an arrow when climbing or descending over 300 ft/min); its width.
 int altitude(Canvas &canvas, int x, int y, const flights::Aircraft &a) {
   const std::string text = altitude_text(a);
@@ -304,7 +278,7 @@ void radar(Canvas &canvas, const FlightsSky &sky, uint64_t now_ms, int cx, int c
 
 // A card of R1, 122 x 54 from (x, y) of a canvas black there: callsign and type, airline, route (or registration),
 // altitude and speed, then the distance, or "OVERHEAD IN 40 S" blinking. Nothing drawn outside of it.
-void small_card(Canvas &canvas, std::unique_ptr<Canvas> &strip, int x, int y, const FlightsPlane &plane,
+void small_card(Canvas &canvas, ScrolledText &scrolled, int x, int y, const FlightsPlane &plane,
                 uint64_t since_ms, uint64_t now_ms) {
   const flights::Aircraft &a = *plane.aircraft;
   const int w = 122;
@@ -314,7 +288,7 @@ void small_card(Canvas &canvas, std::unique_ptr<Canvas> &strip, int x, int y, co
     canvas.text(x + w, y + 2, fonts::PIXELMIX_8, a.type.c_str(), kKhaki, 1, Align::RIGHT);
   const std::string airline = airline_of(a);
   if (!airline.empty())
-    scrolled(canvas, strip, x, y + 13, w, airline, kKhaki, Rgb(), since_ms);
+    scrolled.draw(canvas, x, y + 13, w, 9, fonts::PIXELMIX_8, airline, kKhaki, Rgb(), since_ms, FlightsView::kScroll);
   const std::string route = route_of(a);
   if (!route.empty())
     canvas.text(x, y + 23, fonts::PRESS_START_8, route.c_str(), kGold);
@@ -336,7 +310,7 @@ void small_card(Canvas &canvas, std::unique_ptr<Canvas> &strip, int x, int y, co
 // A card of the departure board, 192 x 58 from (x, y) of a canvas black there: the airline's band and the type, the
 // route in large letters (the callsign without a route), the callsign (or the registration) and the registration or
 // "OVERHEAD IN", the altitude, the speed and the distance.
-void board_card(Canvas &canvas, std::unique_ptr<Canvas> &strip, int x, int y, const FlightsPlane &plane,
+void board_card(Canvas &canvas, ScrolledText &scrolled, int x, int y, const FlightsPlane &plane,
                 uint64_t since_ms, uint64_t now_ms) {
   const flights::Aircraft &a = *plane.aircraft;
   const int w = 192;
@@ -346,7 +320,8 @@ void board_card(Canvas &canvas, std::unique_ptr<Canvas> &strip, int x, int y, co
     airline = name;
   const Rgb band = scale(kBands[mix32(fnv1a(airline)) % (sizeof(kBands) / sizeof(kBands[0]))], 230);
   canvas.fill_rect(x, y, w, 11, band);
-  scrolled(canvas, strip, x + 3, y + 2, 150, upper_text(airline), kWhite, band, since_ms);
+  scrolled.draw(canvas, x + 3, y + 2, 150, 9, fonts::PIXELMIX_8, upper_text(airline), kWhite, band, since_ms,
+                FlightsView::kScroll);
   if (!a.type.empty())
     canvas.text(x + w - 3, y + 2, fonts::PIXELMIX_8, a.type.c_str(), kWhite, 1, Align::RIGHT);
   const Rgb color = plane_color(a);
@@ -410,7 +385,7 @@ void FlightsView::render_both_(Canvas &canvas, const FlightsSky &sky, uint64_t n
   if (!message_box(canvas, sky, 129, 18)) {
     cards_(canvas, sky, now_ms, 68, 0, 122, 54,
            [&](Canvas &target, int x, int y, const FlightsPlane &plane, uint64_t since_ms) {
-             small_card(target, strip_, x, y, plane, since_ms, now_ms);
+             small_card(target, scrolled_, x, y, plane, since_ms, now_ms);
            });
     dots(canvas, 68, 56, int(sky.cards.size()), sky.card);
     Rgb color;
@@ -452,7 +427,7 @@ void FlightsView::render_board_(Canvas &canvas, const FlightsSky &sky, uint64_t 
   }
   cards_(canvas, sky, now_ms, 0, 0, w, 58, [&](Canvas &target, int x, int y, const FlightsPlane &plane,
                                                 uint64_t since_ms) {
-    board_card(target, strip_, x, y, plane, since_ms, now_ms);
+    board_card(target, scrolled_, x, y, plane, since_ms, now_ms);
   });
   dots(canvas, 3, 59, int(sky.cards.size()), sky.card);
   Rgb color;

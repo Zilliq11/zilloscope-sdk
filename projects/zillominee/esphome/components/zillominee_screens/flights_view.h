@@ -20,6 +20,7 @@
 #include <memory>
 
 #include "../zilloscope/params.h"
+#include "../zilloscope_gfx/scroll.h"
 #include "../zilloscope_mode_flights/flights_mode.h"
 
 namespace zillominee {
@@ -30,9 +31,7 @@ class FlightsView : public zilloscope::FlightsView {
   static constexpr int32_t kFlyoverM = 5000;   // the screen stands for twice this along the aircraft's path
   static constexpr int32_t kOverheadM = 2000;  // how close to the home an aircraft passes to fly over the screen
   // A long text: held at its start, then scrolled to the left in a loop.
-  static constexpr int kScrollPixelsPerSecond = 20;
-  static constexpr uint32_t kScrollHoldMs = 1500;
-  static constexpr int kScrollGap = 12;
+  static constexpr zilloscope::Scroll kScroll{20, 1500, 12};
 
   explicit FlightsView(const zilloscope::Params &params);
   void render(zilloscope::Canvas &canvas, const zilloscope::FlightsSky &sky,
@@ -46,7 +45,7 @@ class FlightsView : public zilloscope::FlightsView {
 
   bool radar_;
   zilloscope::TransitionCanvases transition_;  // the cards' transition
-  std::unique_ptr<zilloscope::Canvas> strip_;
+  zilloscope::ScrolledText scrolled_;  // the long texts
   // The scope's pixels, computed once: their bearing from its centre (degrees) and their squared distance from it
   // (quarter pixels).
   int16_t bearing_[25][35];

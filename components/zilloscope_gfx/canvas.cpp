@@ -94,9 +94,11 @@ void Canvas::fill_rect(int x, int y, int w, int h, Rgb color) {
     fill_span_(x0, x1, j, color);
 }
 
-void Canvas::blit(const Canvas &from, int x, int y) {
-  const int x0 = std::max(x, 0), x1 = std::min(x + int(from.width_), int(width_));
-  const int y0 = std::max(y, 0), y1 = std::min(y + int(from.height_), int(height_));
+void Canvas::blit(const Canvas &from, int x, int y, int w, int h) {
+  w = w < 0 || w > int(from.width_) ? int(from.width_) : w;
+  h = h < 0 || h > int(from.height_) ? int(from.height_) : h;
+  const int x0 = std::max(x, 0), x1 = std::min(x + w, int(width_));
+  const int y0 = std::max(y, 0), y1 = std::min(y + h, int(height_));
   if (x0 >= x1)
     return;
   const size_t row = size_t(x1 - x0) * 3;

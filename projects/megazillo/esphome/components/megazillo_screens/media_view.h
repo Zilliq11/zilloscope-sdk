@@ -7,6 +7,7 @@
 // the volume in a box over the texts for MediaView::kVolumeMs after it changed; the colour line. Nothing playing: a
 // large note and "NOTHING PLAYING", or the time above it with its option `clock: true`.
 #include "../zilloscope/params.h"
+#include "../zilloscope_gfx/scroll.h"
 #include "../zilloscope_mode_media/media_mode.h"
 
 namespace megazillo {
@@ -15,9 +16,7 @@ class MediaView : public zilloscope::MediaView {
  public:
   // A long text: held at its start, then scrolled to the left in a loop, from the time the player came on screen or
   // its title changed (MediaItem::text_ms).
-  static constexpr int kScrollPixelsPerSecond = 30;
-  static constexpr uint32_t kScrollHoldMs = 1500;
-  static constexpr int kScrollGap = 20;
+  static constexpr zilloscope::Scroll kScroll{30, 1500, 20};
 
   explicit MediaView(const zilloscope::Params &params);
   uint16_t cover_size() const override;
@@ -28,6 +27,7 @@ class MediaView : public zilloscope::MediaView {
 
  private:
   bool clock_;
+  zilloscope::ScrolledText scrolled_;  // the title, the artist and the album
 };
 
 // Its own registration (its sources compiled only when the device's YAML has a media mode: screens' __init__.py).

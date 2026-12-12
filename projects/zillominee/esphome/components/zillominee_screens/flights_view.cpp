@@ -89,32 +89,6 @@ Rgb band_of(const std::string &airline) {
 
 bool light_aircraft(const flights::Aircraft &a) { return a.category == "A1" || a.category == "B1"; }
 
-// A line of `font` at (x, y) in a column of `width`: as is when it fits; otherwise held at its start, then scrolled
-// to the left in a loop from `since_ms` ago, on `strip` (35 x 8, on `background`) copied into its column.
-void scrolled(Canvas &canvas, std::unique_ptr<Canvas> &strip, int x, int y, int width, const Font &font,
-              const std::string &text, Rgb color, Rgb background, uint64_t since_ms) {
-  const int text_w = text_width(font, text.c_str());
-  if (text_w <= width) {
-    canvas.text(x, y, font, text.c_str(), color);
-    return;
-  }
-  if (!strip)
-    strip.reset(new Canvas(kW, 8));
-  strip->clear(background);
-  const int travel = text_w + FlightsView::kScrollGap;
-  const uint64_t cycle = FlightsView::kScrollHoldMs + uint64_t(travel) * 1000 / FlightsView::kScrollPixelsPerSecond;
-  const uint64_t t = since_ms % cycle;
-  const int shift = t < FlightsView::kScrollHoldMs
-                        ? 0
-                        : int((t - FlightsView::kScrollHoldMs) * FlightsView::kScrollPixelsPerSecond / 1000);
-  strip->text(-shift, 0, font, text.c_str(), color);
-  if (travel - shift < width)
-    strip->text(travel - shift, 0, font, text.c_str(), color);
-  for (int j = 0; j < strip->height(); j++)
-    for (int i = 0; i < width; i++)
-      canvas.set(x + i, y + j, strip->get(i, j));
-}
-
 // Whether the state is told by an icon: no aircraft to show.
 bool has_icon(const FlightsSky &sky) {
   return sky.state == FlightsState::WAITING || sky.state == FlightsState::OFF || sky.state == FlightsState::STALE ||
@@ -160,7 +134,7 @@ int tracked_of(const FlightsSky &sky) { return sky.tracked >= 0 ? sky.tracked : 
 // A card of the small departure board, 35 x 25 from (x, y) of a canvas black there: the airline's band with the
 // origin (or the airline scrolling), the destination in large letters, the callsign below; without a destination,
 // the callsign in large letters and the altitude.
-void board(Canvas &canvas, std::unique_ptr<Canvas> &strip, int x, int y, const FlightsPlane &plane,
+void board(Canvas &canvas, ScrolledText &scrolled, int x, int y, const FlightsPlane &plane,
            uint64_t since_ms) {
   const flights::Aircraft &a = *plane.aircraft;
   const std::string name = name_of(a);
@@ -173,14 +147,15 @@ void board(Canvas &canvas, std::unique_ptr<Canvas> &strip, int x, int y, const F
     canvas.text(x + 1, y, fonts::HUD_5, a.from.c_str(), kWhite);
     draw_rows(canvas, kTo, x + 31, y + 1, kWhite);
   } else {
-    scrolled(canvas, strip, x + 1, y, kW - 2, fonts::HUD_5, upper_text(airline), kWhite, band, since_ms);
+    scrolled.draw(canvas, x + 1, y, kW - 2, 8, fonts::HUD_5, upper_text(airline), kWhite, band, since_ms,
+                  FlightsView::kScroll);
   }
   const Rgb color = plane_color(a);
   if (!a.to.empty()) {
     canvas.text(x + 17, y + 9, fonts::PRESS_START_8, a.to.c_str(), kGold, 1, Align::CENTER);
-    scrolled(canvas, strip, x, y + 17, kW, fonts::HUD_5, name, color, Rgb(), since_ms);
+    scrolled.draw(canvas, x, y + 17, kW, 8, fonts::HUD_5, name, color, Rgb(), since_ms, FlightsView::kScroll);
   } else {
-    scrolled(canvas, strip, x, y + 9, kW, fonts::PRESS_START_8, name, color, Rgb(), since_ms);
+    scrolled.draw(canvas, x, y + 9, kW, 8, fonts::PRESS_START_8, name, color, Rgb(), since_ms, FlightsView::kScroll);
     char altitude[16] = "";
     if (a.ground)
       std::snprintf(altitude, sizeof(altitude), "GND");
@@ -387,7 +362,7 @@ void FlightsView::render_card_(Canvas &canvas, const FlightsSky &sky, uint64_t n
   transition_.render(canvas, 0, 0, canvas.width(), canvas.height(), sky.card_rotation(),
                      sky.card_since_ms - sky.dwell_ms, sky.transition_ms,
                      [&](Canvas &target, int x, int y, int card, uint64_t since_ms) {
-                       board(target, strip_, x, y, sky.planes[size_t(sky.cards[size_t(card)])],
+                       board(target, scrolled_, x, y, sky.planes[size_t(sky.cards[size_t(card)])],
                              lone ? now_ms : now_ms - since_ms);
                      });
 }
@@ -511,7 +486,7 @@ void FlightsView::render_flyover_(Canvas &canvas, const FlightsSky &sky, const F
       std::snprintf(level, sizeof(level), "%d FT", int(a.altitude_ft));
     line += std::string("  ") + level;
   }
-  scrolled(canvas, strip_, 0, 18, kW, fonts::HUD_5, line, kGold, Rgb(), now_ms);
+  scrolled_.draw(canvas, 0, 18, kW, 8, fonts::HUD_5, line, kGold, Rgb(), now_ms, kScroll);
 }
 
 void register_flights_view(Registry &registry) {

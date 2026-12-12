@@ -20,6 +20,7 @@
 #include <memory>
 
 #include "../zilloscope/params.h"
+#include "../zilloscope_gfx/scroll.h"
 #include "../zilloscope_mode_flights/flights_mode.h"
 
 namespace megazillo {
@@ -28,9 +29,7 @@ class FlightsView : public zilloscope::FlightsView {
  public:
   static constexpr uint32_t kTurnMs = 4000;  // one turn of the sweep
   // A long text (the airline's name): held at its start, then scrolled to the left in a loop.
-  static constexpr int kScrollPixelsPerSecond = 30;
-  static constexpr uint32_t kScrollHoldMs = 1500;
-  static constexpr int kScrollGap = 20;
+  static constexpr zilloscope::Scroll kScroll{30, 1500, 20};
 
   explicit FlightsView(const zilloscope::Params &params);
   void render(zilloscope::Canvas &canvas, const zilloscope::FlightsSky &sky,
@@ -49,7 +48,7 @@ class FlightsView : public zilloscope::FlightsView {
   bool radar_;
   bool card_;
   zilloscope::TransitionCanvases transition_;  // the cards' transition
-  std::unique_ptr<zilloscope::Canvas> strip_;  // a scrolling line of text (scratch)
+  zilloscope::ScrolledText scrolled_;  // the cards' long texts
 };
 
 // Its own registration (its sources compiled only when the device's YAML has a flights mode: screens' __init__.py).

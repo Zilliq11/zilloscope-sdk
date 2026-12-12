@@ -9,11 +9,14 @@
 #include <type_traits>
 
 #include "../components/zilloscope_fonts/font_hud_5.h"
+#include "../components/zilloscope_fonts/font_pixelmix_8.h"
+#include "../components/zilloscope_fonts/font_press_start_8.h"
 #include "../components/zilloscope_fx/fx.h"
 #include "../components/zilloscope_gfx/angle.h"
 #include "../components/zilloscope_gfx/canvas.h"
 #include "../components/zilloscope_gfx/radar.h"
 #include "../components/zilloscope_gfx/rng.h"
+#include "../components/zilloscope_gfx/scroll.h"
 
 using namespace zilloscope;
 using zilloscope::fonts::HUD_5;
@@ -307,7 +310,71 @@ void test_angles_and_radar() {
   check(canvas.get(13, 8).g == 255 && canvas.get(8, 3).g == 0, "radar: the arm towards the east");
 }
 
+// A text longer than its column (scroll.h): held, then scrolled in a loop. Drawn as the projects' views drew it before
+// it moved to the kit (Megazillo's media view: the text whole, a second copy, then what spills out of the column
+// cleared), at every step of a whole cycle, for a few texts, fonts and columns.
+void test_scrolled_text() {
+  const Scroll scroll{30, 1500, 20};
+  const int width = 60;
+  check(scroll_shift(100, 0, scroll) == 0 && scroll_shift(100, 1499, scroll) == 0 &&
+            scroll_shift(100, 1500, scroll) == 0 && scroll_shift(100, 2500, scroll) == 30,
+        "scroll: held at its start, then 30 pixels a second");
+  // The cycle: the hold, then the text and its gap travelled (120 px at 30 px/s: 4 s)
+  check(scroll_shift(100, 5499, scroll) == 119 && scroll_shift(100, 5500, scroll) == 0 &&
+            scroll_shift(100, 7000, scroll) == 0,
+        "scroll: the cycle starts again: " + std::to_string(scroll_shift(100, 5499, scroll)));
+  const char *texts[] = {"AB", "AIR FRANCE KLM", "THE LONGEST AIRLINE NAME OF THE WORLD", "WIZZ AIR MALTA"};
+  const Font *fonts[] = {&fonts::PIXELMIX_8, &fonts::PRESS_START_8};
+  const Scroll scrolls[] = {{30, 1500, 20}, {20, 1500, 12}};
+  ScrolledText scrolled;
+  int frames = 0, different = 0;
+  for (const char *text : texts)
+    for (const Font *font : fonts)
+      for (const Scroll &s : scrolls)
+        for (int column : {width, 35, 20}) {
+          const int text_w = text_width(*font, text);
+          const int travel = text_w + s.gap;
+          const uint64_t cycle = s.hold_ms + uint64_t(travel) * 1000 / uint64_t(s.pixels_per_second);
+          for (uint64_t since = 0; since < cycle + 200; since += 33) {
+            Canvas expected(96, 24), got(96, 24);
+            const int x = 10, y = 7;
+            // Before: whole, then the spill cleared
+            const int shift = text_w <= column ? 0 : scroll_shift(text_w, since, s);
+            expected.text(x - shift, y, *font, text, Rgb(255, 176, 0));
+            if (text_w > column && travel - shift < column)
+              expected.text(x - shift + travel, y, *font, text, Rgb(255, 176, 0));
+            expected.fill_rect(0, 0, x, 24, Rgb());
+            expected.fill_rect(x + column, 0, 96 - x - column, 24, Rgb());
+            scrolled.draw(got, x, y, column, 10, *font, text, Rgb(255, 176, 0), Rgb(), since, s);
+            frames++;
+            if (std::memcmp(expected.data(), got.data(), size_t(96) * 24 * 3) != 0)
+              different++;
+          }
+        }
+  check(different == 0, "scroll: the same pixels as before, " + std::to_string(different) + " of " +
+                            std::to_string(frames) + " frames different");
+  // Columns of other sizes in turn (a view's lines), the strip kept: the same pixels
+  Canvas wide(96, 24), narrow(96, 24);
+  scrolled.draw(wide, 10, 7, 60, 10, fonts::PIXELMIX_8, "THE LONGEST AIRLINE NAME", Rgb(255, 255, 255), Rgb(), 3000,
+                scroll);
+  scrolled.draw(narrow, 10, 7, 20, 8, fonts::PIXELMIX_8, "THE LONGEST AIRLINE NAME", Rgb(255, 255, 255), Rgb(), 3000,
+                scroll);
+  bool cut = true;
+  for (int y = 0; y < 24; y++)
+    for (int x = 0; x < 96; x++)
+      cut = cut && (narrow.get(x, y) == ((x >= 10 && x < 30 && y >= 7 && y < 15) ? wide.get(x, y) : Rgb()));
+  check(cut, "scroll: a narrower column after a wider one, its part of the strip only");
+  // On a background of its own: the column's strip only, nothing outside it
+  Canvas canvas(96, 24);
+  canvas.clear(Rgb(0, 0, 255));
+  scrolled.draw(canvas, 10, 7, 20, 9, fonts::PIXELMIX_8, "A LONG TEXT", Rgb(255, 255, 255), Rgb(20, 20, 20), 0, scroll);
+  check(canvas.get(9, 7) == Rgb(0, 0, 255) && canvas.get(30, 7) == Rgb(0, 0, 255) &&
+            canvas.get(10, 16) == Rgb(0, 0, 255) && canvas.get(29, 15) == Rgb(20, 20, 20),
+        "scroll: its strip on its background, in its column only");
+}
+
 int main() {
+  test_scrolled_text();
   test_angles_and_radar();
   test_text();
   test_fx_bounds();

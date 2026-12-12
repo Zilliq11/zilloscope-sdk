@@ -34,26 +34,6 @@ constexpr const char *kSpeaker[] = {"...#...", "..##.#.", "####..#", "####..#", 
 // m:ss, or h:mm:ss from an hour; "-:--" when unknown.
 std::string time_text(int64_t ms) { return ms < 0 ? "-:--" : clock_text(ms / 1000); }
 
-// A text at (x, y) in a column of `width`: as is when it fits; otherwise held at its start for kScrollHoldMs, then
-// scrolled to the left in a loop (a gap, then the text again), from `since_ms` ago. Drawn whole: the caller clears
-// what spills out of the column (render() draws the texts first).
-void scrolled(Canvas &canvas, int x, int y, int width, const Font &font, const std::string &text, Rgb color,
-              uint64_t since_ms) {
-  const int text_w = text_width(font, text.c_str());
-  if (text_w <= width) {
-    canvas.text(x, y, font, text.c_str(), color);
-    return;
-  }
-  const int travel = text_w + MediaView::kScrollGap;
-  const uint64_t cycle = MediaView::kScrollHoldMs + uint64_t(travel) * 1000 / MediaView::kScrollPixelsPerSecond;
-  const uint64_t t = since_ms % cycle;
-  const int shift =
-      t < MediaView::kScrollHoldMs ? 0 : int((t - MediaView::kScrollHoldMs) * MediaView::kScrollPixelsPerSecond / 1000);
-  canvas.text(x - shift, y, font, text.c_str(), color);
-  if (x - shift + travel < x + width)
-    canvas.text(x - shift + travel, y, font, text.c_str(), color);
-}
-
 void dots(Canvas &canvas, int cx, int y, int count, int current) {
   if (count < 2)
     return;
@@ -138,15 +118,16 @@ uint16_t MediaView::cover_size() const { return kCoverSize; }
 
 void MediaView::render(Canvas &canvas, const MediaItem &item, const ViewContext &ctx) {
   canvas.clear();
-  // The texts first, whole; then what spilled out of their column is cleared.
+  // The texts in their column, the long ones scrolling
   const int width = kTextRight - kTextLeft;
-  scrolled(canvas, kTextLeft, 12, width, fonts::PRESS_START_8, item.title, kAmber, item.text_ms);
+  scrolled_.draw(canvas, kTextLeft, 12, width, 10, fonts::PRESS_START_8, item.title, kAmber, Rgb(), item.text_ms,
+                 kScroll);
   if (!item.artist.empty())
-    scrolled(canvas, kTextLeft, 23, width, fonts::PIXELMIX_8, item.artist, kKhaki, item.text_ms);
+    scrolled_.draw(canvas, kTextLeft, 23, width, 10, fonts::PIXELMIX_8, item.artist, kKhaki, Rgb(), item.text_ms,
+                   kScroll);
   if (!item.album.empty())
-    scrolled(canvas, kTextLeft, 33, width, fonts::PIXELMIX_8, item.album, kDimKhaki, item.text_ms);
-  canvas.fill_rect(0, 12, kTextLeft, 32, Rgb());
-  canvas.fill_rect(kTextRight, 12, canvas.width() - kTextRight, 32, Rgb());
+    scrolled_.draw(canvas, kTextLeft, 33, width, 10, fonts::PIXELMIX_8, item.album, kDimKhaki, Rgb(), item.text_ms,
+                   kScroll);
   canvas.text(kTextLeft, 1, fonts::PIXELMIX_8, upper_text(item.name).c_str(), kDimKhaki);
   // The cover (the mode's cover option), else its place with a note.
   if (item.cover != nullptr) {
