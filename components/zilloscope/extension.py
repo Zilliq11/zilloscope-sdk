@@ -126,7 +126,8 @@ async def to_code(parent, full):
 
 
 def entity_name(config, entity):
-    """An entity's name as the YAML gives it (the simulator makes its object id from it)."""
+    """An entity's name as the YAML gives it, else its key: the simulator announces it (tools/gen_config.py), and makes
+    its object id from it (entity_object_id)."""
     return str(config.get(CONF_NAME, entity.key))
 
 

@@ -294,7 +294,7 @@ def extension_tables(entities, services):
 
     rows = []
     for extension, entity, config in entities:
-        name = str(config.get('name', entity.key))
+        name = extension_module.entity_name(config, entity)
         options = ", ".join(cpp_string(str(option)) for option in entity.options)
         unit = str(config.get("unit_of_measurement", entity.unit) or "")
         accuracy = int(config.get("accuracy_decimals", entity.accuracy_decimals))

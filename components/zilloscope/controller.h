@@ -268,7 +268,6 @@ class Controller {
   // A source sends (whatever the mode), and whether its stream is being ignored after stop_stream.
   bool stream_live() const { return arbiter_.live(now_ms_()); }
   bool stream_muted() const { return stream_muted_; }
-  bool stream_held() const { return stream_held_; }
 
   // Runs one of the core's services (CORE_SERVICES of components/zilloscope/__init__.py); false if unknown or invalid
   // (and in mirror mode).
