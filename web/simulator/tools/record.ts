@@ -4,7 +4,7 @@
    Usage: npx tsx simulator/tools/record.ts WHAT OUTPUT.bin [fps]   (ZS_PROJECT=<project> if several are built)
    WHAT: boot (splash and wait as configured, then the default mode), tour (the start, then every mode and an
    alert), ota, stream, alert, mode:<name>, effect:<name> (of the YAML), or a recording as JSON (Recording below),
-   e.g. '{"effect_type":"matrix","options":{"style":"glyphs"}}'.
+   e.g. '{"effect_type":"matrix","options":{"style":"glyphs"}}'; an effect that senses motion (marbles) with `motion`.
    OUTPUT.bin: width, height and fps (3 x uint32 LE), then the frames; OUTPUT.bin.json: the project's LED look. */
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -14,6 +14,7 @@ import { Mirror } from '../../common/mirror.js';
 import { e131Packet, LIGHTS_PER_UNIVERSE, makePattern } from '../server/e131-packets.js';
 import { Firmware } from '../server/firmware.js';
 import { deviceSettings, projectConfig, simulatorSettings, startInputs, WEB_MODULE } from '../server/project.js';
+import { NO_SENSED } from '../shared/messages.js';
 
 /* What to record: one of the first group, with its type and options where it has some */
 export interface Recording {
@@ -30,6 +31,18 @@ export interface Recording {
   type?: string;
   options?: Record<string, string>;
   seconds?: number;      // length of the recording (default: 6 s, the whole scenario for boot and tour)
+  /* The motion capability present, and the display moved through the recording (an effect, mode or view): its
+     attitude at these times (s from the start of the recording), linear between them, in the angles of the
+     simulator page's sliders: roll, turned clockwise as the viewer sees it (degrees, right side down); lean, back from
+     upright (90: lying face up; beyond: past it, towards upside down); a tap on the frame where `tap` is true. */
+  motion?: Attitude[];
+}
+
+export interface Attitude {
+  at: number;
+  roll?: number;
+  lean?: number;
+  tap?: boolean;
 }
 
 export interface Frames {
@@ -49,6 +62,21 @@ const CLOCK = new Date(2026, 10, 25, 12, 30, 0);  // fixed, for repeatable image
 const LAB_EFFECT = 'lab';     // as the test bench (common/lab.ts)
 const SETTLE_MS = 100;        // after a change of mode or effect: the previous screen's last step is not recorded
 
+/* The attitude at t seconds of a motion's keyframes, as the accelerometer reading of the page's sliders (panel.ts):
+   (0, 1, 0) upright */
+function acceleration(motion: Attitude[], t: number): [number, number, number] {
+  const at = (key: 'roll' | 'lean') => {
+    const frames = motion.filter((m) => m[key] !== undefined);
+    if (!frames.length) return 0;
+    const next = frames.findIndex((m) => m.at > t);
+    if (next <= 0) return (next === 0 ? frames[0] : frames[frames.length - 1])[key]!;
+    const a = frames[next - 1], b = frames[next];
+    return a[key]! + (b[key]! - a[key]!) * (t - a.at) / (b.at - a.at);
+  };
+  const r = at('roll') * Math.PI / 180, l = at('lean') * Math.PI / 180;
+  return [-Math.sin(r) * Math.cos(l), Math.cos(r) * Math.cos(l), Math.sin(l)];
+}
+
 class Recorder {
   readonly frames: Uint8Array[] = [];
   private now = 0;
@@ -56,6 +84,7 @@ class Recorder {
   private readonly frameMs: number;
   private stream?: { pattern: (frame: number) => Uint8Array; frame: number; next: number; sequence: number };
   mirror?: Mirror;  // drawn by the mirror (offline, stream_remote: screens only a mirror shows)
+  moving?: (record: boolean) => void;  // the display moved, before each step (Recording.motion)
   private mirrorLast?: Uint8Array;
   timeKnown = true;
 
@@ -73,6 +102,7 @@ class Recorder {
     const start = this.now;
     while (this.now < end) {
       each?.(this.now - start);
+      this.moving?.(record);
       if (this.timeKnown) this.fw.setTime(new Date(this.epoch));
       this.fw.step(STEP_MS, this.epoch);
       this.feedStream();
@@ -193,6 +223,19 @@ export async function record(what: Recording, fps = 20): Promise<Frames> {
   const r = new Recorder(fw, fps);
   const ms = (what.seconds ?? 6) * 1000;
   const options = what.options ?? {};
+  if (what.motion) {
+    if (!fw.capability('motion', true)) throw new Error('the display has no motion capability');
+    const motion = [...what.motion].sort((a, b) => a.at - b.at);
+    let taps = 0, recorded = 0;
+    fw.sensed({ ...NO_SENSED, acceleration: acceleration(motion, 0) });
+    r.moving = (record) => {
+      if (!record) return;
+      const t = recorded / 1000;
+      taps += motion.filter((m) => m.tap && m.at >= t && m.at < t + STEP_MS / 1000).length;
+      fw.sensed({ ...NO_SENSED, acceleration: acceleration(motion, t), taps });
+      recorded += STEP_MS;
+    };
+  }
 
   if (what.screen === 'offline' || what.screen === 'stream_remote') {
     r.mirror = await Mirror.load(pathToFileURL(WEB_MODULE).href);
