@@ -1,0 +1,49 @@
+# The Zillominee's tiles mode (its view zillominee_tiles, the items of esphome/devices/zillominee.yaml): YouTube,
+# GitHub and Claude in turn (Claude's two rows shown one after the other), then the print while the U1 prints, changes
+# rolling and counting, the thresholds' colours, a value too wide for HUD_5 (the 3 x 5 font), then one too wide for
+# both (scrolled), an unavailable value, the stove's alarms (one scrolled, one that fits), then none. The same commands
+# as Megazillo's (projects/megazillo/tests/witness/tiles.txt). tests/witness_test.cpp replays it and must give the
+# image fingerprints of zillominee-tiles.witness (commands: scenario.txt). Inputs are named as the mode names them:
+# tiles.i<item>.r<row>, .detail, .if.
+
+section boot
+clock on
+settime 2026-11-26 08:00:00
+run 330
+section tiles
+call mode name=tiles
+input tiles.i0.r0 1229870
+input tiles.i1.r0 248
+input tiles.i2.r0 21
+input tiles.i2.r0.detail 2026-11-26T09:02:00Z
+input tiles.i2.r1 16
+input tiles.i2.r1.detail 2026-12-01T18:00:00Z
+run 760
+section change
+input tiles.i0.r0 1239290
+input tiles.i2.r0 75
+input tiles.i1.r0 249
+run 260
+section print
+input tiles.i3.if printing
+input tiles.i3.r0 42
+input tiles.i3.r0.detail 4980
+run 760
+section wide
+input tiles.i1.r0 12345
+run 200
+input tiles.i1.r0 123456789
+run 300
+section unavailable
+input tiles.i1.r0 unavailable
+run 200
+section stove
+input tiles.i4.if no_pellets
+input tiles.i4.r0 no_pellets
+run 760
+input tiles.i4.if failed_ignition
+input tiles.i4.r0 failed_ignition
+run 300
+input tiles.i4.if none
+input tiles.i4.r0 none
+run 200
