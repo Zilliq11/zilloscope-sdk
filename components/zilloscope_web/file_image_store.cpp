@@ -12,21 +12,51 @@ namespace {
 const char kMagic[4] = {'Z', 'S', 'I', '1'};
 const char kIconMagic[4] = {'Z', 'S', 'F', '1'};
 
-// Newest first, then by id (as MemoryImageStore and the device's store).
+const size_t kMaxName = 255;  // its length is one byte
+
 bool newer(const StoredImageInfo &a, const StoredImageInfo &b) {
   return a.saved != b.saved ? a.saved > b.saved : a.id > b.id;
 }
 
-size_t file_size(const StoredImageInfo &info) { return 9 + info.name.size() + info.length; }
-
 }  // namespace
+
+size_t zsi_header_size(const StoredImageInfo &info) { return 9 + std::min(info.name.size(), kMaxName); }
+
+const StoredImageInfo *ImageIndex::find(const std::string &id) const {
+  for (const auto &image : this->images_)
+    if (image.id == id)
+      return &image;
+  return nullptr;
+}
+
+bool ImageIndex::put(const StoredImageInfo &info, StoredImageInfo *replaced) {
+  const bool had = this->erase(info.id, replaced);
+  this->images_.insert(std::upper_bound(this->images_.begin(), this->images_.end(), info, newer), info);
+  return had;
+}
+
+bool ImageIndex::erase(const std::string &id, StoredImageInfo *erased) {
+  for (auto it = this->images_.begin(); it != this->images_.end(); ++it)
+    if (it->id == id) {
+      if (erased != nullptr)
+        *erased = std::move(*it);
+      this->images_.erase(it);
+      return true;
+    }
+  return false;
+}
+
+void ImageIndex::assign(std::vector<StoredImageInfo> images) {
+  this->images_ = std::move(images);
+  std::sort(this->images_.begin(), this->images_.end(), newer);
+}
 
 std::vector<uint8_t> zsi_header(const StoredImageInfo &info) {
   const char *magic = info.icon ? kIconMagic : kMagic;
   std::vector<uint8_t> head(magic, magic + 4);
   for (int i = 0; i < 4; i++)
     head.push_back(uint8_t(info.saved >> (8 * i)));
-  const size_t name = std::min<size_t>(info.name.size(), 255);
+  const size_t name = std::min(info.name.size(), kMaxName);
   head.push_back(uint8_t(name));
   head.insert(head.end(), info.name.begin(), info.name.begin() + name);
   return head;
@@ -68,7 +98,7 @@ bool FileImageStore::open() {
   DIR *dir = opendir(this->folder_.c_str());
   if (dir == nullptr)
     return false;
-  this->index_.clear();
+  std::vector<StoredImageInfo> images;
   this->used_ = 0;
   while (struct dirent *entry = readdir(dir)) {
     const std::string name = entry->d_name;
@@ -80,20 +110,17 @@ bool FileImageStore::open() {
     if (file == nullptr)
       continue;
     if (read_zsi_header(file, info)) {
-      this->used_ += file_size(info);
-      this->index_.push_back(std::move(info));
+      this->used_ += zsi_file_size(info);
+      images.push_back(std::move(info));
     }
     std::fclose(file);
   }
   closedir(dir);
-  std::sort(this->index_.begin(), this->index_.end(), newer);
+  this->index_.assign(std::move(images));
   return true;
 }
 
-bool FileImageStore::exists(const std::string &id) {
-  return std::any_of(this->index_.begin(), this->index_.end(),
-                     [&id](const StoredImageInfo &image) { return image.id == id; });
-}
+bool FileImageStore::exists(const std::string &id) { return this->index_.exists(id); }
 
 bool FileImageStore::begin(const StoredImageInfo &info, size_t length) {
   this->abort();
@@ -101,11 +128,8 @@ bool FileImageStore::begin(const StoredImageInfo &info, size_t length) {
     return false;
   const std::vector<uint8_t> head = zsi_header(info);
   // An image of the same id replaces its file: its room comes back.
-  size_t used = this->used_;
-  for (const auto &image : this->index_)
-    if (image.id == info.id)
-      used -= file_size(image);
-  if (used + head.size() + length > this->capacity_)
+  const StoredImageInfo *same = this->index_.find(info.id);
+  if (!this->has_room_(head.size() + length, same != nullptr ? zsi_file_size(*same) : 0))
     return false;
   this->writing_ = std::fopen(this->part_().c_str(), "wb");
   if (this->writing_ == nullptr)
@@ -140,16 +164,10 @@ bool FileImageStore::commit() {
     return false;
   }
   this->writing_info_.length = this->expected_;
-  const std::string id = this->writing_info_.id;
-  for (auto it = this->index_.begin(); it != this->index_.end(); ++it)
-    if (it->id == id) {
-      this->used_ -= file_size(*it);
-      this->index_.erase(it);
-      break;
-    }
-  this->used_ += file_size(this->writing_info_);
-  this->index_.insert(std::upper_bound(this->index_.begin(), this->index_.end(), this->writing_info_, newer),
-                      this->writing_info_);
+  StoredImageInfo replaced;
+  if (this->index_.put(this->writing_info_, &replaced))
+    this->used_ -= zsi_file_size(replaced);
+  this->used_ += zsi_file_size(this->writing_info_);
   return true;
 }
 
@@ -181,12 +199,11 @@ bool FileImageStore::read(const std::string &id, size_t length, std::vector<uint
 }
 
 bool FileImageStore::remove(const std::string &id) {
-  auto found = std::find_if(this->index_.begin(), this->index_.end(),
-                            [&id](const StoredImageInfo &image) { return image.id == id; });
-  if (found == this->index_.end() || std::remove(this->path_(id).c_str()) != 0)
+  StoredImageInfo removed;
+  if (!this->index_.exists(id) || std::remove(this->path_(id).c_str()) != 0)
     return false;
-  this->used_ -= file_size(*found);
-  this->index_.erase(found);
+  this->index_.erase(id, &removed);
+  this->used_ -= zsi_file_size(removed);
   return true;
 }
 

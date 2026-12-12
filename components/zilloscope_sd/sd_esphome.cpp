@@ -24,11 +24,6 @@ static constexpr TickType_t kLookEvery = pdMS_TO_TICKS(2000);
 static constexpr TickType_t kReadWait = pdMS_TO_TICKS(3000);
 static constexpr UBaseType_t kQueue = 64;  // a whole image of Megazillo in pieces of 1000 bytes fits
 
-// Newest first, then by id (as the other stores)
-static bool newer(const ::zilloscope::StoredImageInfo &a, const ::zilloscope::StoredImageInfo &b) {
-  return a.saved != b.saved ? a.saved > b.saved : a.id > b.id;
-}
-
 // ---- The loop's side
 
 bool SdImageStore::start(const SdPins &pins) {
@@ -65,7 +60,7 @@ void SdImageStore::handle_(Event &event) {
   switch (event.kind) {
     case Event::MOUNTED:
       this->available_ = true;
-      this->index_ = std::move(event.images);
+      this->index_.assign(std::move(event.images));
       this->used_ = size_t(event.used);
       this->total_ = size_t(event.total);
       this->card_state_.state = ::zilloscope::SdCard::MOUNTED;
@@ -105,12 +100,8 @@ void SdImageStore::handle_(Event &event) {
       this->card_state_.free = event.total - event.used;
       break;
     case Event::LOST: {
-      auto found = std::find_if(this->index_.begin(), this->index_.end(),
-                                [&event](const ::zilloscope::StoredImageInfo &image) { return image.id == event.id; });
-      if (found != this->index_.end()) {
-        this->index_.erase(found);
+      if (this->index_.erase(event.id))
         this->changed_ = true;
-      }
       break;
     }
     case Event::READ: {
@@ -125,14 +116,11 @@ void SdImageStore::handle_(Event &event) {
   }
 }
 
-bool SdImageStore::exists(const std::string &id) {
-  return std::any_of(this->index_.begin(), this->index_.end(),
-                     [&id](const ::zilloscope::StoredImageInfo &image) { return image.id == id; });
-}
+bool SdImageStore::exists(const std::string &id) { return this->index_.exists(id); }
 
 bool SdImageStore::begin(const ::zilloscope::StoredImageInfo &info, size_t length) {
   this->abort();
-  if (!this->available_ || this->used_ + 9 + info.name.size() + length + 32768 > this->total_)  // FAT's clusters
+  if (!this->available_ || this->used_ + ::zilloscope::zsi_header_size(info) + length + 32768 > this->total_)  // FAT's clusters
     return false;
   auto *op = new Op{Op::BEGIN};
   op->info = info;
@@ -167,15 +155,10 @@ bool SdImageStore::commit() {
     return false;
   }
   // In the list at once: the task writes it; if it cannot, LOST takes it out
-  const auto &info = this->writing_info_;
-  for (auto it = this->index_.begin(); it != this->index_.end(); ++it)
-    if (it->id == info.id) {
-      this->used_ -= std::min(this->used_, this->size_of_(*it));
-      this->index_.erase(it);
-      break;
-    }
-  this->index_.insert(std::upper_bound(this->index_.begin(), this->index_.end(), info, newer), info);
-  this->used_ += this->size_of_(info);
+  ::zilloscope::StoredImageInfo replaced;
+  if (this->index_.put(this->writing_info_, &replaced))
+    this->used_ -= std::min(this->used_, ::zilloscope::zsi_file_size(replaced));
+  this->used_ += ::zilloscope::zsi_file_size(this->writing_info_);
   return true;
 }
 
@@ -233,16 +216,15 @@ bool SdImageStore::test() { return this->available_ && this->ask_(new Op{Op::TES
 bool SdImageStore::eject() { return this->available_ && this->ask_(new Op{Op::EJECT}); }
 
 bool SdImageStore::remove(const std::string &id) {
-  auto found = std::find_if(this->index_.begin(), this->index_.end(),
-                            [&id](const ::zilloscope::StoredImageInfo &image) { return image.id == id; });
-  if (found == this->index_.end())
+  if (!this->index_.exists(id))
     return false;
   auto *op = new Op{Op::REMOVE};
   op->info.id = id;
   if (!this->ask_(op))
     return false;
-  this->used_ -= std::min(this->used_, this->size_of_(*found));
-  this->index_.erase(found);
+  ::zilloscope::StoredImageInfo removed;
+  this->index_.erase(id, &removed);
+  this->used_ -= std::min(this->used_, ::zilloscope::zsi_file_size(removed));
   return true;
 }
 

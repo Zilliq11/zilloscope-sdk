@@ -65,7 +65,9 @@ if(NOT EMSCRIPTEN)
     add_executable(zs_${test}_test tests/${test}_test.cpp)
     target_link_libraries(zs_${test}_test PRIVATE zs_projects zs_logic)
     target_include_directories(zs_${test}_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
-    target_compile_options(zs_${test}_test PRIVATE -Wall -Wextra -Wno-unused-parameter ${ZS_WERROR_FLAG} -ffp-contract=off)
+    # Without RTTI, as the libraries: a test may then derive from a core class whose type information they do not emit
+    target_compile_options(zs_${test}_test PRIVATE -Wall -Wextra -Wno-unused-parameter ${ZS_WERROR_FLAG} -ffp-contract=off
+                           -fno-rtti)
   endforeach()
   # Each with its arguments: the list tools/run_tests.py runs (it reads it with ctest --show-only=json-v1).
   enable_testing()

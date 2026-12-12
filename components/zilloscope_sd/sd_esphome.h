@@ -50,7 +50,7 @@ class SdImageStore : public ::zilloscope::ImageStore {
   void poll();
   std::function<void()> changed;
 
-  std::vector<::zilloscope::StoredImageInfo> list() override { return this->index_; }
+  std::vector<::zilloscope::StoredImageInfo> list() override { return this->index_.images(); }
   bool exists(const std::string &id) override;
   bool begin(const ::zilloscope::StoredImageInfo &info, size_t length) override;
   bool append(const uint8_t *data, size_t length) override;
@@ -108,7 +108,6 @@ class SdImageStore : public ::zilloscope::ImageStore {
   void tell_room_();
   bool ask_(Op *op);
   void handle_(Event &event);
-  size_t size_of_(const ::zilloscope::StoredImageInfo &info) const { return 9 + info.name.size() + info.length; }
 
   // The task's
   SdPins pins_{};
@@ -123,7 +122,7 @@ class SdImageStore : public ::zilloscope::ImageStore {
   QueueHandle_t events_ = nullptr;
   // The loop's
   bool available_ = false;
-  std::vector<::zilloscope::StoredImageInfo> index_;  // newest first
+  ::zilloscope::ImageIndex index_;
   size_t used_ = 0, total_ = 0;
   ::zilloscope::SdCard card_state_;
   bool writing_ = false;

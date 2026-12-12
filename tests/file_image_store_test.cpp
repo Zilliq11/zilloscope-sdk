@@ -2,7 +2,8 @@
 // written in pieces, its file byte for byte the device's .zsi, read back after the store is opened again; the list
 // newest first; an image half written forgotten (abort, or left as .part at the next open); taken out and put
 // back; the capacity, given back by a replaced or removed image; refused reads (unknown id, another size); a folder
-// that cannot be read.
+// that cannot be read. The list every store keeps (ImageIndex), and a store that counts its own room as the device's
+// LittleFS partition does (image_store_esphome.h: has_room_ without the replaced file's room).
 #include <dirent.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -16,6 +17,7 @@
 #include "../components/zilloscope_web/file_image_store.h"
 
 using zilloscope::FileImageStore;
+using zilloscope::ImageIndex;
 using zilloscope::StoredImageInfo;
 
 namespace {
@@ -161,6 +163,56 @@ void test_capacity(const std::string &folder) {
   check(save(store, info("y", 4, "y"), 900, 3), "now y fits");
 }
 
+// The list of the images: newest first, then by id; an image of the same id replaced, not listed twice.
+void test_index() {
+  ImageIndex index;
+  StoredImageInfo replaced, erased;
+  check(!index.put(info("b", 20, "b")) && !index.put(info("a", 20, "a")) && !index.put(info("c", 10, "c")),
+        "index: three images, none replaced");
+  check(index.images().size() == 3 && index.images()[0].id == "b" && index.images()[1].id == "a" &&
+            index.images()[2].id == "c",
+        "index: newest first, then by id");
+  check(index.put(info("c", 30, "new c"), &replaced) && replaced.name == "c" && index.images().size() == 3 &&
+            index.images()[0].id == "c" && index.images()[0].name == "new c",
+        "index: the same id replaced, in its new place");
+  check(index.erase("a", &erased) && erased.id == "a" && !index.exists("a") && !index.erase("a"), "index: erased once");
+  index.assign({info("x", 1, "x"), info("y", 2, "y")});
+  check(index.images().size() == 2 && index.images()[0].id == "y" && index.find("x") != nullptr, "index: assigned, sorted");
+  StoredImageInfo long_name = info("l", 1, std::string(300, 'n'));
+  long_name.length = 10;
+  check(zilloscope::zsi_header_size(long_name) == 9 + 255 && zilloscope::zsi_file_size(long_name) == 9 + 255 + 10,
+        "header size: the name cut at 255 bytes, as written");
+}
+
+// A store that counts its own room, as the device's LittleFS partition: what the partition says, a margin for its own
+// blocks, and no room given back by the file an image replaces until it is gone.
+class PartitionStore : public FileImageStore {
+ public:
+  explicit PartitionStore(const std::string &folder) : FileImageStore(folder, 0) {}
+  size_t partition_used = 0, partition_total = 2000;
+  size_t used() override { return this->partition_used; }
+  size_t total() override { return this->partition_total; }
+
+ protected:
+  bool has_room_(size_t bytes, size_t) const override {
+    return this->partition_used + bytes + 500 <= this->partition_total;
+  }
+};
+
+void test_partition(const std::string &folder) {
+  PartitionStore store(folder);
+  check(store.open(), "partition: open");
+  check(save(store, info("x", 1, "x"), 1000, 1), "partition: x fits with the margin");
+  store.partition_used = 1300;  // 1300 + a file of 310 + 500 > 2000
+  check(!store.begin(info("y", 2, "y"), 300), "partition: no room for y, the margin counted");
+  check(!store.begin(info("x", 3, "x"), 300), "partition: the replaced x's room not given back");
+  store.partition_used = 0;
+  check(save(store, info("x", 3, "x"), 300, 2), "partition: x replaced once there is room");
+  check(store.list().size() == 1 && store.list()[0].saved == 3, "partition: one x listed, the new one");
+  check(store.used() == 0 && store.total() == 2000, "partition: used and total, the partition's");
+  check(store.remove("x") && store.list().empty(), "partition: removed");
+}
+
 }  // namespace
 
 // An icon of the tiles mode (storage_icons.h): its header "ZSF1", told apart from an image's after a reopen.
@@ -205,7 +257,11 @@ int main() {
   mkdir(folder.c_str(), 0700);
   test_icon(folder);
   remove_folder(folder);
+  mkdir(folder.c_str(), 0700);
+  test_partition(folder);
+  remove_folder(folder);
   rmdir(base.c_str());
+  test_index();
 
   FileImageStore missing(base + "/none", 1000);
   check(!missing.open(), "a missing folder: open refused");
