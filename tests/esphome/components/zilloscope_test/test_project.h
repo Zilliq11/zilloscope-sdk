@@ -11,7 +11,7 @@
 #include "../zilloscope/controller.h"
 #include "../zilloscope/value_format.h"
 #include "../zilloscope_fonts/fonts.h"
-#include "../zilloscope_gfx/radar.h"
+#include "../zilloscope_mode_flights/radar.h"
 #include "../zilloscope_mode_clock/clock_mode.h"
 #include "../zilloscope_mode_flights/flights_mode.h"
 #include "../zilloscope_mode_media/media_mode.h"

@@ -1,6 +1,6 @@
 #include "radar.h"
 
-#include "angle.h"
+#include "../zilloscope_gfx/angle.h"
 
 namespace zilloscope {
 

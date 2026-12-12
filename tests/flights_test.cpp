@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "../components/zilloscope_mode_flights/flights_mode.h"
+#include "../components/zilloscope_mode_flights/radar.h"
 
 using namespace zilloscope;
 
@@ -208,9 +209,38 @@ void test_display_rules() {
   }
 }
 
+// The radar kit (radar.h): integer arithmetic, the same on every platform, so plain values.
+void test_radar() {
+  check(radar_arm(1000, 4000) == 90 * 16 && radar_arm(4000, 4000) == 0, "radar: the arm, a turn every 4 s");
+  check(radar_afterglow(90 * 16, 90, 100) == 255 && radar_afterglow(90 * 16, 91, 100) == 101 &&
+            radar_afterglow(270 * 16, 90, 100) == 255 - 155 / 2,
+        "radar: the afterglow, full after the arm, lowest before it");
+  check(radar_since_pass(1000, 4000, 0) == 1000 && radar_since_pass(1000, 4000, 90) == 0,
+        "radar: the time since the arm passed");
+  const RadarPoint p = radar_point(32, 32, 30, 40000, 20000, -10000);
+  check(p.x == 47 && p.y == 40, "radar: a position as a pixel");
+  const RadarPoint e = radar_edge(32, 32, 30, RadarPoint{32 + 60, 32});
+  check(e.x == 63 && e.y == 32 && radar_edge(32, 32, 30, p).x == p.x, "radar: beyond the radius, on its edge");
+  Canvas canvas{16, 16};
+  radar_plane(canvas, 8, 8, 2, Rgb(255, 255, 255));
+  int lit = 0;
+  for (int y = 0; y < 16; y++)
+    for (int x = 0; x < 16; x++)
+      lit += canvas.get(x, y).r != 0;
+  check(lit == 14 && canvas.get(11, 8).r == 255 && canvas.get(8, 5).r == 0, "radar: the aircraft heading east");
+  canvas.clear();
+  radar_wake(canvas, 8, 8, 0, 1, 3, Rgb(200, 0, 0));
+  check(canvas.get(8, 9).r == 149 && canvas.get(8, 11).r == 49 && canvas.get(8, 7).r == 0,
+        "radar: the wake behind a northbound aircraft, fading");
+  canvas.clear();
+  radar_arm_line(canvas, 8, 8, 5, 90 * 16, Rgb(0, 255, 0));
+  check(canvas.get(13, 8).g == 255 && canvas.get(8, 3).g == 0, "radar: the arm towards the east");
+}
+
 }  // namespace
 
 int main() {
+  test_radar();
   test_display_rules();
   test_states();
   test_planes();

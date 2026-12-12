@@ -1,6 +1,6 @@
 #pragma once
 // Integer arithmetic without state, the same on the device, natively and in WebAssembly: rounded division and the
-// integer square root. Used by the angles (angle.h), the radar kit (radar.h), the flights contract and the projects'
+// integer square root. Used by the angles (angle.h), the flights mode (its contract, its radar kit) and the projects'
 // views; a helper of this kind wanted twice goes here, once (ARCHITECTURE.md, "Where a new thing goes").
 #include <cstdint>
 

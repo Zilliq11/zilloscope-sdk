@@ -6,7 +6,7 @@
 
 #include "../zilloscope/value_format.h"
 #include "../zilloscope_fonts/fonts.h"
-#include "../zilloscope_gfx/radar.h"
+#include "../zilloscope_mode_flights/radar.h"
 #include "../zilloscope_gfx/transition.h"
 #include "style.h"
 

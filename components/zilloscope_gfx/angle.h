@@ -1,8 +1,8 @@
 #pragma once
 // Angles in integer arithmetic, from a table of sines written out (Q14, one value per degree): the same results on
 // the device, natively and in WebAssembly, where std::sin and std::atan2 round differently. Compass angles: 0 north,
-// 90 east, clockwise; on a canvas, north is up (y decreasing). Used by the radar kit (radar.h) and the flights
-// contract (components/zilloscope_mode_flights/flights_contract.h), whose integration writes the same table in
+// 90 east, clockwise; on a canvas, north is up (y decreasing). Used by the flights mode's radar kit and
+// contract (components/zilloscope_mode_flights/radar.h, flights_contract.h), whose integration writes the same table in
 // Python. Checked by tests/gfx_test.cpp and tests/flights/vectors.txt.
 #include <cstdint>
 

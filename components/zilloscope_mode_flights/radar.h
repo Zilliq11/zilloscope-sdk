@@ -1,14 +1,14 @@
 #pragma once
-// The radar's drawing kit, for any size (the flights mode's views): rings, the sweep (its arm and its fading trail),
+// The radar's drawing kit, for any size (the flights mode's views; in its component, compiled only with a flights mode): rings, the sweep (its arm and its fading trail),
 // a position as a pixel, the afterglow of an echo after the arm passed it, an aircraft drawn 7 x 7 in eight headings,
 // and its wake. Without state and in integer arithmetic (angle.h): the device, the simulator and the mirrors draw
 // the same pixels at the same step. Compass angles (0 north, clockwise); north is up on the canvas. The radar's
 // centre (cx, cy) is the home's pixel; its radius, `radius` pixels, stands for the readings' radius. Checked by
-// tests/gfx_test.cpp and the test project's flights view (its witness).
+// tests/flights_test.cpp and the test project's flights view (its witness).
 #include <cstdint>
 
-#include "canvas.h"
-#include "color.h"
+#include "../zilloscope_gfx/canvas.h"
+#include "../zilloscope_gfx/color.h"
 
 namespace zilloscope {
 
