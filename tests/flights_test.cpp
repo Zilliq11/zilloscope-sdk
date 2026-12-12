@@ -139,6 +139,12 @@ void test_cards() {
   Fixture off;
   off.set(contract(10, "off"), 0);
   check(off.sky(10000).card == -1 && off.sky(10000).cards.empty(), "cards: none without aircraft");
+  // The first period after the epoch: the first card, without a transition from the last one (none came before)
+  const FlightsSky &first = f.sky(100);
+  check(first.card == 0 && first.previous_card < 0 && first.card_shown_ms == 100, "cards: the first period, no transition");
+  const FlightsSky &second = f.sky(6100);
+  check(second.card == 1 && second.previous_card == 0 && second.card_elapsed_ms == 100,
+        "cards: the second period, the transition from the first");
 }
 
 void test_inputs_and_render() {

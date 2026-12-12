@@ -1,0 +1,30 @@
+# The test display's flights mode with its cards changed by the dissolve transition, for the pixel witness
+# (tests/witness_test.cpp, tools/run_tests.py): the order of the dissolve's pixels is drawn from a seed, which
+# testbed.yaml's slide_up does not show. Not a device: only its configuration is generated.
+external_components:
+  - source: { type: local, path: ../../../../components }  # the core
+  - source: { type: local, path: ../../components }        # zilloscope_test
+
+zilloscope:
+  project: testbed
+  display_id: matrix
+  time_id: ha_time
+  width: 192
+  height: 64
+  default_mode: flights
+  screens:
+    splash: { type: test_screen, label: SPLASH, color: 0x001000, duration_ms: 2000 }
+    waiting: { type: test_screen, label: WAITING, color: 0x100000 }
+    notification: test_notification
+    ota: { type: test_screen, label: OTA, color: 0x000010 }
+    stream_waiting: { type: test_screen, label: STREAM WAITING }
+    stream_remote: { type: test_screen, label: STREAM REMOTE }
+    offline: { type: test_screen, label: OFFLINE, color: 0x100808 }
+
+zilloscope_mode:
+  - platform: zilloscope_mode_flights
+    name: flights
+    view: test_flights
+    cards: 3
+    dwell: 3s
+    transition: dissolve

@@ -108,6 +108,9 @@ WITNESSES = [
     # Its flights mode (flights_mode.h): the states, the aircraft moved and blended, the cards, the radar kit.
     ("testbed", "tests/esphome/devices/testbed.yaml", "tests/esphome/witness/flights.txt",
      "tests/esphome/witness/testbed-flights.witness"),
+    # Its cards changed by the dissolve transition, whose pixels come in an order drawn from a seed.
+    ("testbed_flights_dissolve", "tests/esphome/witness/flights-dissolve/testbed.yaml",
+     "tests/esphome/witness/flights.txt", "tests/esphome/witness/flights-dissolve/testbed.witness"),
 ]
 # A mirror joining each effect late (tests/join_test.cpp), per witness configuration with effects: the effects known
 # to diverge, a fault to be fixed (an effect whose state outlives the controller's replay); none for now.
