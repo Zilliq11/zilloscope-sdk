@@ -24,9 +24,7 @@ constexpr int kInverseSteps = 8;  // per unit^2
 constexpr int kWaxLevels = 1024, kWaxSteps = 64;  // field values 0 .. 16, in steps of 1/64
 constexpr int kDistanceSteps = 16;  // per unit
 
-float unit_of(uint32_t seed, uint32_t blob, uint32_t key) { return float(hash32(seed, blob, key) >> 8) / 16777216.0f; }
-
-uint8_t channel(float v) { return uint8_t(std::clamp(fx::round_js(v), 0, 255)); }
+using fx::channel;
 
 }  // namespace
 
@@ -47,12 +45,12 @@ void PlasmaEffect::start(Canvas &canvas, Rng &rng) {
     blobs_.resize(kBlobs);
     for (int b = 0; b < kBlobs; b++) {
       Blob &blob = blobs_[b];
-      blob.period = 18000 + uint32_t(unit_of(seed, b, 4) * 22000);
-      blob.start = (float(b * 5 % kBlobs) + unit_of(seed, b, 5) * 0.6f) / kBlobs;
-      blob.sway = 12800 + uint32_t(unit_of(seed, b, 3) * 15360);  // 0.05 to 0.11 turn per second
-      blob.column = 1.5f + (float(b) + 0.2f + unit_of(seed, b, 1) * 0.6f) * (kUnitsWide - 3) / kBlobs;
-      blob.amplitude = 1.5f + unit_of(seed, b, 2) * 2.5f;
-      const float radius = 2.1f + unit_of(seed, b, 6) * 1.6f;
+      blob.period = 18000 + uint32_t(unit(seed, b, 4) * 22000);
+      blob.start = (float(b * 5 % kBlobs) + unit(seed, b, 5) * 0.6f) / kBlobs;
+      blob.sway = 12800 + uint32_t(unit(seed, b, 3) * 15360);  // 0.05 to 0.11 turn per second
+      blob.column = 1.5f + (float(b) + 0.2f + unit(seed, b, 1) * 0.6f) * (kUnitsWide - 3) / kBlobs;
+      blob.amplitude = 1.5f + unit(seed, b, 2) * 2.5f;
+      const float radius = 2.1f + unit(seed, b, 6) * 1.6f;
       blob.square_radius = uint32_t(fx::round_js(radius * radius * 64));
     }
     // A little past kReach: a row's ends, rounded to whole pixels, may reach slightly beyond it

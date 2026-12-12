@@ -32,7 +32,7 @@ constexpr const char *kNote[] = {"...########", "...########", "...#......#", ".
 constexpr const char *kSpeaker[] = {"..#..", "###.#", "###.#", "###.#", "..#.."};
 
 // The mock-up's colour arithmetic, each channel rounded once.
-uint8_t channel(float v) { return uint8_t(std::min(255, std::max(0, fx::round_js(v)))); }
+using zilloscope::fx::channel;
 Rgb scaled(Rgb c, float f) { return Rgb(channel(c.r * f), channel(c.g * f), channel(c.b * f)); }
 Rgb mixed(Rgb a, Rgb b, float f) {
   return Rgb(channel(a.r + (b.r - a.r) * f), channel(a.g + (b.g - a.g) * f), channel(a.b + (b.b - a.b) * f));

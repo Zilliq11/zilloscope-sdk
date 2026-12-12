@@ -54,8 +54,6 @@ constexpr const char *kBang[] = {"..#..", "..#..", "..#..", ".....", "..#.."};
 constexpr const char *kZero[] = {"###", "#.#", "#.#", "#.#", "###"};
 constexpr const char *kTo[] = {"#..", "##.", "###", "##.", "#.."};
 
-// a / b rounded down, b > 0.
-int64_t floor_div(int64_t a, int64_t b) { return a >= 0 ? a / b : -((-a + b - 1) / b); }
 
 Rgb plane_color(const flights::Aircraft &a) {
   // By flights::AltitudeBand: emergency, ground, unknown, then the four bands

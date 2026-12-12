@@ -20,17 +20,16 @@ namespace fx = zilloscope::fx;
 
 // ---- time and periodic motion ----
 
-// Angle on the sine table (256 per turn) of something turning once every `period_ms`.
-inline int turn(uint64_t now_ms, uint32_t period_ms) { return int(uint64_t(now_ms % period_ms) * 256 / period_ms); }
-constexpr float kUnits = 40.743665f;  // sine table steps per radian
-// Radians to sine table units.
-inline int units(float radians) { return fx::round_js(radians * kUnits); }
+// turn (an angle on the sine table of something turning once a period), units (radians to table steps), wrapf (a
+// position in a looping world): the core's (fx.h).
+using fx::kUnits;
+using fx::turn;
+using fx::units;
+using fx::wrapf;
 inline float sine(int a) { return fx::isin(a); }
 inline float cosine(int a) { return fx::icos(a); }
 // The sine at a fractional angle: the table, read between its steps.
 inline float wave(float a) { return fx::wave(a); }
-// x - n * floor(x / n): a position in the looping world.
-inline float wrapf(float x, float n) { return x - n * fx::floor(x / n); }
 inline int wrapi(int x, int n) { return ((x % n) + n) % n; }
 
 // Direction of (x, y) in turns, [0, 1): an arctangent by a polynomial (within 0.001 turn), plain float operations.

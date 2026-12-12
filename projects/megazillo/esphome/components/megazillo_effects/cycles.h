@@ -20,6 +20,9 @@ inline uint32_t hash32(uint32_t seed, uint32_t a, uint32_t b = 0, uint32_t c = 0
   return mix32(mix32(mix32(seed ^ mix32(a + 0x9e3779b9u)) ^ (b * 0x85ebca6bu + 1)) ^ (c * 0xc2b2ae35u + 2));
 }
 
+// A draw in [0, 1) from the seed and two numbers (a particle, what is drawn for it).
+inline float unit(uint32_t seed, uint32_t a, uint32_t b) { return float(hash32(seed, a, b) >> 8) / 16777216.0f; }
+
 // A generator for the draws of one particle in one cycle (or of one step).
 inline zilloscope::Rng rng_of(uint32_t seed, uint32_t a, uint32_t b = 0, uint32_t c = 0) {
   return zilloscope::Rng(hash32(seed, a, b, c) | 1);

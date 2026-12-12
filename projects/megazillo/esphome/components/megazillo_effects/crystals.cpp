@@ -13,11 +13,7 @@ using namespace zilloscope;
 
 namespace {
 
-// A draw in [0, 1) from the seed.
-float unit(uint32_t seed, uint32_t a, uint32_t b) { return float(hash32(seed, a, b) >> 8) / 16777216.0f; }
-
-// An angle on the sine table (256 per turn) going round once per period.
-int turn(uint64_t now, uint32_t period) { return int(now % period * 256 / period); }
+using fx::turn;  // an angle on the sine table going round once per period (fx.h)
 
 // Where something falling at `mpx` thousandths of a pixel per second is, on a loop `span` pixels tall, having started
 // at `start` (0..1 of the loop): the fall as an exact integer, wrapped, so it stays precise for days.

@@ -66,6 +66,16 @@ template<typename A, typename B> constexpr std::common_type_t<A, B> max(A a, B b
 
 // The lab's Math.round: halves round up (toward +infinity), also for negative values.
 inline int round_js(float v) { return int(floor(v + 0.5f)); }
+// A colour channel rounded once (round_js) and bounded to 0..255.
+inline uint8_t channel(float v) { return uint8_t(std::clamp(round_js(v), 0, 255)); }
+
+// Time as an angle: on the sine table (256 per turn), something turning once every `period_ms`; exact for any uptime.
+inline int turn(uint64_t now_ms, uint32_t period_ms) { return int(uint64_t(now_ms % period_ms) * 256 / period_ms); }
+constexpr float kUnits = 40.743665f;  // sine table steps per radian
+// Radians to sine table units.
+inline int units(float radians) { return round_js(radians * kUnits); }
+// x - n * floor(x / n): a position in a looping world.
+inline float wrapf(float x, float n) { return x - n * floor(x / n); }
 
 // The smooth step 3t^2 - 2t^3 of t in [0, 1].
 inline float smoothstep(float t) { return t * t * (3 - 2 * t); }

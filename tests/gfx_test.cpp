@@ -348,7 +348,20 @@ void test_scrolled_text() {
         "scroll: its strip on its background, in its column only");
 }
 
+// The effects' time and colour helpers of the kit (fx.h), at their bounds.
+void test_fx_helpers() {
+  check(fx::turn(0, 1000) == 0 && fx::turn(999, 1000) == 255 && fx::turn(1000, 1000) == 0 && fx::turn(250, 1000) == 64,
+        "fx: turn, a quarter turn and the period's ends");
+  check(fx::turn(uint64_t(1) << 40, 3000) == int(((uint64_t(1) << 40) % 3000) * 256 / 3000), "fx: turn for days");
+  check(fx::wrapf(-1.0f, 10.0f) == 9.0f && fx::wrapf(10.0f, 10.0f) == 0.0f && fx::wrapf(3.5f, 10.0f) == 3.5f,
+        "fx: wrapf below, at and within the loop");
+  check(fx::units(0.0f) == 0 && fx::units(3.14159265f) == 128, "fx: units, half a turn");
+  check(fx::channel(-3.0f) == 0 && fx::channel(254.5f) == 255 && fx::channel(300.0f) == 255 && fx::channel(12.4f) == 12,
+        "fx: channel, rounded once and bounded");
+}
+
 int main() {
+  test_fx_helpers();
   test_scrolled_text();
   test_angles();
   test_text();

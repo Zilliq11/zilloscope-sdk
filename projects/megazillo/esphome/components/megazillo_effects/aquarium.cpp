@@ -24,11 +24,9 @@ Col mixed(Col a, Col b, float t) {
           fx::round_js(float(a.b) + float(b.b - a.b) * t)};
 }
 
-inline int rnd(float v) { return int(fx::floor(v + 0.5f)); }
-float unit(uint32_t seed, uint32_t a, uint32_t b) { return float(hash32(seed, a, b) >> 8) / 16777216.0f; }
-int turn(uint64_t now, uint32_t period) { return int(now % period * 256 / period); }
-float wrapf(float x, float n) { return x - n * fx::floor(x / n); }
-int units(float radians) { return fx::round_js(radians * 40.743665f); }
+using fx::turn;  // the core's kit (fx.h), as the Zillominee's aquarium
+using fx::units;
+using fx::wrapf;
 
 // Pixel writes on the canvas, clipped; alpha in 256ths.
 struct Px {
@@ -147,25 +145,25 @@ Col paint(Kind kind, int i, int dy, int half) {
 
 // A fish: a forked tail then a body of half height ht / 2, an eye; `wig` (-1..1) bends its tail.
 void fish(Px &px, int x, int y, int len, int ht, Kind kind, bool left, float wig) {
-  const int tl = std::max(2, rnd(float(len) * 0.28f)), bl = len - tl;
+  const int tl = std::max(2, fx::round_js(float(len) * 0.28f)), bl = len - tl;
   for (int i = 0; i < len; i++) {
     int half;
     if (i < tl) {
-      half = rnd((1 - float(i) / float(tl)) * float(ht) * 0.45f + 0.4f);
+      half = fx::round_js((1 - float(i) / float(tl)) * float(ht) * 0.45f + 0.4f);
     } else {
       const float q = (float(i - tl) - float(bl) * 0.45f) / (float(bl) * 0.55f);
-      half = rnd(float(ht) / 2 * std::sqrt(std::max(0.0f, 1 - q * q)));
+      half = fx::round_js(float(ht) / 2 * std::sqrt(std::max(0.0f, 1 - q * q)));
     }
     const int sx = left ? x + len - 1 - i : x + i;
-    const int bend = i < tl + 2 ? rnd(wig * float(tl + 2 - i) / float(tl + 2) * 1.6f) : 0;
+    const int bend = i < tl + 2 ? fx::round_js(wig * float(tl + 2 - i) / float(tl + 2) * 1.6f) : 0;
     for (int dy = -half; dy <= half; dy++) {
       if (i < tl && std::abs(dy) < half - 1 && i > 0)
         continue;
       px.set(sx, y + dy + bend, paint(kind, i, dy, half));
     }
   }
-  const int ex = left ? x + rnd(float(bl) * 0.22f) : x + len - 1 - rnd(float(bl) * 0.22f);
-  px.set(ex, y - rnd(float(ht) * 0.15f), {8, 8, 8});
+  const int ex = left ? x + fx::round_js(float(bl) * 0.22f) : x + len - 1 - fx::round_js(float(bl) * 0.22f);
+  px.set(ex, y - fx::round_js(float(ht) * 0.15f), {8, 8, 8});
 }
 
 // ---- bubbles: born on a timetable, so that each one is a function of the time ----
@@ -179,7 +177,7 @@ Rising rise(float x, float y, int r, uint64_t age_ms, int phase) {
   return {x + fx::isin(sway) * (1 + float(r) * 0.5f), y - (10 + float(r) * 5.5f) * a - 1.9f * a * a};
 }
 void bubble(Px &px, float fxp, float fyp, int r) {
-  const int x = rnd(fxp), y = rnd(fyp);
+  const int x = fx::round_js(fxp), y = fx::round_js(fyp);
   if (r == 0) {
     px.mix(x, y, {170, 235, 255}, 0.85f);
     return;
@@ -376,10 +374,10 @@ void AquariumEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &
     const int wx = rock[0], rw = rock[1], rh = rock[2];
     const float shade = 1 - depth_at(wx) * 0.6f;
     at(float(wx), [&](float fx_) {
-      const int x = rnd(fx_);
+      const int x = fx::round_js(fx_);
       for (int k = 0; k < rw; k++) {
         const float q = (float(k) - float(rw) / 2 + 0.5f) / (float(rw) / 2);
-        const int top = rnd(float(kFloor + 1) - float(rh) * std::sqrt(std::max(0.0f, 1 - q * q)));
+        const int top = fx::round_js(float(kFloor + 1) - float(rh) * std::sqrt(std::max(0.0f, 1 - q * q)));
         for (int y = top; y <= kFloor + 1; y++) {
           const float t = (unit(9, uint32_t((wx + k) >> 1), uint32_t(y >> 1)) * 0.6f + (float(k) < float(rw) / 2 ? 0.4f : 0)) * shade;
           px.set(x + k, y, mixed({50, 45, 70}, {110, 95, 130}, t));
@@ -397,7 +395,7 @@ void AquariumEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &
   for (const Kelp &kelp : kKelp)
     at(float(kelp.x), [&](float x) {
       for (int j = 0; j < kelp.height; j++) {
-        const int sx = rnd(x + fx::isin(kelp_turn + units(float(kelp.x)) + j * 6) * float(j) * 0.08f);
+        const int sx = fx::round_js(x + fx::isin(kelp_turn + units(float(kelp.x)) + j * 6) * float(j) * 0.08f);
         const Col c = j % 4 < 2 ? kelp.col : scaled(kelp.col, 0.8f);
         px.set(sx, kFloor - j, c);
         px.set(sx + 1, kFloor - j, scaled(c, 0.7f));
@@ -413,7 +411,7 @@ void AquariumEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &
     const float wreck_shade = 1 - depth_at(300) * 0.5f;
     auto shaded = [&](Col c) { return scaled(c, wreck_shade); };
     at(286, [&](float fx_) {  // a sunken ship, tilted, its bow to the right, half buried
-      const int x = rnd(fx_);
+      const int x = fx::round_js(fx_);
       for (int k = 0; k < 56; k++) {
         const int bow = k > 42 ? k - 42 : 0, top = kFloor - 13 + k * 4 / 56 - bow * 6 / 10;
         const int bottom = kFloor + 1 - (bow > 0 ? bow * bow / 14 : 0) - (k < 4 ? 4 - k : 0);
@@ -449,10 +447,10 @@ void AquariumEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &
       const int rag = turn(now, 3000);
       for (int j = 0; j < 6; j++)  // a torn rag
         for (int k = 0; k < 4 - (j >> 1); k++)
-          px.mix(x + 31 + k + rnd(fx::isin(rag + j * 30) * 1.2f), kFloor - 30 + j, {150, 140, 110}, 0.6f);
+          px.mix(x + 31 + k + fx::round_js(fx::isin(rag + j * 30) * 1.2f), kFloor - 30 + j, {150, 140, 110}, 0.6f);
     });
     at(262 + fx::isin(turn(now, 15000)) * 6, [&](float fx_) {  // an anglerfish and its lure
-      const int x = rnd(fx_), y = rnd(36 + fx::isin(turn(now, 9000)) * 3);
+      const int x = fx::round_js(fx_), y = fx::round_js(36 + fx::isin(turn(now, 9000)) * 3);
       for (int dx = -6; dx <= 6; dx++)
         for (int dy = -5; dy <= 5; dy++)
           if (dx * dx * 25 + dy * dy * 36 <= 900)
@@ -466,7 +464,7 @@ void AquariumEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &
       px.set(x + 3, y - 2, {200, 220, 120});
       const float pulse = 0.6f + 0.4f * fx::isin(turn(now, 1300));
       for (int k = 0; k < 6; k++)
-        px.set(x + 1 + rnd(float(k) * 0.9f), y - 5 - rnd(fx::isin(k * 25) * 4), {70, 55, 70});
+        px.set(x + 1 + fx::round_js(float(k) * 0.9f), y - 5 - fx::round_js(fx::isin(k * 25) * 4), {70, 55, 70});
       const int lx = x + 7, ly = y - 7;
       for (int dy = -3; dy <= 3; dy++)
         for (int dx = -3; dx <= 3; dx++) {
@@ -480,9 +478,9 @@ void AquariumEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &
     for (int e = 0; e < 5; e++) {  // garden eels, ducking into the sand now and then
       const int out = fx::isin(turn(now, 7000 + e * 900) + e * 50) < -0.55f ? 2 : 9 + (e * 3) % 4;
       at(float(120 + e * 3 + e % 2), [&](float fx_) {
-        const int x = rnd(fx_);
+        const int x = fx::round_js(fx_);
         for (int j = 0; j < out; j++) {
-          const int bx = x + rnd(fx::isin(eel_turn + j * 18 + e * 40) * float(j) * 0.12f);
+          const int bx = x + fx::round_js(fx::isin(eel_turn + j * 18 + e * 40) * float(j) * 0.12f);
           const bool spot = (j + e) % 3 == 0;
           px.set(bx, kFloor - j, spot ? Col{90, 80, 70} : Col{235, 225, 205});
           px.set(bx + 1, kFloor - j, spot ? Col{70, 60, 50} : Col{180, 170, 150});
@@ -501,7 +499,7 @@ void AquariumEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &
                                       {422, 7, {170, 70, 200}}};
     for (const Sponge &s : kSponges)
       at(float(s.x), [&](float fx_) {
-        const int x = rnd(fx_);
+        const int x = fx::round_js(fx_);
         for (int j = 0; j < s.height; j++)
           for (int k = 0; k < 3; k++)
             px.set(x + k, kFloor - j, j == s.height - 1 && k == 1 ? Col{40, 15, 40} : k == 0 ? s.col : scaled(s.col, 0.75f));
@@ -509,11 +507,11 @@ void AquariumEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &
     static constexpr int kUrchins[3] = {100, 455, 470};
     for (const int ux : kUrchins)
       at(float(ux), [&](float fx_) {
-        const int x = rnd(fx_);
+        const int x = fx::round_js(fx_);
         for (int a = 0; a < 256; a += 21)
           for (int r = 2; r <= 5; r++)
             if (fx::isin(a) > -0.3f)
-              px.set(x + rnd(fx::icos(a) * float(r)), kFloor - 1 - rnd(fx::isin(a) * float(r)), {50, 25, 70});
+              px.set(x + fx::round_js(fx::icos(a) * float(r)), kFloor - 1 - fx::round_js(fx::isin(a) * float(r)), {50, 25, 70});
         for (int dx = -2; dx <= 2; dx++)
           for (int dy = -2; dy <= 0; dy++)
             px.set(x + dx, kFloor + dy, {30, 15, 45});
@@ -521,30 +519,30 @@ void AquariumEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &
   }
 
   // ---- the reef ----
-  at(4, [&](float x) { sprite(px, kPink, {{'p', {255, 80, 140}}}, rnd(x), kFloor - 13); });
-  at(478, [&](float x) { sprite(px, kGreen, {{'g', {120, 230, 120}}}, rnd(x), kFloor - 9); });
+  at(4, [&](float x) { sprite(px, kPink, {{'p', {255, 80, 140}}}, fx::round_js(x), kFloor - 13); });
+  at(478, [&](float x) { sprite(px, kGreen, {{'g', {120, 230, 120}}}, fx::round_js(x), kFloor - 9); });
   at(437, [&](float fx_) {  // a fan coral
-    const int x = rnd(fx_);
+    const int x = fx::round_js(fx_);
     for (int a = -6; a <= 6; a++)
       for (int r = 2; r <= 11; r++) {
         const int angle = 64 + a * 7;
-        px.set(x + rnd(fx::icos(angle) * float(r)), kFloor - rnd(fx::isin(angle) * float(r)),
+        px.set(x + fx::round_js(fx::icos(angle) * float(r)), kFloor - fx::round_js(fx::isin(angle) * float(r)),
                r % 3 == 0 ? Col{255, 220, 90} : Col{255, 180, 30});
       }
     px.set(x, kFloor, {200, 140, 30});
     px.set(x, kFloor - 1, {200, 140, 30});
   });
   at(48, [&](float fx_) {  // a brain coral
-    const int x = rnd(fx_);
+    const int x = fx::round_js(fx_);
     for (int dx = -9; dx <= 9; dx++)
       for (int dy = -8; dy <= 0; dy++)
         if (float(dx * dx) + float(dy * dy) * 1.4f <= 85)
           px.set(x + dx, kFloor + 1 + dy,
                  fx::isin(int(float(dx * 40 + dy * 30) + fx::isin(dy * 50) * 30)) > 0 ? Col{205, 155, 65} : Col{150, 100, 40});
   });
-  at(30, [&](float x) { sprite(px, kStar, {{'s', {255, 120, 40}}}, rnd(x), kFloor - 5); });
+  at(30, [&](float x) { sprite(px, kStar, {{'s', {255, 120, 40}}}, fx::round_js(x), kFloor - 5); });
   at(461, [&](float fx_) {  // the air stone
-    const int x = rnd(fx_);
+    const int x = fx::round_js(fx_);
     for (int k = 0; k < 4; k++) {
       px.set(x + k, kFloor, {90, 92, 100});
       px.set(x + k, kFloor - 1, {70, 72, 80});
@@ -555,7 +553,7 @@ void AquariumEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &
     for (int k = 0; k < 16; k++) {
       const int top = 7 + (k * 5) % 6;
       for (int j = 0; j <= top; j++)
-        px.set(rnd(x + float(k) + fx::isin(anemone + k * 23 + j * 10) * float(j) * 0.18f), kFloor - j,
+        px.set(fx::round_js(x + float(k) + fx::isin(anemone + k * 23 + j * 10) * float(j) * 0.18f), kFloor - j,
                j >= top - 1 ? Col{230, 150, 255} : Col{140, 70, 180});
     }
   });
@@ -563,11 +561,11 @@ void AquariumEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &
   // ---- the fish ----
   const int orbit = turn(now, 8976);  // the clownfish circles its anemone
   at(74 + fx::icos(orbit) * 15, [&](float x) {
-    fish(px, rnd(x - 6), rnd(kFloor - 22 + fx::isin(2 * orbit) * 5), 13, 7, Kind::CLOWN, fx::isin(orbit) > 0, wiggle(0, 450));
+    fish(px, fx::round_js(x - 6), fx::round_js(kFloor - 22 + fx::isin(2 * orbit) * 5), 13, 7, Kind::CLOWN, fx::isin(orbit) > 0, wiggle(0, 450));
   });
   if (life_)
     at(74 + fx::icos(orbit + 100) * 11, [&](float x) {
-      fish(px, rnd(x - 5), rnd(kFloor - 17 + fx::isin(2 * orbit + 60) * 4), 10, 5, Kind::CLOWN, fx::isin(orbit + 100) > 0,
+      fish(px, fx::round_js(x - 5), fx::round_js(kFloor - 17 + fx::isin(2 * orbit + 60) * 4), 10, 5, Kind::CLOWN, fx::isin(orbit + 100) > 0,
            wiggle(90, 450));
     });
   // The yellow school swims to and fro over the reef, 8 px/s between x -61 and 89.
@@ -578,12 +576,12 @@ void AquariumEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &
   static constexpr int kSchool[4] = {0, 11, 5, 16};
   for (int k = 0; k < 4; k++)
     at(school_x + float(kSchool[k]), [&](float x) {
-      fish(px, rnd(x), rnd(float(12 + k * 5) + fx::isin(swim + k * 41) * 1.5f), 9, 5, Kind::YELLOW, school_left,
+      fish(px, fx::round_js(x), fx::round_js(float(12 + k * 5) + fx::isin(swim + k * 41) * 1.5f), 9, 5, Kind::YELLOW, school_left,
            wiggle(k * 60, 350));
     });
   // The blue tang goes round the whole world, 16 px/s.
   at(float((400000 + now * 16) % (kWorld * 1000)) / 1000, [&](float x) {
-    fish(px, rnd(x), rnd(10 + fx::isin(swim) * 1.5f), 15, 8, Kind::TANG, false, wiggle(30, 600));
+    fish(px, fx::round_js(x), fx::round_js(10 + fx::isin(swim) * 1.5f), 15, 8, Kind::TANG, false, wiggle(30, 600));
   });
   if (life_) {
     // A shoal of silver fish, a sinuous ribbon going round the other way, 10 px/s.
@@ -592,13 +590,13 @@ void AquariumEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &
     for (int k = 0; k < 14; k++) {
       const float wave = fx::isin(ribbon + k * 18);
       at(shoal + float(k * 6 + (k % 3) * 2), [&](float x) {
-        fish(px, rnd(x), rnd(30 + wave * 5 + float((k % 3) * 3 - 3)), 6, 3, Kind::SILVER, true, wiggle(k * 40, 300));
+        fish(px, fx::round_js(x), fx::round_js(30 + wave * 5 + float((k % 3) * 3 - 3)), 6, 3, Kind::SILVER, true, wiggle(k * 40, 300));
       });
     }
     // A sea turtle gliding across the screen every 45 s.
     const uint32_t tl = uint32_t(now % 45000);
     if (tl < 40000) {
-      const int x = rnd(-30 + float(tl) * 6 / 1000), y = rnd(22 + fx::isin(turn(now, 9000)) * 4);
+      const int x = fx::round_js(-30 + float(tl) * 6 / 1000), y = fx::round_js(22 + fx::isin(turn(now, 9000)) * 4);
       const float flap = fx::isin(turn(now, 1500));
       for (int dx = -10; dx <= 10; dx++)
         for (int dy = -5; dy <= 5; dy++)
@@ -609,8 +607,8 @@ void AquariumEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &
         px.set(x + 11 + (k >> 1), y - 1 + (k & 1), {130, 150, 90});
       px.set(x + 13, y - 1, {10, 10, 10});
       for (int k = 0; k < 6; k++) {
-        px.set(x + 6 - k, y - 5 - rnd(flap * float(k) * 0.6f), {110, 140, 80});
-        px.set(x + 6 - k, y + 5 + rnd(flap * float(k) * 0.6f), {110, 140, 80});
+        px.set(x + 6 - k, y - 5 - fx::round_js(flap * float(k) * 0.6f), {110, 140, 80});
+        px.set(x + 6 - k, y + 5 + fx::round_js(flap * float(k) * 0.6f), {110, 140, 80});
       }
     }
   }
@@ -628,13 +626,13 @@ void AquariumEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &
     // Each beat (1.25 s) squeezes the bell quickly, then it opens slowly.
     const float beat = float((now * 8 / 10 + j.beat_offset) % 1000) / 1000;
     const float squeeze = beat < 0.25f ? beat / 0.25f : 1 - (beat - 0.25f) / 0.75f;
-    const int y = rnd(float(j.y) + fx::isin(turn(now, j.bob_ms) + j.phase) * 10);
+    const int y = fx::round_js(float(j.y) + fx::isin(turn(now, j.bob_ms) + j.phase) * 10);
     const float rx = 8 - squeeze * 2, ry = 5 + squeeze * 1.5f, irx = 1 / (rx * rx), iry = 1 / (ry * ry);
     at(float(j.x) + fx::isin(wander + j.phase) * 8, [&](float fx_) {
-      const int x = rnd(fx_);
+      const int x = fx::round_js(fx_);
       for (int k = -6; k <= 6; k += 3)
         for (int m = 1; m <= 13; m++)
-          px.mix(rnd(float(x) + float(k) * (1 - squeeze * 0.3f) + fx::isin(tentacles + m * 12 + k * 14) * float(m) * 0.12f),
+          px.mix(fx::round_js(float(x) + float(k) * (1 - squeeze * 0.3f) + fx::isin(tentacles + m * 12 + k * 14) * float(m) * 0.12f),
                  y + m, j.col, 0.55f - float(m) * 0.035f);
       for (int dy = -7; dy <= 0; dy++)
         for (int dx = -9; dx <= 9; dx++) {
@@ -642,7 +640,7 @@ void AquariumEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &
           if (e <= 1)
             px.mix(x + dx, y + dy, j.col, dy == 0 ? 0.55f : e > 0.6f ? 0.9f : 0.7f);
         }
-      px.add(x - 2, y - rnd(ry) + 2, {255, 255, 255}, 0.5f);
+      px.add(x - 2, y - fx::round_js(ry) + 2, {255, 255, 255}, 0.5f);
     });
   }
   // The chest opens for 2 s every 9 s (first at 2 s) and lets out a burst of bubbles.
@@ -650,7 +648,7 @@ void AquariumEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &
   const bool open = (now + 7000) % 9000 < 2000;
   const int glint = int(now * 8 / 1000 % 3);
   at(float(kChest), [&](float fx_) {
-    const int x = rnd(fx_), lid = open ? 4 : 0;
+    const int x = fx::round_js(fx_), lid = open ? 4 : 0;
     for (int k = 0; k < 16; k++) {
       for (int y = kFloor - 7; y <= kFloor + 1; y++)
         px.set(x + k, y, k == 0 || k == 15 || y == kFloor - 7 || y == kFloor - 2 ? Col{200, 150, 40} : Col{100, 55, 20});
@@ -675,9 +673,9 @@ void AquariumEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &
   const bool step = (now / 200) % 2 != 0;
   at(crab_x, [&](float x) {
     if (step)
-      sprite(px, kCrabA, {{'c', {230, 50, 30}}, {'e', {20, 20, 20}}}, rnd(x), kFloor - 7);
+      sprite(px, kCrabA, {{'c', {230, 50, 30}}, {'e', {20, 20, 20}}}, fx::round_js(x), kFloor - 7);
     else
-      sprite(px, kCrabB, {{'c', {230, 50, 30}}, {'e', {20, 20, 20}}}, rnd(x), kFloor - 7);
+      sprite(px, kCrabB, {{'c', {230, 50, 30}}, {'e', {20, 20, 20}}}, fx::round_js(x), kFloor - 7);
   });
 
   // ---- bubbles ----
@@ -736,7 +734,7 @@ void AquariumEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &
           continue;
         if (n.kelp) {
           for (int j = 0; j < n.size; j++) {
-            const int x = rnd(sx + fx::isin(sway + j * 5 + n.x) * float(j) * 0.12f);
+            const int x = fx::round_js(sx + fx::isin(sway + j * 5 + n.x) * float(j) * 0.12f);
             for (int k = 0; k < 3; k++)
               px.mix(x + k, H - 1 - j, {2, 12, 14}, 0.92f);
             if (j % 7 == 4) {
@@ -747,9 +745,9 @@ void AquariumEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &
         } else {
           for (int dx = -n.size; dx <= n.size; dx++) {
             const float q = float(dx) / float(n.size);
-            const int h = rnd(float(n.size) * 0.7f * std::sqrt(1 - q * q));
+            const int h = fx::round_js(float(n.size) * 0.7f * std::sqrt(1 - q * q));
             for (int j = 0; j <= h; j++)
-              px.mix(rnd(sx + float(dx)), H + 1 - j, {3, 8, 14}, 0.95f);
+              px.mix(fx::round_js(sx + float(dx)), H + 1 - j, {3, 8, 14}, 0.95f);
           }
         }
       }
