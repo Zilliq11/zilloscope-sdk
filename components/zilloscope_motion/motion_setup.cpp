@@ -215,9 +215,8 @@ void MotionProcedure::use(const SetupValues &kept) {
     for (int i = 0; i < 9; i++)
       rotation_[i] = identity[i];
   }
-  const auto threshold = kept.find("tap_threshold");
-  const float t = threshold != kept.end() ? std::strtof(threshold->second.c_str(), nullptr) : 0;
-  tap_threshold_ = t > 0 && std::isfinite(t) ? t : std::nanf("");
+  float t = 0;  // above 0
+  tap_threshold_ = kept_number(kept, "tap_threshold", 0, INFINITY, t) && t > 0 ? t : std::nanf("");
 }
 
 }  // namespace zilloscope

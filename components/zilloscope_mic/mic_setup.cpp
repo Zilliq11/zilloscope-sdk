@@ -72,15 +72,11 @@ SetupValues MicProcedure::result() const {
 }
 
 void MicProcedure::use(const SetupValues &kept) {
-  const auto floor = kept.find("floor"), ceiling = kept.find("ceiling");
-  float f = kDefaultFloor, c = kDefaultCeiling;
-  if (floor != kept.end() && ceiling != kept.end()) {
-    char *end_f = nullptr, *end_c = nullptr;
-    const float kf = std::strtof(floor->second.c_str(), &end_f), kc = std::strtof(ceiling->second.c_str(), &end_c);
-    if (*end_f == '\0' && *end_c == '\0' && std::isfinite(kf) && std::isfinite(kc) && kc >= kf + kMinRange) {
-      f = kf;
-      c = kc;
-    }
+  float f = kDefaultFloor, c = kDefaultCeiling, kf = 0, kc = 0;
+  if (kept_number(kept, "floor", -INFINITY, INFINITY, kf) && kept_number(kept, "ceiling", -INFINITY, INFINITY, kc) &&
+      kc >= kf + kMinRange) {
+    f = kf;
+    c = kc;
   }
   floor_ = f;
   ceiling_ = c;

@@ -55,10 +55,8 @@ void SpeakerProcedure::on_step(size_t, const StepContext &, SetupValues &live) {
 }
 
 void SpeakerProcedure::on_command(size_t, const std::string &key, const std::string &value) {
-  if (key == "volume") {
-    const float v = std::strtof(value.c_str(), nullptr);
-    if (std::isfinite(v))
-      session_volume_ = std::fmin(100.0f, std::fmax(0.0f, v));
+  if (key == "volume") {  // within its slider's bounds (setup.h)
+    session_volume_ = std::strtof(value.c_str(), nullptr);
   } else if (key.rfind("try.", 0) == 0) {
     trial_ = key.substr(4);
   }
@@ -70,13 +68,7 @@ void SpeakerProcedure::use(const SetupValues &kept) {
   session_volume_ = std::nanf("");
   trial_.clear();
   kept_ = std::nanf("");
-  const auto found = kept.find("volume");
-  if (found == kept.end())
-    return;
-  char *end = nullptr;
-  const float v = std::strtof(found->second.c_str(), &end);
-  if (end != found->second.c_str() && *end == '\0' && v >= 0 && v <= 100)
-    kept_ = v;
+  kept_number(kept, "volume", 0, 100, kept_);
 }
 
 float SpeakerProcedure::volume() const { return std::isfinite(session_volume_) ? session_volume_ : kept_; }

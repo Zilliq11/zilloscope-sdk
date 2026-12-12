@@ -12,8 +12,10 @@
 // A result acts in the extension, before the values the effects get (Sensed), or through what the controller already
 // publishes (the brightness): the mirrors never recompute it. During a session the display shows the setup screen
 // (setup_screen.h): the extension, the step and its instruction, from the display state alone.
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <map>
 #include <string>
 #include <vector>
@@ -28,7 +30,9 @@ struct SetupValue {
 };
 
 // A command of a step: a button (its value "press") or a bounded slider (its value as text). A slider starts at the
-// live value of its own key when the step gives one (on_step), else at its minimum.
+// live value of its own key when the step gives one (on_step), else at its minimum. The controller hands a procedure a
+// slider's value only as a finite number within [min, max] (Controller::setup_command): the procedure reads it with
+// std::strtof and bounds it no further.
 struct SetupControl {
   enum class Kind : uint8_t { BUTTON, SLIDER };
   Kind kind{Kind::BUTTON};
@@ -50,6 +54,20 @@ struct SetupInfo {
 };
 
 using SetupValues = std::map<std::string, std::string>;
+
+// A number of a kept result (SetupProcedure::use): `out` set only when the key is there and its value wholly a finite
+// number within [min, max] (a result kept by another firmware, or edited by hand, is then not used).
+inline bool kept_number(const SetupValues &kept, const char *key, float min, float max, float &out) {
+  const auto found = kept.find(key);
+  if (found == kept.end() || found->second.empty())
+    return false;
+  char *end = nullptr;
+  const float value = std::strtof(found->second.c_str(), &end);
+  if (*end != '\0' || !std::isfinite(value) || value < min || value > max)
+    return false;
+  out = value;
+  return true;
+}
 
 class SetupProcedure {
  public:

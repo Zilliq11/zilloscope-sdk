@@ -1454,6 +1454,7 @@ class CalibrationProcedure : public SetupProcedure {
   void on_command(size_t index, const std::string &key, const std::string &value) override {
     if (index == 1 && key == "gain")
       gain_ = value;
+    commands++;
   }
   bool ready(size_t index) const override { return index != 0 || still_ >= 3; }
   SetupValues result() const override { return {{"gain", gain_}}; }
@@ -1464,6 +1465,7 @@ class CalibrationProcedure : public SetupProcedure {
   }
   std::string used = "none";
   int uses = 0;
+  int commands = 0;
 
  private:
   SetupInfo info_;
@@ -1548,6 +1550,16 @@ void test_setup() {
   tick(3);
   check(device.setup_next(), "setup: second step again");
   tick(1);
+  // A slider's value (Controller::setup_command): refused unless wholly a finite number, then bounded by its control
+  const int commands = procedure.commands;
+  check(!device.setup_command("gain", "") && !device.setup_command("gain", "12abc") &&
+            !device.setup_command("gain", "nan") && !device.setup_command("gain", "inf") &&
+            procedure.commands == commands,
+        "setup: a slider's value that is not a number refused, never handed to the procedure");
+  check(device.setup_command("gain", "15") && procedure.result().at("gain") == "10" &&
+            device.setup_command("gain", "-2") && procedure.result().at("gain") == "0" &&
+            device.setup_command("gain", "2.5") && procedure.result().at("gain") == "2.5",
+        "setup: a slider's value bounded by its control: " + procedure.result().at("gain"));
   device.setup_command("gain", "8");
   check(device.setup_next() && device.setup_extension().empty() && procedure.used == "8",
         "setup: applied after the last step, the result used");

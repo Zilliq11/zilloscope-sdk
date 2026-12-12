@@ -118,12 +118,9 @@ void LightProcedure::on_step(size_t index, const StepContext &context, SetupValu
 }
 
 void LightProcedure::on_command(size_t index, const std::string &key, const std::string &value) {
-  if (key == "brightness") {
-    const float percent = std::strtof(value.c_str(), nullptr);
-    if (std::isfinite(percent)) {
-      preview_ = std::min(100.0f, std::max(1.0f, percent));
-      moved_ = true;
-    }
+  if (key == "brightness") {  // within its slider's bounds (setup.h)
+    preview_ = std::strtof(value.c_str(), nullptr);
+    moved_ = true;
   } else if (key == "keep") {
     keep_curve_point(points_, {lux_, std::round(preview_)});
     kept_one_ = true;

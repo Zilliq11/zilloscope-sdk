@@ -246,6 +246,19 @@ bool Controller::setup_command(const std::string &key, const std::string &value)
   SetupProcedure *procedure = setup_procedure_(setup_extension_);
   if (procedure == nullptr || mirror_)
     return false;
+  const std::vector<SetupStepInfo> &steps = procedure->info().steps;
+  if (setup_step_ < steps.size())
+    for (const SetupControl &control : steps[setup_step_].controls)
+      if (control.key == key && control.kind == SetupControl::Kind::SLIDER) {
+        // A slider's value: wholly a finite number, bounded by its control (setup.h)
+        const float number = text_float(value, NAN);
+        if (std::isnan(number))
+          return false;
+        char text[24];
+        std::snprintf(text, sizeof(text), "%g", double(std::fmin(control.max, std::fmax(control.min, number))));
+        procedure->on_command(setup_step_, key, text);
+        return true;
+      }
   procedure->on_command(setup_step_, key, value);
   return true;
 }

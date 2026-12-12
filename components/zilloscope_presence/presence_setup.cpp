@@ -73,11 +73,8 @@ void PresenceProcedure::on_step(size_t, const StepContext &context, SetupValues 
 }
 
 void PresenceProcedure::on_command(size_t, const std::string &key, const std::string &value) {
-  if (key != "minutes")
-    return;
-  const float m = std::strtof(value.c_str(), nullptr);
-  if (std::isfinite(m))
-    minutes_ = std::fmin(kMaxMinutes, std::fmax(0.0f, m));
+  if (key == "minutes")  // within its slider's bounds (setup.h)
+    minutes_ = std::strtof(value.c_str(), nullptr);
 }
 
 SetupValues PresenceProcedure::result() const {
@@ -87,12 +84,8 @@ SetupValues PresenceProcedure::result() const {
 void PresenceProcedure::use(const SetupValues &kept) {
   session_ = false;
   delay_ms_ = yaml_ms_;
-  const auto found = kept.find("after");
-  if (found == kept.end())
-    return;
-  char *end = nullptr;
-  const float seconds = std::strtof(found->second.c_str(), &end);
-  if (end != found->second.c_str() && *end == '\0' && seconds >= 0 && seconds <= kMaxMinutes * 60 * 24)
+  float seconds = 0;
+  if (kept_number(kept, "after", 0, kMaxMinutes * 60 * 24, seconds))
     delay_ms_ = uint32_t(std::lround(seconds * 1000.0f));
 }
 
