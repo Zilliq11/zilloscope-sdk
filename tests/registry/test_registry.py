@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT / "components" / "zilloscope"))
 
 import esphome.config_validation as cv  # noqa: E402
 
+import catalog  # noqa: E402
 import registry  # noqa: E402
 
 PREFIX = "unittest_"
@@ -273,8 +274,8 @@ class Extensions(Registered):
         registry.check_extensions(chosen, set(), "effect rain")
 
     def test_described_for_the_test_bench(self):
-        options = {o["name"]: o for o in registry.describe_options(registry.get(registry.KIND_EFFECT,
-                                                                                 name("rain")).schema)}
+        options = {o["name"]: o for o in catalog.describe_options(registry.get(registry.KIND_EFFECT,
+                                                                                name("rain")).schema)}
         self.assertEqual(options["tilt"], {"name": "tilt", "kind": "bool", "needs": "motion", "default": "false"})
 
 

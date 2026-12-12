@@ -10,7 +10,7 @@ written next to the YAML). The result goes to build/generated/<project>/:
 - zilloscope_config.h: the same calls as the ESPHome binding (set_screen, add_mode, add_effect, the registration
   functions), compiled into the simulator and the mirrors of the project;
 - config.json: what the Node server needs (size, names and icons of the entities, fingerprint, the catalog of
-  the page's test bench: the compiled types and their options, registry.catalog; and with zilloscope_web, the
+  the page's test bench: the compiled types and their options, catalog.catalog; and with zilloscope_web, the
   features of the display's web page).
 
 The fingerprint identifies the configuration and the version of the code that draws it (registry.code_digest): a
@@ -212,12 +212,12 @@ def check(calls, project, fingerprint, settings, icons=""):
 
 def generate(shared, out_root, check_device=False):
     stem, config = validate(shared)
-    from esphome.components.zilloscope import registry
+    from esphome.components.zilloscope import catalog, registry
     from esphome.components.zilloscope_web import page_tabs
 
-    # The test bench offers every type of the display's components, used or not (registry.catalog).
+    # The test bench offers every type of the display's components, used or not (catalog.py).
     registry.discover()
-    lab = registry.lab_registers(config, registry.configuration(config))
+    lab = catalog.lab_registers(config, registry.configuration(config))
 
     # The same calls, registrations and fingerprint as the ESPHome binding (registry.configuration).
     identity = registry.configuration(config)
@@ -261,7 +261,7 @@ def generate(shared, out_root, check_device=False):
         **settings,
         "modes": [mode["name"] for mode in modes],
         "effects": [effect["name"] for effect in effects],
-        "catalog": registry.catalog(config, identity),
+        "catalog": catalog.catalog(config, identity),
         # The display's own web page (zilloscope_web), served by the simulator on its web_port; with the paint feature
         # when the paint extension is compiled (zilloscope_paint), the setup feature when a compiled extension has a
         # setup assistant, as the device adds them.
@@ -416,7 +416,7 @@ inline void register_types(zilloscope::Registry &registry) {{
 {register_body}
 }}
 
-// The test bench's types that the configuration does not use (registry.lab_registers): simulator and mirror only.
+// The test bench's types that the configuration does not use (catalog.lab_registers): simulator and mirror only.
 inline void register_lab_types(zilloscope::Registry &registry) {{
 {lab_body}
 }}

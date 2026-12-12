@@ -110,7 +110,7 @@ Shared by every project, from the core:
 - the **Test bench** card: an effect by its type (tried under the name `lab`), a screen by its slot or a mode's view,
   redefined with a type and its options, on the simulated device and on the page's mirror (`sim/lab.h`). They stay
   applied after a `restart`; `back to the YAML` restarts without them. The forms come from the catalog of
-  `config.json` (`registry.catalog`: the compiled types and the options described from their schemas). A custom
+  `config.json` (`catalog.catalog`, `components/zilloscope/catalog.py`: the compiled types and the options described from their schemas). A custom
   validator describes itself with `@registry.option_kind("color")` (or `"text"`, `hint=`). The same bench is in the
   Home Assistant cards that have the option `simulator:` (folded under the display, `web/common/lab.ts`): they follow
   the definitions applied from any page or card; the other cards do not know them and stop following during a try.
