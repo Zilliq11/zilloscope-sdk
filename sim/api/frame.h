@@ -32,7 +32,7 @@ public:
 
   enum class Failure : uint8_t {
     None,
-    // First byte of a frame that is not the expected one, see badIndicator()
+    // First byte of a frame that is not the expected one
     Indicator,
     // A varint longer than 5 bytes
     Varint,
@@ -64,7 +64,6 @@ public:
   size_t keptLength() const { return truncated() ? kFramePayloadCapacity : length_; }
   Failure failure() const { return failure_; }
   // First byte of a frame that was not the expected one
-  uint8_t badIndicator() const { return badIndicator_; }
 
 private:
   enum class Framing : uint8_t {
@@ -101,7 +100,6 @@ private:
   uint32_t length_ = 0;
   uint32_t type_ = 0;
   uint32_t received_ = 0;
-  uint8_t badIndicator_ = 0;
   // Encrypted frames
   NoiseCipher* cipher_ = nullptr;
   int slot_ = 0;

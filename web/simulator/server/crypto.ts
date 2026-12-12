@@ -51,18 +51,6 @@ export function aeadSeal(key: Uint8Array, nonce: Uint8Array, ad: Uint8Array, dat
   return new Uint8Array(Buffer.concat([cipher.update(data), cipher.final(), cipher.getAuthTag()]));
 }
 
-/** Null when the tag does not match */
-export function aeadOpen(key: Uint8Array, nonce: Uint8Array, ad: Uint8Array, sealed: Uint8Array): Uint8Array | null {
-  const decipher = createDecipheriv('chacha20-poly1305', key, nonce, { authTagLength: TAG_BYTES });
-  decipher.setAAD(ad, { plaintextLength: sealed.length - TAG_BYTES });
-  decipher.setAuthTag(sealed.subarray(sealed.length - TAG_BYTES));
-  try {
-    return new Uint8Array(Buffer.concat([decipher.update(sealed.subarray(0, sealed.length - TAG_BYTES)), decipher.final()]));
-  } catch {
-    return null;
-  }
-}
-
 export function firmwareCrypto(): FirmwareCrypto {
   let hash: Hash | undefined;
   const opens = new Map<number, DecipherChaCha20Poly1305>();

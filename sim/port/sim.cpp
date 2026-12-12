@@ -389,7 +389,11 @@ EMSCRIPTEN_KEEPALIVE int zs_init() {
   zsapi::Identity identity;
   const std::string project = zilloscope_config::kProject;
   identity.name = g_name.empty() ? project + "-sim" : g_name;
-  identity.friendly_name = g_friendly_name.empty() ? project + " simulator" : g_friendly_name;
+  // The server always gives both (project.ts, deviceSettings); the same defaults here
+  identity.friendly_name = g_friendly_name.empty()
+                               ? std::string(1, char(std::toupper((unsigned char)project[0]))) + project.substr(1) +
+                                     " Simulator"
+                               : g_friendly_name;
   identity.mac = g_mac.empty() ? "02:5A:53:00:00:01" : g_mac;  // locally administered
   identity.model = project + "-simulator";
   identity.manufacturer = "zilloscope";

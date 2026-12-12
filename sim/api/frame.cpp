@@ -33,7 +33,6 @@ void FrameReader::start(Framing framing) {
   length_ = 0;
   type_ = 0;
   received_ = 0;
-  badIndicator_ = 0;
   bodyLength_ = 0;
   bodyReceived_ = 0;
 }
@@ -179,7 +178,6 @@ size_t FrameReader::feed(const uint8_t* bytes, size_t length, Status* status) {
     if (stage_ == Stage::Indicator) {
       const uint8_t expected = framing_ == Framing::Plain ? 0x00 : 0x01;
       if (byte != expected) {
-        badIndicator_ = byte;
         *status = fail(Failure::Indicator);
         return used;
       }

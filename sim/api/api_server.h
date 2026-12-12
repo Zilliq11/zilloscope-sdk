@@ -35,32 +35,6 @@ struct Subscription {
 // The category of an entity (ESPHome's EntityCategory): 0 none, 1 config, 2 diagnostic.
 uint32_t entity_category(const std::string &name);
 
-// An RGB light (the matrix light of the stream mode), as ESPHome announces an addressable light.
-struct Light {
-  std::string object_id;
-  std::string name;
-  std::string icon;
-  std::vector<std::string> effects;  // effect names, "None" excluded as with ESPHome
-};
-
-struct LightState {
-  bool on{false};
-  float brightness{1.0f};
-  float red{1.0f}, green{1.0f}, blue{1.0f};
-  std::string effect{"None"};
-};
-
-// A command from Home Assistant: only the fields it sets.
-struct LightCommand {
-  bool has_state{false}, state{false};
-  bool has_brightness{false};
-  float brightness{1.0f};
-  bool has_rgb{false};
-  float red{1.0f}, green{1.0f}, blue{1.0f};
-  bool has_effect{false};
-  std::string effect;
-};
-
 // The platforms of the extensions' entities (components/zilloscope/extension.h): announced, published and commanded
 // generically, by object id.
 enum class Platform : uint8_t { BINARY_SENSOR, SENSOR, TEXT_SENSOR, NUMBER, SWITCH, SELECT, TEXT, BUTTON, EVENT };
@@ -84,7 +58,6 @@ struct Callbacks {
   std::function<void(const std::string &line)> log;
   // Home Assistant set (base64) or cleared (empty) the encryption key: the server keeps it.
   std::function<void(const std::string &key_base64)> key_changed;
-  std::function<void(const LightCommand &command)> light_command;
   // Home Assistant commanded one of the entities of set_entities: number its value, switch "true"/"false", select
   // its option, text its text, button "press".
   std::function<void(const std::string &object_id, const std::string &value)> entity_command;
@@ -106,9 +79,6 @@ void closed(int id);
 // The name the client gave in its hello ("Home Assistant 2026.12.1"), empty before it.
 std::string client_name(int id);
 
-// The light announced to Home Assistant (before init), and its state.
-void set_light(const Light &light);
-void publish_light(const LightState &state);
 // The extensions' entities, the core's included (call before any connection, after init()).
 void set_entities(const std::vector<Entity> &entities);
 // A state, as text: binary_sensor and switch "true"/"false"; sensor and number a decimal number ("nan" or empty:

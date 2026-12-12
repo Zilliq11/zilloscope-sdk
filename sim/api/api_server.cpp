@@ -29,15 +29,12 @@ constexpr uint32_t PingResponse = 8;
 constexpr uint32_t DeviceInfoRequest = 9;
 constexpr uint32_t DeviceInfoResponse = 10;
 constexpr uint32_t ListEntitiesRequest = 11;
-constexpr uint32_t ListEntitiesLightResponse = 15;
 constexpr uint32_t ListEntitiesSwitchResponse = 17;
 constexpr uint32_t ListEntitiesTextSensorResponse = 18;
 constexpr uint32_t ListEntitiesDoneResponse = 19;
 constexpr uint32_t SubscribeStatesRequest = 20;
-constexpr uint32_t LightStateResponse = 24;
 constexpr uint32_t SwitchStateResponse = 26;
 constexpr uint32_t TextSensorStateResponse = 27;
-constexpr uint32_t LightCommandRequest = 32;
 constexpr uint32_t SwitchCommandRequest = 33;
 constexpr uint32_t GetTimeRequest = 36;
 constexpr uint32_t GetTimeResponse = 37;
@@ -124,10 +121,6 @@ Identity g_identity;
 std::vector<Subscription> g_subscriptions;
 Callbacks g_callbacks;
 Connection g_connections[kMaxConnections];
-bool g_has_light = false;
-Light g_light;
-LightState g_light_state;
-constexpr uint32_t kColorModeRgb = 35;
 // The extensions' entities (the core's included), their kept states (an event keeps none) and their indices by key; their services.
 struct EntityState {
   bool has{false};
@@ -224,50 +217,6 @@ void send(Connection &c, uint32_t type, const ProtoWriter &message) {
 void send_empty(Connection &c, uint32_t type) {
   ProtoWriter empty(g_message, sizeof(g_message));
   send(c, type, empty);
-}
-
-void send_light_state(Connection &c) {
-  ProtoWriter m(g_message, sizeof(g_message));
-  m.fixed32Field(1, fnv1(g_light.object_id));
-  m.boolField(2, g_light_state.on);
-  m.floatField(3, g_light_state.brightness);
-  m.floatField(4, g_light_state.red);
-  m.floatField(5, g_light_state.green);
-  m.floatField(6, g_light_state.blue);
-  m.stringField(9, g_light_state.effect.c_str());
-  m.floatField(10, 1.0f);  // color_brightness
-  m.uint32Field(11, kColorModeRgb);
-  send(c, msg::LightStateResponse, m);
-}
-
-void on_light_command(const uint8_t *payload, size_t length) {
-  ProtoReader reader(payload, length);
-  LightCommand command;
-  uint32_t key = 0;
-  char effect[64] = "";
-  while (reader.next()) {
-    switch (reader.field()) {
-      case 1: key = reader.uint32(); break;
-      case 2: command.has_state = reader.boolean(); break;
-      case 3: command.state = reader.boolean(); break;
-      case 4: command.has_brightness = reader.boolean(); break;
-      case 5: command.brightness = reader.float32(); break;
-      case 6: command.has_rgb = reader.boolean(); break;
-      case 7: command.red = reader.float32(); break;
-      case 8: command.green = reader.float32(); break;
-      case 9: command.blue = reader.float32(); break;
-      case 18: command.has_effect = reader.boolean(); break;
-      case 19: reader.copyString(effect, sizeof(effect)); break;
-      default: break;
-    }
-  }
-  if (!g_has_light || key != fnv1(g_light.object_id))
-    return;
-  command.effect = effect;
-  log("api: light %s%s%s", command.has_state ? (command.state ? "on" : "off") : "",
-      command.has_effect ? " effect " : "", command.has_effect ? effect : "");
-  if (g_callbacks.light_command)
-    g_callbacks.light_command(command);
 }
 
 // The extensions' entities (set_entities): their states are kept as text, converted when sent.
@@ -458,9 +407,6 @@ void on_entity_command(uint32_t type, const uint8_t *payload, size_t length) {
     g_callbacks.entity_command(object_id, value);
 }
 
-// The light's key: an extension's entity must not take it.
-bool core_key(uint32_t key) { return g_has_light && key == fnv1(g_light.object_id); }
-
 void list_service(Connection &c, const zilloscope::ServiceInfo &service) {
   uint8_t args_buffer[512];
   ProtoWriter m(g_message, sizeof(g_message));
@@ -522,17 +468,6 @@ void on_device_info(Connection &c) {
 }
 
 void on_list_entities(Connection &c) {
-  if (g_has_light) {
-    ProtoWriter m(g_message, sizeof(g_message));
-    m.stringField(1, g_light.object_id.c_str());
-    m.fixed32Field(2, fnv1(g_light.object_id));
-    m.stringField(3, g_light.name.c_str());
-    for (const auto &effect : g_light.effects)
-      m.stringField(11, effect.c_str());
-    m.uint32Field(12, kColorModeRgb);
-    m.stringField(14, g_light.icon.c_str());
-    send(c, msg::ListEntitiesLightResponse, m);
-  }
   for (const auto &entity : g_entities)
     list_entity(c, entity);
   for (const auto &service : g_extra_services)
@@ -542,8 +477,6 @@ void on_list_entities(Connection &c) {
 
 void on_subscribe_states(Connection &c) {
   c.states = true;
-  if (g_has_light)
-    send_light_state(c);
   for (size_t i = 0; i < g_entities.size(); i++)
     send_entity_state(c, i);
   g_time_wanted = true;
@@ -695,7 +628,6 @@ void handle(Connection &c, uint32_t type, const uint8_t *payload, size_t length)
     case msg::HomeAssistantStateResponse: on_ha_state(payload, length); break;
     case msg::GetTimeResponse: on_time(payload, length); break;
     case msg::ExecuteServiceRequest: on_execute_service(payload, length); break;
-    case msg::LightCommandRequest: on_light_command(payload, length); break;
     case msg::NumberCommandRequest:
     case msg::SwitchCommandRequest:
     case msg::TextCommandRequest:
@@ -858,18 +790,6 @@ void closed(int id) {
   }
 }
 
-void set_light(const Light &light) {
-  g_light = light;
-  g_has_light = true;
-}
-
-void publish_light(const LightState &state) {
-  g_light_state = state;
-  for (auto &c : g_connections)
-    if (c.used && c.states)
-      send_light_state(c);
-}
-
 uint32_t entity_category(const std::string &name) {
   return name == "config" ? 1 : name == "diagnostic" ? 2 : 0;
 }
@@ -880,7 +800,7 @@ void set_entities(const std::vector<Entity> &entities) {
   g_entity_by_key.clear();
   for (size_t i = 0; i < g_entities.size(); i++) {
     const uint32_t key = fnv1(g_entities[i].object_id);
-    if (core_key(key) || !g_entity_by_key.emplace(key, i).second)
+    if (!g_entity_by_key.emplace(key, i).second)
       log("api: entity %s takes a key already used, its commands go elsewhere",
           g_entities[i].object_id.c_str());
   }
