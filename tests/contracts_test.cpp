@@ -386,6 +386,15 @@ void input_vectors(const std::string &file) {
       if (got != expected)
         fail(where, "'" + got + "', expected '" + expected + "'");
       count++;
+    } else if (word == "age") {
+      unsigned long long now_ms;
+      std::string expected;
+      words >> now_ms >> expected;
+      uint64_t age = 0;
+      const std::string got = inputs->change_age_ms(key, now_ms, age) ? std::to_string(age) : "-";
+      if (got != expected)
+        fail(where, "age '" + got + "', expected '" + expected + "'");
+      count++;
     } else if (word == "number") {
       std::string value, previous;
       words >> value >> previous;

@@ -159,15 +159,15 @@ void MediaMode::fill_(MediaItem &out, int index, uint64_t since_ms, uint8_t posi
   out.volume_age_ms = MediaItem::kNoChange;
   if (show_volume_)
     for (const Field field : {VOLUME, MUTED}) {
-      uint64_t changed = 0;
-      if (inputs.previous(player.keys[field]) != nullptr && inputs.changed_ms(player.keys[field], changed)) {
-        const uint64_t age = now_ms >= changed ? now_ms - changed : 0;
-        if (out.volume_age_ms == MediaItem::kNoChange || age < out.volume_age_ms)
-          out.volume_age_ms = age;
-      }
+      uint64_t age = 0;
+      if (inputs.change_age_ms(player.keys[field], now_ms, age) &&
+          (out.volume_age_ms == MediaItem::kNoChange || age < out.volume_age_ms))
+        out.volume_age_ms = age;
     }
   out.shown_ms = now_ms >= since_ms ? now_ms - since_ms : 0;
   out.text_ms = out.shown_ms;
+  // The title's text scrolls again from its change, its first value included (unlike Inputs::change_age_ms): a player
+  // that starts a track on screen.
   uint64_t title_changed = 0;
   if (inputs.changed_ms(player.keys[TITLE], title_changed) && title_changed > since_ms)
     out.text_ms = now_ms >= title_changed ? now_ms - title_changed : 0;

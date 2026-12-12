@@ -109,10 +109,10 @@ const FlightsSky &FlightsMode::sky(uint64_t now_ms, const WallClock &clock, cons
   // The previous reading, while the new one blends in.
   const flights::Reading *before = nullptr;
   int64_t since_ms = 0;
-  uint64_t changed = 0;
+  uint64_t age = 0;
   const std::string *previous_text = inputs.previous(key);
-  if (blend_ms_ > 0 && previous_text != nullptr && inputs.changed_ms(key, changed)) {
-    since_ms = now_ms >= changed ? int64_t(now_ms - changed) : 0;
+  if (blend_ms_ > 0 && inputs.change_age_ms(key, now_ms, age)) {
+    since_ms = int64_t(age);
     if (since_ms < int64_t(blend_ms_)) {
       const Parsed &parsed = parse_(previous_, *previous_text);
       if (parsed.ok)

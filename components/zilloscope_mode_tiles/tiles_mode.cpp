@@ -218,7 +218,8 @@ void TilesMode::showable_items_(const Inputs &inputs, std::vector<int> &out) {
 }
 
 RotationForced TilesMode::forced_(uint64_t now_ms, const Inputs &inputs, const std::vector<int> &showable) const {
-  // A value that just changed brings its item on screen while its change animates (the latest change wins).
+  // A value that just changed brings its item on screen while its change animates (the latest change wins); a change
+  // dated after the step brings nothing yet (unlike Inputs::change_age_ms, which counts it from 0).
   RotationForced forced;
   if (show_on_change_ && change_ms_ > 0) {
     uint64_t latest = 0;
@@ -266,10 +267,8 @@ void TilesMode::fill_(TileItem &out, int index, uint64_t shown_ms, uint8_t posit
     tile.text = text_of(value, row.value.format);
     const std::string *previous = inputs.previous(row.value.key);
     tile.previous_text = text_of(previous, row.value.format);
-    uint64_t changed = 0;
     tile.change_age_ms = TileRow::kNoChange;
-    if (previous != nullptr && inputs.changed_ms(row.value.key, changed))
-      tile.change_age_ms = now_ms >= changed ? now_ms - changed : 0;
+    inputs.change_age_ms(row.value.key, now_ms, tile.change_age_ms);
     float number = inputs.number(row.value.key);
     if (row.on_change == "count" && value != nullptr && previous != nullptr && !row.value.format.countdown &&
         tile.change_age_ms < change_ms_) {

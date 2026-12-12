@@ -7,6 +7,8 @@
 #   expect <key> <value> <previous> <changed step> <changed ms>
 #                                    "-": none (not usable, no previous one, no value); changed ms = step x 33
 #   number <key> <number> <previous number>   as %g, "nan" when not a number
+#   age <key> <now ms> <age>         the age of the last change at now_ms (Inputs::change_age_ms): "-" without a change
+#                                    from a usable value; 0 for one dated after the step
 
 # A counter: the first value has no previous one; the same value again changes nothing.
 table device
@@ -15,14 +17,19 @@ expect sensor.views 1000 - 100 3300
 number sensor.views 1000 nan
 set sensor.views 1000 120
 expect sensor.views 1000 - 100 3300
+age sensor.views 4950 -
 set sensor.views 1250 150
 expect sensor.views 1250 1000 150 4950
 number sensor.views 1250 1000
+age sensor.views 4950 0
+age sensor.views 5950 1000
+age sensor.views 4000 0
 
 # A mirror that joins after that change has no previous value: it plays no change already begun...
 table mirror
 set sensor.views 1250 160
 expect sensor.views 1250 - 160 5280
+age sensor.views 6000 -
 
 # ...and after the next change, received at the same step, it keeps the device's history.
 table device
@@ -37,8 +44,10 @@ table device
 set sensor.views unavailable 230
 expect sensor.views - 1300 230 7590
 number sensor.views nan 1300
+age sensor.views 8000 410
 set sensor.views 1400 260
 expect sensor.views 1400 - 260 8580
+age sensor.views 9000 -
 
 # A first value that is not usable, then a text with spaces.
 set weather.condition unknown 10
@@ -51,6 +60,7 @@ expect weather.condition rainy partly\scloudy 12 396
 # A key never received; the last step before the steps wrap around (on the clock of the steps, 64 bits).
 expect sensor.none - - - -
 number sensor.none nan nan
+age sensor.none 1000 -
 set sensor.late 7.5 4294967295
 expect sensor.late 7.5 - 4294967295 141733920735
 set sensor.late -2.25 0

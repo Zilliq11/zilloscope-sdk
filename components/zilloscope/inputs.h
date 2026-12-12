@@ -70,6 +70,16 @@ class Inputs {
     ms = uint64_t(step) * kStepMs;
     return true;
   }
+  // The age at `now_ms` of the last change: a change from a usable value (previous()), not the first value received;
+  // 0 for a change dated after the step (a mirror given a value for a step to come). False without such a change.
+  // The modes' animations of a change count from it (the tiles' rows, the media volume, the flights' blend).
+  bool change_age_ms(const std::string &key, uint64_t now_ms, uint64_t &age) const {
+    uint64_t changed = 0;
+    if (previous(key) == nullptr || !changed_ms(key, changed))
+      return false;
+    age = now_ms >= changed ? now_ms - changed : 0;
+    return true;
+  }
 
  private:
   struct Entry {
