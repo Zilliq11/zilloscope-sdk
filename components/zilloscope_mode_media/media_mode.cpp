@@ -66,11 +66,11 @@ std::vector<std::string> MediaMode::default_names_(const Params &params) {
 }
 
 MediaMode::MediaMode(std::unique_ptr<MediaView> view, const Params &params)
-    : view_(std::move(view)),
-      rotation_(params, default_names_(params)),
+    : RotatedMode(params, default_names_(params)),
+      view_(std::move(view)),
       show_volume_(param_bool(params, "show_volume", true)),
       cover_(param_bool(params, "cover", false)) {
-  for (size_t i = 0; i < rotation_.size(); i++) {
+  for (size_t i = 0; i < rotation().size(); i++) {
     const std::string at = "i" + std::to_string(i) + ".";
     Player player;
     player.entity = param_text(params, (at + "entity").c_str());
@@ -114,39 +114,25 @@ void MediaMode::pictures(const Inputs &inputs, std::vector<PictureWant> &out) co
   }
 }
 
-const std::vector<int> &MediaMode::showable(const Inputs &inputs) {
+void MediaMode::showable_items_(const Inputs &inputs, std::vector<int> &out) {
   build_keys_();
-  showable_.clear();
   // The players that play or buffer; none: those paused.
   for (const MediaState wanted : {MediaState::PLAYING, MediaState::PAUSED}) {
     for (size_t i = 0; i < players_.size(); i++) {
       const MediaState state = media_state_from_name(inputs.text(players_[i].keys[STATE]));
       if (state == wanted || (wanted == MediaState::PLAYING && state == MediaState::BUFFERING))
-        showable_.push_back(int(i));
+        out.push_back(int(i));
     }
-    if (!showable_.empty())
+    if (!out.empty())
       break;
   }
-  return showable_;
-}
-
-RotationShown MediaMode::shown(uint64_t now_ms, const Inputs &inputs, const ItemChoice &choice) {
-  return rotation_.shown(now_ms, showable(inputs), choice);
-}
-
-int MediaMode::shown_item(uint64_t now_ms, const Inputs &inputs, const ItemChoice &choice) {
-  return shown(now_ms, inputs, choice).item;
-}
-
-int MediaMode::step_item(int from, int step, const Inputs &inputs) {
-  return rotation_.step(from, step, showable(inputs));
 }
 
 MediaItem MediaMode::item(int index, uint64_t since_ms, uint64_t now_ms, const WallClock &clock,
                           const Inputs &inputs, const RemoteIcons *images) {
-  showable(inputs);
+  const std::vector<int> &showable = showable_list(inputs);
   MediaItem out;
-  fill_(out, index, since_ms, ItemRotation::position(index, showable_), uint8_t(showable_.size()), now_ms,
+  fill_(out, index, since_ms, ItemRotation::position(index, showable), uint8_t(showable.size()), now_ms,
         step_epoch_ms(now_ms, clock), inputs, images);
   return out;
 }
@@ -196,24 +182,19 @@ void MediaMode::fill_(MediaItem &out, int index, uint64_t since_ms, uint8_t posi
   out.cover = covers_() && images != nullptr ? images->picture(cover_name(index)) : nullptr;
 }
 
-void MediaMode::render(Canvas &canvas, const ModeContext &ctx) {
-  const RotationShown shown = this->shown(ctx.now_ms, ctx.inputs, ctx.choice != nullptr ? *ctx.choice : ItemChoice());
-  const ViewContext view_ctx{ctx.now_ms, ctx.dt_ms};
-  if (shown.item < 0) {
-    view_->render_idle(canvas, MediaIdle{ctx.clock}, view_ctx);
-    return;
-  }
-  const int64_t epoch_ms = step_epoch_ms(ctx.now_ms, ctx.clock);
-  const uint8_t count = uint8_t(showable_.size());
-  rotation_.render(canvas, shown, [&](Canvas &target, int index, uint64_t since_ms) {
-    fill_(item_, index, since_ms, ItemRotation::position(index, showable_), count, ctx.now_ms, epoch_ms, ctx.inputs,
-          ctx.images);
-    // A player chosen from Home Assistant that plays nothing: the "nothing playing" screen.
-    if (item_.state == MediaState::IDLE)
-      view_->render_idle(target, MediaIdle{ctx.clock}, view_ctx);
-    else
-      view_->render(target, item_, view_ctx);
-  });
+void MediaMode::draw_nothing_(Canvas &canvas, const ModeContext &ctx) {
+  view_->render_idle(canvas, MediaIdle{ctx.clock}, ViewContext{ctx.now_ms, ctx.dt_ms});
+}
+
+void MediaMode::draw_item_(Canvas &canvas, int index, uint64_t since_ms, uint8_t position, uint8_t count,
+                           const ModeContext &ctx) {
+  fill_(item_, index, since_ms, position, count, ctx.now_ms, step_epoch_ms(ctx.now_ms, ctx.clock), ctx.inputs,
+        ctx.images);
+  // A player chosen from Home Assistant that plays nothing: the "nothing playing" screen.
+  if (item_.state == MediaState::IDLE)
+    draw_nothing_(canvas, ctx);
+  else
+    view_->render(canvas, item_, ViewContext{ctx.now_ms, ctx.dt_ms});
 }
 
 void zilloscope_mode_media_register(Registry &registry) {

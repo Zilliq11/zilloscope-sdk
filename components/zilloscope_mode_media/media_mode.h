@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 
-#include "../zilloscope/item_rotation.h"
+#include "../zilloscope/rotated_mode.h"
 #include "../zilloscope/mode.h"
 #include "../zilloscope/registry.h"
 #include "media_position.h"
@@ -65,22 +65,16 @@ class MediaView {
   virtual void render_idle(Canvas &canvas, const MediaIdle &idle, const ViewContext &ctx) = 0;
 };
 
-class MediaMode : public Mode {
+class MediaMode : public RotatedMode {
  public:
   MediaMode(std::unique_ptr<MediaView> view, const Params &params);
   const char *type() const override { return "media"; }
-  void render(Canvas &canvas, const ModeContext &ctx) override;
   std::vector<InputSpec> inputs() const override;
   void pictures(const Inputs &inputs, std::vector<PictureWant> &out) const override;
-  std::vector<std::string> item_names() const override { return rotation_.names(); }
-  int shown_item(uint64_t now_ms, const Inputs &inputs, const ItemChoice &choice) override;
-  int step_item(int from, int step, const Inputs &inputs) override;
 
   // The players shown in turn at this step (indexes in the YAML's list): those that play or buffer, else those
   // paused, else none (decision 1). For the tests.
-  const std::vector<int> &showable(const Inputs &inputs);
-  // What render() shows at `now_ms` (ItemRotation::shown). For the tests.
-  RotationShown shown(uint64_t now_ms, const Inputs &inputs, const ItemChoice &choice = ItemChoice());
+  const std::vector<int> &showable(const Inputs &inputs) { return showable_list(inputs); }
   // The player `index` as the view gets it at `now_ms`. For the tests.
   MediaItem item(int index, uint64_t since_ms, uint64_t now_ms, const WallClock &clock, const Inputs &inputs,
                  const RemoteIcons *images = nullptr);
@@ -88,6 +82,11 @@ class MediaMode : public Mode {
   std::string cover_name(int index) const;
 
  private:
+  void showable_items_(const Inputs &inputs, std::vector<int> &out) override;
+  void draw_item_(Canvas &canvas, int index, uint64_t since_ms, uint8_t position, uint8_t count,
+                  const ModeContext &ctx) override;
+  void draw_nothing_(Canvas &canvas, const ModeContext &ctx) override;
+
   // A player's inputs, "<name>.i<k>.<field>".
   enum Field {
     STATE,
@@ -119,11 +118,9 @@ class MediaMode : public Mode {
 
   std::unique_ptr<MediaView> view_;
   std::vector<Player> players_;
-  ItemRotation rotation_;
   bool show_volume_{true};
   bool cover_{false};
   mutable std::string keys_name_;
-  std::vector<int> showable_;  // reused at every step
   MediaItem item_;
 };
 

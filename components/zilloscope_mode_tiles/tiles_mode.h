@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-#include "../zilloscope/item_rotation.h"
+#include "../zilloscope/rotated_mode.h"
 #include "../zilloscope/mode.h"
 #include "../zilloscope/registry.h"
 #include "../zilloscope/value_format.h"
@@ -59,22 +59,22 @@ class TilesView {
   virtual void render(Canvas &canvas, const TileItem &item, const ViewContext &ctx) = 0;
 };
 
-class TilesMode : public Mode {
+class TilesMode : public RotatedMode {
  public:
   // The icons are looked up in `icons` (the registry's), by the names the options give.
   TilesMode(std::unique_ptr<TilesView> view, const Params &params, const IconTable &icons);
   const char *type() const override { return "tiles"; }
-  void render(Canvas &canvas, const ModeContext &ctx) override;
   std::vector<InputSpec> inputs() const override;
-  std::vector<std::string> item_names() const override;
-  int shown_item(uint64_t now_ms, const Inputs &inputs, const ItemChoice &choice) override;
-  int step_item(int from, int step, const Inputs &inputs) override;
 
-  // What render() shows at `now_ms`: the item (index in the YAML's list), and during a transition the one before it
-  // and the transition's elapsed time (ItemRotation::shown, with Home Assistant's choice; a value that just changed
-  // brings its item on screen with show_on_change). For the tests.
+  // What render() shows (RotatedMode::shown; a value that just changed brings its item on screen with
+  // show_on_change). For the tests.
   using Shown = RotationShown;
-  Shown shown(uint64_t now_ms, const Inputs &inputs, const ItemChoice &choice = ItemChoice());
+
+ protected:
+  void showable_items_(const Inputs &inputs, std::vector<int> &out) override;
+  RotationForced forced_(uint64_t now_ms, const Inputs &inputs, const std::vector<int> &showable) const override;
+  void draw_item_(Canvas &canvas, int index, uint64_t since_ms, uint8_t position, uint8_t count,
+                  const ModeContext &ctx) override;
 
  private:
   struct Value {
@@ -114,19 +114,15 @@ class TilesMode : public Mode {
   void build_keys_() const;
   bool showable_(const Item &item, const Inputs &inputs) const;
   bool condition_(const Item &item, const Inputs &inputs) const;
-  void showable_list_(const Inputs &inputs);  // fills showable_items_
   void fill_(TileItem &out, int index, uint64_t shown_ms, uint8_t position, uint8_t count, uint64_t now_ms,
              const WallClock &clock, const Inputs &inputs) const;
-  void draw_(Canvas &canvas, int index, uint64_t since_ms, uint8_t position, uint8_t count, const ModeContext &ctx);
 
   std::unique_ptr<TilesView> view_;
   std::vector<Item> items_;
-  ItemRotation rotation_;
   uint32_t change_ms_{0};
   bool show_on_change_{false};
   std::string reload_entity_;  // its downloaded icons' reloading entity ("<name>.reload", remote_icons.h)
   mutable std::string keys_name_;
-  std::vector<int> showable_items_;  // reused at every step
   TileItem tile_;
 };
 

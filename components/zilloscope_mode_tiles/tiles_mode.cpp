@@ -109,12 +109,12 @@ std::vector<std::string> TilesMode::default_names_(const Params &params) {
 }
 
 TilesMode::TilesMode(std::unique_ptr<TilesView> view, const Params &params, const IconTable &icons)
-    : view_(std::move(view)),
-      rotation_(params, default_names_(params)),
+    : RotatedMode(params, default_names_(params)),
+      view_(std::move(view)),
       change_ms_(uint32_t(param_int(params, "change_ms", 0))),
       show_on_change_(param_bool(params, "show_on_change", false)),
       reload_entity_(param_text(params, "reload.entity")) {
-  const long count = long(rotation_.size());
+  const long count = long(rotation().size());
   for (long i = 0; i < count; i++) {
     const std::string at = "i" + std::to_string(i) + ".";
     auto text = [&](const std::string &key) { return param_text(params, (at + key).c_str()); };
@@ -209,26 +209,24 @@ bool TilesMode::showable_(const Item &item, const Inputs &inputs) const {
   return false;
 }
 
-void TilesMode::showable_list_(const Inputs &inputs) {
+void TilesMode::showable_items_(const Inputs &inputs, std::vector<int> &out) {
   build_keys_();
   // The items that can be shown; none: those whose condition holds, their values unavailable.
-  showable_items_.clear();
   for (size_t i = 0; i < items_.size(); i++)
     if (showable_(items_[i], inputs))
-      showable_items_.push_back(int(i));
-  if (showable_items_.empty())
+      out.push_back(int(i));
+  if (out.empty())
     for (size_t i = 0; i < items_.size(); i++)
       if (condition_(items_[i], inputs))
-        showable_items_.push_back(int(i));
+        out.push_back(int(i));
 }
 
-TilesMode::Shown TilesMode::shown(uint64_t now_ms, const Inputs &inputs, const ItemChoice &choice) {
-  showable_list_(inputs);
+RotationForced TilesMode::forced_(uint64_t now_ms, const Inputs &inputs, const std::vector<int> &showable) const {
   // A value that just changed brings its item on screen while its change animates (the latest change wins).
   RotationForced forced;
   if (show_on_change_ && change_ms_ > 0) {
     uint64_t latest = 0;
-    for (int index : showable_items_)
+    for (int index : showable)
       for (const Row &row : items_[size_t(index)].rows) {
         uint64_t changed = 0;
         if (inputs.previous(row.value.key) != nullptr && inputs.changed_ms(row.value.key, changed) &&
@@ -239,18 +237,7 @@ TilesMode::Shown TilesMode::shown(uint64_t now_ms, const Inputs &inputs, const I
       }
     forced.since_ms = latest;
   }
-  return rotation_.shown(now_ms, showable_items_, choice, forced);
-}
-
-std::vector<std::string> TilesMode::item_names() const { return rotation_.names(); }
-
-int TilesMode::shown_item(uint64_t now_ms, const Inputs &inputs, const ItemChoice &choice) {
-  return shown(now_ms, inputs, choice).item;
-}
-
-int TilesMode::step_item(int from, int step, const Inputs &inputs) {
-  showable_list_(inputs);
-  return rotation_.step(from, step, showable_items_);
+  return forced;
 }
 
 void TilesMode::fill_(TileItem &out, int index, uint64_t shown_ms, uint8_t position, uint8_t count, uint64_t now_ms,
@@ -327,18 +314,10 @@ void TilesMode::fill_(TileItem &out, int index, uint64_t shown_ms, uint8_t posit
   }
 }
 
-void TilesMode::draw_(Canvas &canvas, int index, uint64_t since_ms, uint8_t position, uint8_t count,
-                      const ModeContext &ctx) {
+void TilesMode::draw_item_(Canvas &canvas, int index, uint64_t since_ms, uint8_t position, uint8_t count,
+                           const ModeContext &ctx) {
   fill_(tile_, index, ctx.now_ms - since_ms, position, count, ctx.now_ms, ctx.clock, ctx.inputs);
   view_->render(canvas, tile_, ViewContext{ctx.now_ms, ctx.dt_ms});
-}
-
-void TilesMode::render(Canvas &canvas, const ModeContext &ctx) {
-  const Shown shown = this->shown(ctx.now_ms, ctx.inputs, ctx.choice != nullptr ? *ctx.choice : ItemChoice());
-  const uint8_t count = uint8_t(showable_items_.size());
-  rotation_.render(canvas, shown, [&](Canvas &target, int index, uint64_t since_ms) {
-    draw_(target, index, since_ms, ItemRotation::position(index, showable_items_), count, ctx);
-  });
 }
 
 std::vector<InputSpec> TilesMode::inputs() const {

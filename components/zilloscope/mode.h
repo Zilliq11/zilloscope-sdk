@@ -57,8 +57,8 @@ class Mode {
   // device only): a mirror then cannot know the frame (Controller::frame_known) and shows a placeholder.
   virtual bool mirrored() const { return true; }
 
-  // A mode shown item by item (the tiles): the names of its items, in their order (none for the others), which Home
-  // Assistant chooses from (the core's item service, its Current Item sensor).
+  // A mode shown item by item (RotatedMode, rotated_mode.h: the tiles, the media): the names of its items, in their
+  // order (none for the others), which Home Assistant chooses from (the core's item service, its Current Item sensor).
   virtual std::vector<std::string> item_names() const { return {}; }
   // The item it shows at `now_ms` with that choice (an index of item_names()), -1 for none.
   virtual int shown_item(uint64_t now_ms, const Inputs &inputs, const ItemChoice &choice) { return -1; }
