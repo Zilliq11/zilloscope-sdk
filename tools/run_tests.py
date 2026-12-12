@@ -87,6 +87,12 @@ WITNESSES = [
     # Its media mode (its view zillominee_media).
     ("zillominee", "projects/zillominee/esphome/devices/zillominee.yaml",
      "projects/zillominee/tests/witness/media.txt", "projects/zillominee/tests/witness/zillominee-media.witness"),
+    # Its flights mode (its view zillominee_flights): the radar and its flyover, then the card.
+    ("zillominee", "projects/zillominee/esphome/devices/zillominee.yaml",
+     "projects/zillominee/tests/witness/flights.txt", "projects/zillominee/tests/witness/zillominee-flights.witness"),
+    ("zillominee_flights_card", "projects/zillominee/tests/witness/flights-card/zillominee.yaml",
+     "projects/zillominee/tests/witness/flights.txt",
+     "projects/zillominee/tests/witness/flights-card/zillominee.witness"),
     *((f"zillominee_{style}", f"projects/zillominee/tests/witness/styles-{style}/zillominee.yaml",
        "projects/zillominee/tests/witness/styles.txt", f"projects/zillominee/tests/witness/styles-{style}/zillominee.witness")
       for style in ("icon", "big")),

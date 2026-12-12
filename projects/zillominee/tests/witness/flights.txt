@@ -1,0 +1,53 @@
+# The Zillominee's flights mode (its view zillominee_flights): the radar of esphome/devices/zillominee.yaml, and the
+# card of flights-card/zillominee.yaml, on the same scenario. Waiting for a reading; three aircraft (an airliner on
+# approach, the tracked one; one higher up; one beyond the radius, on the ring) moved to the step's time, their echoes
+# frozen until the arm passes, their cards in turn; a new reading blended in; the airliner about to pass over the home
+# (the radar gives way to its flyover), then a light aircraft overhead, then an airliner at 37 000 ft, an emergency,
+# with its contrail; the source's error, its limit (with an aircraft, then without), the switch off, no aircraft, then
+# a reading too old. The wall clock agrees with the steps (the clock set at 07:59:33 UTC after 100 steps): the first
+# reading is measured at 07:59:30 (1795679970000 ms), the next ones up to 48 s later, each a few seconds before it
+# comes. In an input value, \n is a line break (the contract's lines). tests/witness_test.cpp replays it and must give
+# the image fingerprints of zillominee-flights.witness and flights-card/zillominee.witness (commands:
+# projects/megazillo/tests/witness/scenario.txt).
+
+section boot
+clock on
+run 100
+settime 2026-11-26 07:59:33
+run 10
+section waiting
+call mode name=flights
+run 30
+section aircraft
+input flights.contract "v1;1795679970000;40;ok;;0\n39924c,93,34,250,180,3400,-700,AFR61LM,F-HZUA,A20N,Air France Hop Regional,NCE,ORY,A3,\n4ca9f1,-55,206,165,460,37000,0,RYR92TB,EI-IHK,B38M,Ryanair,DUB,RAK,A3,\n3c6dd4,40,-412,350,410,24000,2100,EZY43MP,G-UZHA,A20N,easyJet Europe Airline,BOD,LGW,A3,"
+run 300
+section blend
+input flights.contract "v1;1795679980000;40;ok;;0\n39924c,84,31,250,180,3400,-700,AFR61LM,F-HZUA,A20N,Air France Hop Regional,NCE,ORY,A3,\n4ca9f1,-49,183,165,460,37000,0,RYR92TB,EI-IHK,B38M,Ryanair,DUB,RAK,A3,\n3c6dd4,40,-412,350,410,24000,2100,EZY43MP,G-UZHA,A20N,easyJet Europe Airline,BOD,LGW,A3,"
+run 150
+section flyover
+input flights.contract "v1;1795679987000;40;ok;;0\n39924c,28,10,250,180,3400,-700,AFR61LM,F-HZUA,A20N,Air France Hop Regional,NCE,ORY,A3,\n4ca9f1,-43,160,165,460,37000,0,RYR92TB,EI-IHK,B38M,Ryanair,DUB,RAK,A3,\n3c6dd4,40,-412,350,410,24000,2100,EZY43MP,G-UZHA,A20N,easyJet Europe Airline,BOD,LGW,A3,"
+run 300
+section flyover_light
+input flights.contract "v1;1795679997000;40;ok;;0\n3a51c2,-10,-5,90,95,1100,0,FGHRT,F-GHRT,DR40,,,,A1,\n4ca9f1,-37,137,165,460,37000,0,RYR92TB,EI-IHK,B38M,Ryanair,DUB,RAK,A3,"
+run 300
+section flyover_high
+input flights.contract "v1;1795680007000;40;ok;;0\n4ca9f1,-25,4,100,460,37000,0,RYR92TB,EI-IHK,B38M,Ryanair,DUB,RAK,A3,E"
+run 240
+section error
+input flights.contract "v1;1795680015000;40;error;;0\n4ca9f1,80,120,165,460,37000,0,RYR92TB,EI-IHK,B38M,Ryanair,DUB,RAK,A3,"
+run 60
+section limit
+input flights.contract "v1;1795680017000;40;limit;1795680630000;0\n4ca9f1,70,100,165,460,37000,0,RYR92TB,EI-IHK,B38M,Ryanair,DUB,RAK,A3,"
+run 60
+section limit_empty
+input flights.contract "v1;1795680018000;40;limit;1795680630000;"
+run 30
+section off
+input flights.contract "v1;1795680018000;40;off;;"
+run 30
+section empty
+input flights.contract "v1;1795680018000;40;ok;;"
+run 30
+section stale
+input flights.contract "v1;1795679810000;40;ok;;0\n4ca9f1,80,120,165,460,37000,0,RYR92TB,EI-IHK,B38M,Ryanair,DUB,RAK,A3,"
+run 30

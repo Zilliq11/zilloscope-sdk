@@ -1,0 +1,26 @@
+# The Zillominee's flights view as the card (a small departure board), for the pixel witness (tests/witness_test.cpp,
+# tools/run_tests.py); the device's YAML has the radar. Not a device: only its configuration is generated.
+external_components:
+  - source: { type: local, path: ../../../../../components }  # the core
+  - source: { type: local, path: ../../../esphome/components }  # zillominee_screens, zillominee_effects
+
+zilloscope:
+  project: zillominee
+  display_id: matrix
+  time_id: ha_time
+  width: 35
+  height: 25
+  default_mode: flights
+  screens:
+    splash: zillominee_splash
+    waiting: zillominee_waiting
+    notification: { type: zillominee_notification, style: banner }
+    ota: zillominee_ota
+    stream_waiting: zillominee_stream_waiting
+    stream_remote: zillominee_stream_remote
+    offline: { type: zillominee_offline, style: mast }
+
+zilloscope_mode:
+  - platform: zilloscope_mode_flights
+    name: flights
+    view: zillominee_flights

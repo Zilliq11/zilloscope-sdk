@@ -82,6 +82,13 @@ zilloscope_mode:
     players:
       - entity_id: media_player.tv_salon
       - entity_id: media_player.tv_chambre
+  # The aircraft around the home (components/zilloscope_mode_flights/flights_config.py), from the zilloscope_flights
+  # integration of Home Assistant (integrations/zilloscope-flights/, its Display Feed sensor), in the colour of their
+  # altitude: the radar on the whole width, and an aircraft passing over the home crossing the screen from the side.
+  # Without `radar: true`, the card instead: a small departure board, the closest aircraft in turn.
+  - platform: zilloscope_mode_flights
+    name: flights
+    view: { type: zillominee_flights, radar: true }
 
 # The paint extension: the paint mode above, the Paint tab of the display's page (draw from a browser, keep images),
 # and Home Assistant's entities and services (paint_clear, paint_show: an image the display keeps, by its name).

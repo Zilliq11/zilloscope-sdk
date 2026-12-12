@@ -1,5 +1,5 @@
-"""Screens of the Zillominee (35 x 25): one per slot and the views of its clock and weather modes, registered in
-the zilloscope registry (screens.h)."""
+"""Screens of the Zillominee (35 x 25): one per slot and the views of its clock, weather, media and flights modes,
+registered in the zilloscope registry (screens.h)."""
 import esphome.config_validation as cv
 from esphome.components.zilloscope import registry
 
@@ -100,6 +100,29 @@ registry.register_view(
 registry.register_view("media", "zillominee_media", "zillominee::register_media_view", sizes=_SIZE,
                        sources=("media_view.cpp", "media_view.h"), component=__name__,
                        schema=cv.Schema({cv.Optional("clock"): cv.boolean}))
+
+
+class _FlightsOptions(cv.Schema):
+    """The flights view's options: the card (by default) or the radar, never both (no room for both in 35 x 25)."""
+
+    def __call__(self, data):
+        data = super().__call__(data)
+        radar, card = data.get("radar"), data.get("card")
+        if radar and card:
+            raise cv.Invalid("zillominee_flights draws the card or the radar, not both: 'radar' and 'card' cannot both "
+                             "be true")
+        if radar is False and card is False:
+            raise cv.Invalid("zillominee_flights draws the card or the radar: 'radar' and 'card' cannot both be false")
+        radar = bool(radar) or card is False
+        return {**data, "radar": radar, "card": not radar}
+
+
+# The flights mode's view (flights_view.h): its sources compiled only when the YAML has a flights mode. The card (the
+# default: a small departure board) or the radar (`radar: true`: the scope, and the flyover of an aircraft passing
+# over the home).
+registry.register_view("flights", "zillominee_flights", "zillominee::register_flights_view", sizes=_SIZE,
+                       sources=("flights_view.cpp", "flights_view.h"), component=__name__,
+                       schema=_FlightsOptions({cv.Optional("radar"): cv.boolean, cv.Optional("card"): cv.boolean}))
 
 FILTER_SOURCE_FILES = registry.source_filter(__name__)
 CONFIG_SCHEMA = cv.Schema({})
