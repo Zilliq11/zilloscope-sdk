@@ -29,6 +29,7 @@
 #include "screen.h"
 #include "services.h"
 #include "settings_store.h"
+#include "setup_session.h"
 #include "types.h"
 
 namespace zilloscope {
@@ -43,6 +44,9 @@ class Controller {
   // The registry must outlive the controller. The extensions the display compiles are created here (extension.h):
   // each enabled capability whose implementation is registered.
   Controller(const ControllerConfig &config, Registry &registry);
+  // Its parts call back into it (the setup session): neither copied nor moved
+  Controller(const Controller &) = delete;
+  Controller &operator=(const Controller &) = delete;
 
   // An extension the controller created, by name; nullptr if the display does not compile it or nothing registered
   // its implementation (on the device, a capability enabled but not bound).
@@ -63,7 +67,7 @@ class Controller {
   // Assistant or the page sets (extension_control) is kept at once. Without a store: the initial values, not kept.
   void set_settings_store(SettingsStore *store) {
     settings_store_ = store;
-    setup_cache_.clear();
+    setup_.set_store(store);
   }
   void add_extension_setting(const std::string &extension, const std::string &key, const std::string &initial,
                              uint32_t version);
@@ -73,38 +77,41 @@ class Controller {
   // Setup assistants (setup.h; PLAN-CAPABILITIES, H14): one at a time, led from the page through these calls, on the
   // device and in the simulator (a mirror refuses them: it follows the display state). Each change applies from the
   // next step, like a service; the display shows the setup screen while one runs (its mode keeps running beneath).
+  // The session itself: setup_session.h.
   // The extensions that have one, in their order; a procedure's description (nullptr without one).
   std::vector<std::string> setup_procedures() const;
   const SetupInfo *setup_info(const std::string &extension) const;
   // Starts one; false if there is no such procedure, if one runs already, or the display is not showing its modes.
   bool setup_begin(const std::string &extension);
   // A command of the running step (SetupControl's key; a button: "press"); false without a session.
-  bool setup_command(const std::string &key, const std::string &value);
+  bool setup_command(const std::string &key, const std::string &value) { return !mirror_ && setup_.command(key, value); }
   // Goes on once the step's condition is met (SetupProcedure::ready): the next step, or after the last one, applies
   // (the result kept and handed to the extension). False without a session, or the condition not met.
-  bool setup_next();
+  bool setup_next() { return !mirror_ && setup_.next(clock_); }
   // Ends the session without applying: the extension gets back the result kept before (or none).
-  bool setup_cancel();
+  bool setup_cancel() { return !mirror_ && setup_.cancel(); }
   // Forgets the extension's kept result (the YAML's values again); false without such a procedure, or while it runs.
-  bool setup_reset(const std::string &extension);
+  bool setup_reset(const std::string &extension) { return !mirror_ && setup_.reset(extension); }
   // Whether a result of the extension's procedure is kept.
-  bool setup_kept(const std::string &extension) const;
+  bool setup_kept(const std::string &extension) const { return setup_.kept(extension); }
   // The values a procedure's extension uses while no result is kept (H15: a binding's calibration: option, in the
   // hardware YAML: they survive an erase of the flash), by key of its result; before setup().
-  void add_setup_default(const std::string &extension, const std::string &key, const std::string &value);
+  void add_setup_default(const std::string &extension, const std::string &key, const std::string &value) {
+    setup_.add_default(extension, key, value);
+  }
   // Where a procedure's result comes from, as its extension's setup_state entity says: "set YYYY-MM-DD" (applied
   // that day; "set" without the time then), "from YAML" (nothing kept, calibration: given) or "not set". Published
   // at setup() and after each apply and reset.
-  std::string setup_state(const std::string &extension) const;
+  std::string setup_state(const std::string &extension) const { return setup_.state(extension); }
   // The result in use: the one kept, else the YAML's calibration (what a calibration: line in the hardware YAML would
   // keep after an erase of the flash).
-  SetupValues setup_values(const std::string &extension) const;
+  SetupValues setup_values(const std::string &extension) const { return setup_.values(extension); }
   // The session: its extension (empty without one), its step from 0, whether the step's condition is met, the live
   // values of the last step.
-  const std::string &setup_extension() const { return setup_extension_; }
-  uint32_t setup_step() const { return setup_step_; }
-  bool setup_ready() const;
-  const SetupValues &setup_live() const { return setup_live_; }
+  const std::string &setup_extension() const { return setup_.extension(); }
+  uint32_t setup_step() const { return setup_.step(); }
+  bool setup_ready() const { return setup_.ready(); }
+  const SetupValues &setup_live() const { return setup_.live(); }
 
   // Configuration, before setup(). False if the slot, the type or the name is unknown or already taken (the ESPHome
   // schema refuses such a configuration first). The first mode added is the default one unless
@@ -443,28 +450,9 @@ class Controller {
   std::vector<DeclaredSetting> settings_;
   SettingsStore *settings_store_{nullptr};
   DeclaredSetting *find_setting_(const std::string &extension, const std::string &key);
-  // The setup assistant running (a mirror: as the display state says), and the live values of its last step.
-  std::string setup_extension_;
-  uint32_t setup_step_{0};
-  SetupValues setup_live_;
-  std::map<std::string, SetupValues> setup_defaults_;  // by extension
-  // setup_state() and setup_values() as last read, by extension: the web channel asks for them at every step, and the
-  // device reads them from its NVS; forgotten when they can change (applied, reset, a YAML value, another store)
-  struct SetupCache {
-    bool state_known{false}, values_known{false};
-    std::string state;
-    SetupValues values;
-  };
-  mutable std::map<std::string, SetupCache> setup_cache_;
-  void publish_setup_state_(const std::string &extension);
-  std::string setup_state_read_(const std::string &extension) const;  // from the store, not cached
+  // The setup assistants (setup_session.h; a mirror follows its session from the display state)
+  SetupSession setup_{[this](const std::string &name) { return setup_procedure_(name); }, [this] { changed_(); }};
   SetupProcedure *setup_procedure_(const std::string &extension) const;
-  // The result kept for a procedure (its keys, under its version): false if one of them is missing.
-  bool load_setup_(const std::string &extension, const SetupInfo &info, SetupValues &kept) const;
-  // Hands a procedure the result kept, or none.
-  void use_setup_(const std::string &extension, SetupProcedure &procedure) const;
-  void end_setup_();
-  void render_setup_();
   // Screens by slot. Splash and waiting are created again at each start (stateful), from their type and options.
   Configured screen_types_[size_t(Slot::COUNT)];
   std::unique_ptr<Screen> screens_[size_t(Slot::COUNT)];

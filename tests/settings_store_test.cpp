@@ -163,7 +163,67 @@ void test_setup_file(const std::string &folder) {
 
 }  // namespace
 
+// The setup session alone (setup_session.h), without a controller: two steps, a slider bounded, the result kept with
+// its day, read back after a restart, reset to the YAML's values (or none).
+struct TwoSteps : zilloscope::SetupProcedure {
+  zilloscope::SetupInfo info_{
+      "TWO",
+      {{"FIRST", {}, {}}, {"SECOND", {}, {{zilloscope::SetupControl::Kind::SLIDER, "gain", "", 0, 10, 1}}}},
+      {"gain"},
+      2};
+  std::string gain, used;
+  const zilloscope::SetupInfo &info() const override { return info_; }
+  void on_command(size_t index, const std::string &key, const std::string &value) override { gain = value; }
+  zilloscope::SetupValues result() const override { return {{"gain", gain}}; }
+  void use(const zilloscope::SetupValues &kept) override {
+    const auto found = kept.find("gain");
+    used = found != kept.end() ? found->second : "";
+  }
+};
+
+void test_setup_session() {
+  using zilloscope::SetupSession;
+  MemorySettingsStore store;
+  TwoSteps procedure;
+  int changes = 0;
+  std::vector<std::string> published;
+  auto find = [&](const std::string &name) -> zilloscope::SetupProcedure * {
+    return name == "two" ? &procedure : nullptr;
+  };
+  SetupSession session(find, [&] { changes++; });
+  session.set_store(&store);
+  session.set_publisher([&](const std::string &e, const std::string &k, const std::string &v) {
+    published.push_back(e + "." + k + "=" + v);
+  });
+  session.add_default("two", "gain", "3");
+  session.apply_kept("two");
+  check(procedure.used == "3" && session.state("two") == "from YAML", "session: the YAML's value first");
+  check(!session.begin("none", zilloscope::StepContext{}), "session: no such procedure");
+  check(session.begin("two", zilloscope::StepContext{}) && session.extension() == "two" && changes == 1,
+        "session: begun");
+  check(!session.begin("two", zilloscope::StepContext{}), "session: one at a time");
+  check(session.next(zilloscope::WallClock{}) && session.step() == 1 && changes == 2, "session: the next step");
+  check(!session.command("gain", "abc") && session.command("gain", "42"), "session: a slider wholly a number");
+  check(procedure.gain == "10", "session: the slider bounded by its control");
+  zilloscope::WallClock clock;
+  clock.valid = true;
+  clock.year = 2026;
+  clock.month = 12;
+  clock.day = 12;
+  check(session.next(clock) && session.extension().empty() && changes == 3, "session: applied, ended");
+  check(procedure.used == "10" && session.kept("two") && session.state("two") == "set 2026-12-12",
+        "session: the result kept with its day");
+  check(!published.empty() && published.back() == "two.setup_state=set 2026-12-12", "session: its state published");
+  SetupSession again(find, [] {});
+  again.set_store(&store);
+  check(again.values("two").at("gain") == "10", "session: the result read back after a restart");
+  check(session.reset("two") && !session.kept("two") && procedure.used == "3" && session.state("two") == "from YAML",
+        "session: reset, the YAML's value again");
+  check(again.reset("two") && again.state("two") == "not set", "session: reset without a YAML value");
+}
+
 int main() {
+  test_setup_session();
   MemorySettingsStore memory;
   test_store(memory, "memory");
   char pattern[] = "/tmp/zs_settings_XXXXXX";
