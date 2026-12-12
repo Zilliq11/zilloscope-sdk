@@ -657,6 +657,8 @@ void Controller::emit_(EventKind kind, const std::string &name, int value) {
     listener(event);
 }
 
+std::string Controller::timed() const { return effects_mode_() ? effect() : "mode:" + mode_; }
+
 std::string Controller::effect() const {
   return effect_ && effect_index_ >= 0 ? effects_[effect_index_].name : std::string(kNoEffect);
 }
@@ -755,12 +757,14 @@ void Controller::advance_effect_() {
     effect_->render_unavailable(effect_canvas_, ctx, missing);
   else
     effect_->draw_step(effect_canvas_, ctx);
-  if (timing_clock_ != nullptr) {
-    const uint32_t us = timing_clock_() - start;
-    timing_.renders++;
-    timing_.total_us += us;
-    timing_.max_us = std::max(timing_.max_us, us);
-  }
+  if (timing_clock_ != nullptr)
+    add_timing_(timing_clock_() - start);
+}
+
+void Controller::add_timing_(uint32_t us) {
+  timing_.renders++;
+  timing_.total_us += us;
+  timing_.max_us = std::max(timing_.max_us, us);
 }
 
 // The capabilities' presence and values, as the platform last gave them, taken for this step, and the extensions'
@@ -1081,7 +1085,10 @@ void Controller::render_mode_() {
   canvas_.clear();
   Rng rng = scene_rng_(mode->name().c_str(), step_);
   const ModeContext ctx{now_ms, kStepMs, clock_, inputs_, rng, &item_choice_, &remote_icons_};
+  const uint32_t start = timing_clock_ != nullptr ? timing_clock_() : 0;
   mode->render(canvas_, ctx);
+  if (timing_clock_ != nullptr)
+    add_timing_(timing_clock_() - start);
   if (!mirror_)
     publish_item_();
 }

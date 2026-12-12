@@ -66,6 +66,9 @@ class EffectBenchTest(unittest.TestCase):
         import measure_effects
         line = "[I][zilloscope:412]: effect timing: plasma_neon renders 304 avg 5520 us max 7880 us steps late 0/304"
         self.assertEqual(measure_effects.TIMING.search(line).groups(), ("plasma_neon", "304", "5520", "7880", "0", "304"))
+        # Outside the effects mode, the mode shown (its view)
+        line = "[I][zilloscope:530]: effect timing: mode:flights renders 300 avg 2100 us max 3400 us steps late 0/300"
+        self.assertEqual(measure_effects.TIMING.search(line).group(1), "mode:flights")
 
 
 if __name__ == "__main__":

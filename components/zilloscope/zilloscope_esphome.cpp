@@ -510,7 +510,8 @@ void ZilloscopeComponent::read_e131_() {
 }
 
 // effect_timing: counts the loop's ticks (a tick that moves more than one step catches up steps it missed: the
-// image stutters), and every 10 s logs them with the running effect's render times, then starts again.
+// image stutters), and every 10 s logs them with the render times of the running effect, or of the mode shown
+// ("mode:<name>", its view's) outside the effects mode, then starts again.
 void ZilloscopeComponent::report_effect_timing_(uint32_t step) {
   const uint32_t now = millis();
   if (this->timing_since_ == 0) {
@@ -525,7 +526,8 @@ void ZilloscopeComponent::report_effect_timing_(uint32_t step) {
     return;
   const ::zilloscope::Controller::EffectTiming timing = this->controller_->take_effect_timing();
   ESP_LOGI(TAG, "effect timing: %s renders %u avg %u us max %u us steps late %u/%u",
-           this->controller_->effect().c_str(), (unsigned) timing.renders,
+           this->controller_->timed().c_str(),
+           (unsigned) timing.renders,
            timing.renders > 0 ? (unsigned) (timing.total_us / timing.renders) : 0u, (unsigned) timing.max_us,
            (unsigned) this->timing_late_, (unsigned) this->timing_ticks_);
   this->timing_ticks_ = this->timing_late_ = 0;

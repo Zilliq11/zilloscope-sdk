@@ -3,13 +3,15 @@
 components/zilloscope_fx/PERFORMANCE.md, after the bench (tools/bench_effects.py).
 
     tools/measure_effects.py <device yaml> [effect ...] [--seconds N] [--device ADDRESS]
+    tools/measure_effects.py <device yaml> --mode <mode> [<mode> ...] [--seconds N] [--device ADDRESS]
 
 The device runs a firmware built with `zilloscope: effect_timing: true` (a measurement build: compile and flash only
 with the user's agreement). By ESPHome's native API (its key: the YAML's `api: encryption: key: !secret <name>`, read
 in the secrets.yaml next to it), it switches the display to the effects mode, runs each effect (all those of the
 project's YAML when none is named) for N seconds (default 35), reads the `effect timing` lines of its log, then puts
-the mode back. Prints, per effect, the mean and the worst render time and the loop ticks that had to catch up steps
-(the image stutters). The address: --device, else <esphome name>.local. Runs with ESPHome's Python (aioesphomeapi)."""
+the mode back. With --mode, the modes named instead (their views' render times: a view of the clock, the tiles,
+the flights...). Prints, per effect or mode, the mean and the worst render time and the loop ticks that had to catch
+up steps (the image stutters). The address: --device, else <esphome name>.local. Runs with ESPHome's Python (aioesphomeapi)."""
 import asyncio
 import os
 import re
@@ -43,14 +45,15 @@ def project_of(yaml: Path) -> str:
     return parts[1]
 
 
-async def measure(address: str, key: str, effects: list, seconds: int) -> dict:
+async def measure(address: str, key: str, effects: list, seconds: int, modes: bool = False) -> dict:
+    """The effects named (or, with `modes`, the modes named) one after the other."""
     from aioesphomeapi import APIClient, LogLevel, TextSensorInfo, TextSensorState
 
     client = APIClient(address, 6053, None, noise_psk=key)
     await client.connect(login=True)
     entities, services = await client.list_entities_services()
     service = {s.name: s for s in services}
-    for needed in ("mode", "start_effect"):
+    for needed in ("mode",) if modes else ("mode", "start_effect"):
         if needed not in service:
             raise SystemExit(f"{address}: no {needed} service (custom_services: true in its api:)")
     sensors = {e.key: e.object_id for e in entities if isinstance(e, TextSensorInfo)}
@@ -62,12 +65,17 @@ async def measure(address: str, key: str, effects: list, seconds: int) -> dict:
     before = states.get("mode")
     results = {}
     try:
-        await client.execute_service(service["mode"], {"name": "effects"})
+        if not modes:
+            await client.execute_service(service["mode"], {"name": "effects"})
         for name in effects:
-            await client.execute_service(service["start_effect"], {"name": name})
+            if modes:
+                await client.execute_service(service["mode"], {"name": name})
+            else:
+                await client.execute_service(service["start_effect"], {"name": name})
             lines.clear()
             await asyncio.sleep(seconds)
-            windows = [m.groups() for m in map(TIMING.search, lines) if m and m.group(1) == name]
+            label = f"mode:{name}" if modes else name
+            windows = [m.groups() for m in map(TIMING.search, lines) if m and m.group(1) == label]
             windows = windows[1:]  # the first window began with the previous effect
             if not windows:
                 print(f"{name}: no `effect timing` line (a firmware built with effect_timing: true?)", flush=True)
@@ -95,10 +103,12 @@ def main(argv) -> None:
     except ImportError:
         python = require_esphome_python("it brings aioesphomeapi")
         os.execv(str(python), [str(python), __file__, *args])
-    yaml, seconds, device, names = Path(args[0]), 35, None, []
+    yaml, seconds, device, names, modes = Path(args[0]), 35, None, [], False
     it = iter(args[1:])
     for arg in it:
-        if arg == "--seconds":
+        if arg == "--mode":
+            modes = True
+        elif arg == "--seconds":
             seconds = int(next(it, "35"))
         elif arg == "--device":
             device = next(it, None)
@@ -110,18 +120,24 @@ def main(argv) -> None:
         raise SystemExit("--seconds: 30 at least (the device logs every 10 s; the first window, begun with the "
                          "previous effect, is dropped)")
     project = project_of(yaml)
-    _, _, effects = effect_bench.effects_of(effect_bench.project_yaml(project), names)
+    if modes:
+        if not names:
+            raise SystemExit("--mode: name the modes to measure")
+        effects = [(name,) for name in names]
+    else:
+        _, _, effects = effect_bench.effects_of(effect_bench.project_yaml(project), names)
     if device is None:
         match = re.search(r"^esphome:\s*\n(?:[ \t]+.*\n)*?[ \t]+name:\s*(\S+)", yaml.read_text(encoding="utf-8"), re.M)
         if not match:
             raise SystemExit(f"{yaml.name}: no esphome name: give --device")
         device = f"{match.group(1)}.local"
-    print(f"{device}: {len(effects)} effect(s), {seconds} s each", flush=True)
-    results = asyncio.run(measure(device, secret_key(yaml), [e[0] for e in effects], seconds))
+    print(f"{device}: {len(effects)} {'mode' if modes else 'effect'}(s), {seconds} s each", flush=True)
+    results = asyncio.run(measure(device, secret_key(yaml), [e[0] for e in effects], seconds, modes))
     print(f"{project} on {device}, in its loop (ms per render)")
     rows = [(n, f"{r[0] / 1000:.2f}", f"{r[1] / 1000:.2f}", f"{r[2]}/{r[3]}") for n, r in results.items()]
-    widths = [max(len(row[i]) for row in [("effect", "avg", "max", "steps late"), *rows]) for i in range(4)]
-    for row in [("effect", "avg", "max", "steps late"), *rows]:
+    header = ("mode" if modes else "effect", "avg", "max", "steps late")
+    widths = [max(len(row[i]) for row in [header, *rows]) for i in range(4)]
+    for row in [header, *rows]:
         print("  ".join(c.ljust(w) if i == 0 else c.rjust(w) for i, (c, w) in enumerate(zip(row, widths))))
 
 

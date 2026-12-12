@@ -244,14 +244,17 @@ class Controller {
   uint32_t e131_packets() const { return e131_packets_; }
   const E131Counts &e131_counts() const { return arbiter_.counts(); }
 
-  // The running effect's render times, for a measurement build (the binding's effect_timing option): the binding
-  // gives a microsecond clock (wrapping), and takes the times now and then. Without a clock nothing is timed.
+  // The render times of the running effect, or of the mode shown when it is not the effects mode (its view), for a
+  // measurement build (the binding's effect_timing option): the binding gives a microsecond clock (wrapping), and
+  // takes the times now and then. Without a clock nothing is timed.
   struct EffectTiming {
     uint32_t renders{0};
     uint64_t total_us{0};
     uint32_t max_us{0};
   };
   void set_timing_clock(uint32_t (*clock_us)()) { timing_clock_ = clock_us; }
+  // What is timed: the running effect's name in the effects mode, else "mode:<the mode's name>".
+  std::string timed() const;
   // The times since the last call, which starts them again from zero.
   EffectTiming take_effect_timing() {
     const EffectTiming timing = timing_;
@@ -340,6 +343,7 @@ class Controller {
   uint32_t change_step_() const { return in_step_ ? step_ : step_ + 1; }
   void changed_() { changed_at_ = change_step_(); }
   void advance_effect_();
+  void add_timing_(uint32_t us);  // one render timed (effect_timing)
   // A live effect draws at this step: it has its required capabilities and one of its live ones.
   bool live_drawn_() const;
   // Whether a mirror can know the frame: live_followed, whether it follows the live effect (live_state()).

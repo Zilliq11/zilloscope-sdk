@@ -192,7 +192,9 @@ types (the bench firmware catches the others: it builds the effects for the chip
    tools/measure_effects.py projects/zillominee/esphome/devices/zillominee-esp32.yaml [effect ...] --seconds 35
    ```
 
-   switches the display to each effect through ESPHome's API, reads those lines and puts the mode back. The option
+   switches the display to each effect through ESPHome's API, reads those lines and puts the mode back. Outside the
+   effects mode the lines time the mode shown (`mode:<name>`, its view): `--mode <mode> ...` measures modes instead
+   (a view is drawn at every step too, within the same budget). The option
    is the device's alone (the fingerprint does not change). Flash the regular firmware afterwards (built from the
    last commit: a `git worktree` of HEAD when the working tree has changes).
 
