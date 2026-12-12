@@ -79,17 +79,13 @@ MediaMode::MediaMode(std::unique_ptr<MediaView> view, const Params &params)
   }
 }
 
-void MediaMode::build_keys_() const {
-  if (keys_name_ == name())
-    return;
-  keys_name_ = name();
+void MediaMode::named() {
   for (size_t i = 0; i < players_.size(); i++)
     for (int field = 0; field < FIELDS; field++)
       players_[i].keys[field] = name() + ".i" + std::to_string(i) + "." + kFieldNames[field];
 }
 
 std::vector<InputSpec> MediaMode::inputs() const {
-  build_keys_();
   std::vector<InputSpec> specs;
   for (const Player &player : players_)
     for (int field = 0; field < FIELDS; field++)
@@ -104,7 +100,6 @@ std::string MediaMode::cover_name(int index) const { return name() + ".cover" + 
 void MediaMode::pictures(const Inputs &inputs, std::vector<PictureWant> &out) const {
   if (!covers_())
     return;
-  build_keys_();
   const uint16_t size = view_->cover_size();
   for (size_t i = 0; i < players_.size(); i++) {
     const std::string *url = inputs.usable(players_[i].keys[PICTURE]);
@@ -115,7 +110,6 @@ void MediaMode::pictures(const Inputs &inputs, std::vector<PictureWant> &out) co
 }
 
 void MediaMode::showable_items_(const Inputs &inputs, std::vector<int> &out) {
-  build_keys_();
   // The players that play or buffer; none: those paused.
   for (const MediaState wanted : {MediaState::PLAYING, MediaState::PAUSED}) {
     for (size_t i = 0; i < players_.size(); i++) {
@@ -198,12 +192,7 @@ void MediaMode::draw_item_(Canvas &canvas, int index, uint64_t since_ms, uint8_t
 }
 
 void zilloscope_mode_media_register(Registry &registry) {
-  registry.modes().add("media", [](const Params &params, Registry &registry) -> std::unique_ptr<Mode> {
-    std::unique_ptr<MediaView> view = registry.views<MediaView>().make(param_text(params, "view"), params, registry);
-    if (!view)
-      return nullptr;
-    return std::unique_ptr<Mode>(new MediaMode(std::move(view), params));
-  });
+  add_view_mode<MediaMode, MediaView>(registry, "media");
 }
 
 }  // namespace zilloscope

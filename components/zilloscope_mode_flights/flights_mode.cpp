@@ -42,15 +42,7 @@ FlightsMode::FlightsMode(std::unique_ptr<FlightsView> view, const Params &params
       rotation_(rotation_params(dwell_ms_, transition_ms_, transition_),
                 std::vector<std::string>(max_cards_, std::string())) {}
 
-const std::string &FlightsMode::key_() const {
-  if (key_name_ != name()) {
-    key_name_ = name();
-    key_text_ = name() + ".contract";
-  }
-  return key_text_;
-}
-
-std::vector<InputSpec> FlightsMode::inputs() const { return {{key_(), entity_, "contract"}}; }
+std::vector<InputSpec> FlightsMode::inputs() const { return {{key_, entity_, "contract"}}; }
 
 const FlightsMode::Parsed &FlightsMode::parse_(Parsed &slot, const std::string &text) {
   if (slot.text != text) {
@@ -61,7 +53,7 @@ const FlightsMode::Parsed &FlightsMode::parse_(Parsed &slot, const std::string &
 }
 
 const FlightsSky &FlightsMode::sky(uint64_t now_ms, const WallClock &clock, const Inputs &inputs) {
-  const std::string &key = key_();
+  const std::string &key = key_;
   FlightsSky &sky = sky_;
   sky.state = FlightsState::WAITING;
   sky.radius_km = 0;
@@ -178,13 +170,7 @@ void FlightsMode::render(Canvas &canvas, const ModeContext &ctx) {
 }
 
 void zilloscope_mode_flights_register(Registry &registry) {
-  registry.modes().add("flights", [](const Params &params, Registry &registry) -> std::unique_ptr<Mode> {
-    std::unique_ptr<FlightsView> view =
-        registry.views<FlightsView>().make(param_text(params, "view"), params, registry);
-    if (!view)
-      return nullptr;
-    return std::unique_ptr<Mode>(new FlightsMode(std::move(view), params));
-  });
+  add_view_mode<FlightsMode, FlightsView>(registry, "flights");
 }
 
 }  // namespace zilloscope

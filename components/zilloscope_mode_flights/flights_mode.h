@@ -99,7 +99,7 @@ class FlightsMode : public Mode {
     flights::Reading reading;
   };
   const Parsed &parse_(Parsed &slot, const std::string &text);
-  const std::string &key_() const;  // "<mode name>.contract"
+  void named() override { key_ = name() + ".contract"; }
   void cards_(uint64_t now_ms);
 
   std::unique_ptr<FlightsView> view_;
@@ -111,7 +111,7 @@ class FlightsMode : public Mode {
   uint32_t blend_ms_{1000};
   ItemRotation rotation_;     // one item per card place
   std::vector<int> showable_;  // the card places of the step (reused)
-  mutable std::string key_text_, key_name_;
+  std::string key_;  // "<mode name>.contract", made once named
   Parsed current_, previous_;
   FlightsSky sky_;  // reused at every step
 };

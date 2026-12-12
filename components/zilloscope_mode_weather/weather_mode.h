@@ -59,10 +59,10 @@ class WeatherMode : public Mode {
  private:
   std::unique_ptr<WeatherView> view_;
   std::string entity_, low_entity_, high_entity_;
-  // The input keys, "<name>.condition"..., built once per name rather than at every step.
+  void named() override;
+  // The input keys, "<name>.condition"..., made once named.
   enum Key { CONDITION, TEMPERATURE, LOW, HIGH, KEY_COUNT };
   std::string keys_[KEY_COUNT];
-  std::string keys_name_;
 };
 
 void zilloscope_mode_weather_register(Registry &registry);

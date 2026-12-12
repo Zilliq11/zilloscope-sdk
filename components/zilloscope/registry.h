@@ -12,6 +12,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 #include "../zilloscope_gfx/icon.h"
@@ -83,5 +84,22 @@ class Registry {
   IconTable icons_;
   std::map<std::string, std::unique_ptr<FactoriesBase>> views_;
 };
+
+// Registers a mode type drawn by a view of the project (ViewT, chosen by its "view" option): none without its view (a
+// configuration that passed the schema always names one). ModeT is built from the view, as ModeT(view),
+// ModeT(view, params), or ModeT(view, params, icons) for one that looks icons up (the tiles).
+template <class ModeT, class ViewT> bool add_view_mode(Registry &registry, const std::string &type) {
+  return registry.modes().add(type, [](const Params &params, Registry &registry) -> std::unique_ptr<Mode> {
+    std::unique_ptr<ViewT> view = registry.views<ViewT>().make(param_text(params, "view"), params, registry);
+    if (!view)
+      return nullptr;
+    if constexpr (std::is_constructible<ModeT, std::unique_ptr<ViewT>, const Params &, const IconTable &>::value)
+      return std::unique_ptr<Mode>(new ModeT(std::move(view), params, registry.icons()));
+    else if constexpr (std::is_constructible<ModeT, std::unique_ptr<ViewT>, const Params &>::value)
+      return std::unique_ptr<Mode>(new ModeT(std::move(view), params));
+    else
+      return std::unique_ptr<Mode>(new ModeT(std::move(view)));
+  });
+}
 
 }  // namespace zilloscope

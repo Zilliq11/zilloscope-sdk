@@ -71,6 +71,7 @@ class TilesMode : public RotatedMode {
   using Shown = RotationShown;
 
  protected:
+  void named() override;
   void showable_items_(const Inputs &inputs, std::vector<int> &out) override;
   RotationForced forced_(uint64_t now_ms, const Inputs &inputs, const std::vector<int> &showable) const override;
   void draw_item_(Canvas &canvas, int index, uint64_t since_ms, uint8_t position, uint8_t count,
@@ -80,14 +81,14 @@ class TilesMode : public RotatedMode {
   struct Value {
     std::string entity, attribute;
     ValueFormat format;
-    mutable std::string key;  // the input keys, "<name>.i0.r0"..., built for the mode's name (build_keys_)
+    std::string key;  // the input keys, "<name>.i0.r0"..., made once named (named())
   };
   struct Row {
     std::string label;
     Value value;
     bool unit_auto{false};
     std::string unit;
-    mutable std::string unit_key;
+    std::string unit_key;
     bool has_color{false};
     Rgb color;
     std::vector<std::pair<float, Rgb>> thresholds;  // ascending
@@ -102,7 +103,7 @@ class TilesMode : public RotatedMode {
     const Icon *icon{nullptr};
     bool has_condition{false};
     std::string if_entity, if_attribute;
-    mutable std::string if_key;
+    std::string if_key;
     std::vector<std::string> if_states;
     bool has_above{false}, has_below{false};
     float above{0}, below{0};
@@ -111,7 +112,6 @@ class TilesMode : public RotatedMode {
 
   // Each item's name when the options give none: its label, else "item <its number from 1>".
   static std::vector<std::string> default_names_(const Params &params);
-  void build_keys_() const;
   bool showable_(const Item &item, const Inputs &inputs) const;
   bool condition_(const Item &item, const Inputs &inputs) const;
   void fill_(TileItem &out, int index, uint64_t shown_ms, uint8_t position, uint8_t count, uint64_t now_ms,
@@ -122,7 +122,6 @@ class TilesMode : public RotatedMode {
   uint32_t change_ms_{0};
   bool show_on_change_{false};
   std::string reload_entity_;  // its downloaded icons' reloading entity ("<name>.reload", remote_icons.h)
-  mutable std::string keys_name_;
   TileItem tile_;
 };
 

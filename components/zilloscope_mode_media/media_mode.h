@@ -82,6 +82,7 @@ class MediaMode : public RotatedMode {
   std::string cover_name(int index) const;
 
  private:
+  void named() override;
   void showable_items_(const Inputs &inputs, std::vector<int> &out) override;
   void draw_item_(Canvas &canvas, int index, uint64_t since_ms, uint8_t position, uint8_t count,
                   const ModeContext &ctx) override;
@@ -106,12 +107,11 @@ class MediaMode : public RotatedMode {
   struct Player {
     std::string entity;
     std::string label;  // its name: option; empty: its friendly_name
-    mutable std::string keys[FIELDS];
+    std::string keys[FIELDS];  // made once named (named())
   };
 
   // Each player's name for Home Assistant's choice when the options give none: its entity id.
   static std::vector<std::string> default_names_(const Params &params);
-  void build_keys_() const;
   void fill_(MediaItem &out, int index, uint64_t since_ms, uint8_t position, uint8_t count, uint64_t now_ms,
              int64_t epoch_ms, const Inputs &inputs, const RemoteIcons *images) const;
   bool covers_() const { return cover_ && view_->cover_size() > 0; }
@@ -120,7 +120,6 @@ class MediaMode : public RotatedMode {
   std::vector<Player> players_;
   bool show_volume_{true};
   bool cover_{false};
-  mutable std::string keys_name_;
   MediaItem item_;
 };
 

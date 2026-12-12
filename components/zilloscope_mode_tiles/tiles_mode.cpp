@@ -165,16 +165,13 @@ TilesMode::TilesMode(std::unique_ptr<TilesView> view, const Params &params, cons
   }
 }
 
-void TilesMode::build_keys_() const {
-  if (keys_name_ == name())
-    return;
-  keys_name_ = name();
+void TilesMode::named() {
   for (size_t i = 0; i < items_.size(); i++) {
-    const Item &item = items_[i];
+    Item &item = items_[i];
     const std::string at = name() + ".i" + std::to_string(i);
     item.if_key = at + ".if";
     for (size_t j = 0; j < item.rows.size(); j++) {
-      const Row &row = item.rows[j];
+      Row &row = item.rows[j];
       row.value.key = at + ".r" + std::to_string(j);
       row.unit_key = row.value.key + ".unit";
       row.detail.key = row.value.key + ".detail";
@@ -210,7 +207,6 @@ bool TilesMode::showable_(const Item &item, const Inputs &inputs) const {
 }
 
 void TilesMode::showable_items_(const Inputs &inputs, std::vector<int> &out) {
-  build_keys_();
   // The items that can be shown; none: those whose condition holds, their values unavailable.
   for (size_t i = 0; i < items_.size(); i++)
     if (showable_(items_[i], inputs))
@@ -321,7 +317,6 @@ void TilesMode::draw_item_(Canvas &canvas, int index, uint64_t since_ms, uint8_t
 }
 
 std::vector<InputSpec> TilesMode::inputs() const {
-  build_keys_();
   std::vector<InputSpec> specs;
   if (!reload_entity_.empty())
     specs.push_back({name() + ".reload", reload_entity_, ""});
@@ -340,12 +335,7 @@ std::vector<InputSpec> TilesMode::inputs() const {
 }
 
 void zilloscope_mode_tiles_register(Registry &registry) {
-  registry.modes().add("tiles", [](const Params &params, Registry &registry) -> std::unique_ptr<Mode> {
-    std::unique_ptr<TilesView> view = registry.views<TilesView>().make(param_text(params, "view"), params, registry);
-    if (!view)
-      return nullptr;
-    return std::unique_ptr<Mode>(new TilesMode(std::move(view), params, registry.icons()));
-  });
+  add_view_mode<TilesMode, TilesView>(registry, "tiles");
 }
 
 }  // namespace zilloscope

@@ -65,7 +65,15 @@ class Mode {
   // The item `step` places after `from` (-1 before it), among those it would show: the next and previous buttons.
   virtual int step_item(int from, int step, const Inputs &inputs) { return -1; }
   const std::string &name() const { return name_; }
-  void set_name(const std::string &name) { name_ = name; }
+  // Its name, set once right after it is made (Controller, the tests), before anything else is asked of it.
+  void set_name(const std::string &name) {
+    name_ = name;
+    named();
+  }
+
+ protected:
+  // Its name is set: where a mode makes its input keys, "<name>.<field>", once.
+  virtual void named() {}
 
  private:
   std::string name_;  // seen by Home Assistant (services, sensors)
