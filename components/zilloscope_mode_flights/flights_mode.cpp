@@ -1,6 +1,6 @@
 #include "flights_mode.h"
 
-#include "../zilloscope/value_format.h"
+#include "../zilloscope/wall_time.h"
 #include "../zilloscope_gfx/angle.h"
 
 namespace zilloscope {

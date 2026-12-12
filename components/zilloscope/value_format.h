@@ -1,6 +1,7 @@
 #pragma once
 // A Home Assistant value written as text by a format (the tiles mode's): the locale's separators, decimals, a scale,
-// compact units, thousands, a prefix and a suffix, durations, countdowns to a timestamp, a table of states.
+// compact units, thousands, a prefix and a suffix, durations, countdowns to a timestamp (read by wall_time.h), a table
+// of states.
 // Integer arithmetic only, no printf of a float: the device, the simulator and the mirrors write the same text.
 // Checked by tests/format/vectors.txt, natively and in WebAssembly (tests/contracts_test.cpp).
 #include <cstdint>
@@ -8,6 +9,7 @@
 #include <vector>
 
 #include "types.h"
+#include "wall_time.h"  // a countdown's timestamp
 
 namespace zilloscope {
 
@@ -21,12 +23,6 @@ struct Decimal {
 // Beyond 18 significant digits, the next ones are dropped (the value is cut, not rounded).
 bool parse_decimal(const std::string &text, Decimal &out);
 
-// Seconds since the Unix epoch of an ISO 8601 date or time: "2026-12-10", "2026-12-10T15:04:05+01:00",
-// "2026-12-10 15:04", "...Z", "...+0100"; fractions of a second ignored; without a zone, UTC.
-bool parse_timestamp(const std::string &text, int64_t &seconds);
-// The same in milliseconds: the fraction of a second read to the millisecond (the next digits dropped), as
-// "2026-12-11T14:33:12.123456+00:00" gives (media_position_updated_at, the media mode).
-bool parse_timestamp_ms(const std::string &text, int64_t &ms);
 
 enum class Locale : uint8_t {
   EN,  // 12,345.6   days: d
@@ -62,15 +58,8 @@ constexpr int kMaxDecimals = 6;
 // U+202F, the narrow no-break space, in UTF-8: between the thousands (fr), between a number and its unit.
 constexpr const char *kNarrowSpace = "\xe2\x80\xaf";
 
-// Seconds since the Unix epoch of a local date and time, `utc_offset_min` east of Greenwich (a WallClock's fields).
-int64_t epoch_seconds(int year, int month, int day, int hour, int minute, int second, int utc_offset_min);
-// The step's time in milliseconds since the Unix epoch. `now_ms` (the step x kStepMs) wraps every 2^32 steps
-// (types.h); the step's wall clock, taken at the start of the same step (step_start_ms), tells which turn it is in:
-// the step whose time falls in the clock's second. A clock that does not agree with the step within a second (the
-// simulator's shifted time, a test that sets it): the clock's second itself. -1 without a valid clock.
-int64_t step_epoch_ms(uint64_t now_ms, const WallClock &clock);
-// The text of `state`. `now_ms`: the time, in ms since the Unix epoch (the wall clock, epoch_seconds), for a
-// countdown; not the steps' time, which wraps around every ~4.5 years (types.h).
+// The text of `state`. `now_ms`: the time, in ms since the Unix epoch, for a countdown (wall_time.h); not the steps'
+// time, which wraps around every ~4.5 years (types.h).
 // A state the format cannot read as a number (or a timestamp, for a countdown) is written as it is.
 std::string format_value(const std::string &state, const ValueFormat &format, uint64_t now_ms = 0);
 

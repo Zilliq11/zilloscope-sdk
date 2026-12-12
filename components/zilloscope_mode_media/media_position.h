@@ -12,7 +12,7 @@
 
 namespace zilloscope {
 
-// The step's time since the Unix epoch, step_epoch_ms, is the core's (value_format.h).
+// The step's time since the Unix epoch, step_epoch_ms, is the core's (wall_time.h).
 
 // A number of seconds ("337", "8.33") in milliseconds, the fraction cut; -1 when it is not one, or below 0.
 int64_t seconds_to_ms(const std::string *seconds);
