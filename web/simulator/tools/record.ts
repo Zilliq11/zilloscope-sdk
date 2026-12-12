@@ -103,7 +103,8 @@ class Recorder {
     while (this.now < end) {
       each?.(this.now - start);
       this.moving?.(record);
-      if (this.timeKnown) this.fw.setTime(new Date(this.epoch));
+      // The time shown is that of the step's start, as on the device, the server and the mirrors
+      if (this.timeKnown) this.fw.setTime(new Date(this.fw.stepStart(this.epoch)));
       this.fw.step(STEP_MS, this.epoch);
       this.feedStream();
       this.now += STEP_MS;
