@@ -5,7 +5,7 @@ description: Draw an icon of the tiles mode (an entity of Home Assistant shown w
 
 # A new icon
 
-The tiles mode (`plans/study-mode-tiles.md`, `plans/plan-mode-tiles.md`, out of git on the user's PC) shows a list
+The tiles mode (`plans/history/study-mode-tiles.md`, `plans/history/plan-mode-tiles.md`, out of git on the user's PC) shows a list
 of Home Assistant entities, each with its icon: a small animated GIF. **Every icon looks like it belongs to the same
 set**: that is what this skill and the kit are for. The style is not a suggestion: the kit enforces most of it, the
 tests check the rest, and what neither can check (the drawing itself) is in section 2.
@@ -102,7 +102,7 @@ python3 tools/run_tests.py                       # includes tests/icons/ (with E
 subject at every size, a loop that ends on a hold, few colours, no black, no half transparency; and that each
 module draws its files. Commit the module and its GIFs together (message in English).
 
-If `plans/study-mode-tiles.md` exists, add the icon to its examples (section 9): the entity, the format, the icon.
+If `plans/history/study-mode-tiles.md` exists, add the icon to its examples (section 9): the entity, the format, the icon.
 
 ## 5. An icon the user drew
 
