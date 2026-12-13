@@ -14,7 +14,7 @@ import zstool
 from zstool import ROOT
 from zstool.ha import DOC_ADDON, Folder, copier, sha256
 
-from build_addon import FILES, STAGE, assemble
+from build_addon import STAGE, architecture, assemble, files
 
 FOLDER = Folder("addons", "zilloscope_cast")
 
@@ -28,7 +28,9 @@ def main(argv) -> None:
     zstool.start(sys.argv, host=True)
     if argv:
         raise SystemExit("usage: deploy_addon.py")
-    assemble()
+    arch = architecture()  # ZS_HA_ARCH: the programs of the Home Assistant they go to, and only those
+    assemble(arch)
+    FILES = files(arch)  # noqa: N806
     method = copier()
     if not method.automatic:
         for name in FILES:

@@ -3,16 +3,18 @@ gathered in build/addon/):
 
     python3 -m unittest discover -s tests/tools
 """
+import os
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from helpers import temporary_folder
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
 import build_addon  # noqa: E402
-from build_addon import CRATES, FILES, SOURCES, assemble, bump, version  # noqa: E402
+from build_addon import CRATES, SOURCES, architecture, assemble, bump, files, version  # noqa: E402
 
 
 class Version(unittest.TestCase):
@@ -39,6 +41,28 @@ class Reproducible(unittest.TestCase):
         self.assertEqual(environ["CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER"], "rust-lld")
         self.assertEqual(environ["CARGO_TARGET_DIR"], str(build_addon.TARGET_DIR))
 
+    def test_linker_of_the_target_built(self):
+        environ = build_addon.reproducible({}, target="aarch64-unknown-linux-musl")
+        self.assertEqual(environ["CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER"], "rust-lld")
+        self.assertNotIn("CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER", environ)
+
+
+class Architecture(unittest.TestCase):
+    def test_given_then_setting_then_amd64(self):
+        with mock.patch.dict(os.environ, {"ZS_HA_ARCH": "aarch64"}):
+            self.assertEqual(architecture("amd64"), "amd64")
+            self.assertEqual(architecture(), "aarch64")
+        with mock.patch.object(build_addon.zstool.env, "get", lambda key, **options: None):
+            self.assertEqual(architecture(), "amd64")
+
+    def test_unknown_refused(self):  # decision D-A6: no 32-bit Home Assistant
+        with self.assertRaises(SystemExit):
+            architecture("armv7")
+
+    def test_files_of_one_architecture(self):
+        self.assertEqual(files("aarch64")[-2:], ("bin/aarch64/zilloscope-relay", "bin/aarch64/zilloscope-cast"))
+        self.assertTrue(set(SOURCES) <= set(files("amd64")))
+
 class Assemble(unittest.TestCase):
     def setUp(self):
         root = Path(temporary_folder())
@@ -55,15 +79,15 @@ class Assemble(unittest.TestCase):
         (self.addon / "notes.txt").write_text("not shipped", encoding="utf-8")
         (self.stage / "bin").mkdir(parents=True)
         (self.stage / "bin" / "old-binary").write_bytes(b"gone")
-        assemble(self.addon, self.release, self.stage)
+        assemble("aarch64", self.addon, self.release, self.stage)
         found = sorted(path.relative_to(self.stage).as_posix() for path in self.stage.rglob("*") if path.is_file())
-        self.assertEqual(found, sorted(FILES))
+        self.assertEqual(found, sorted(files("aarch64")))  # one architecture only, the old binary gone
         self.assertEqual((self.stage / "config.yaml").read_text(encoding="utf-8"), "config.yaml")
-        self.assertTrue((self.stage / "bin" / CRATES[0]).stat().st_mode & 0o100)
+        self.assertTrue((self.stage / "bin" / "aarch64" / CRATES[0]).stat().st_mode & 0o100)
 
     def test_binaries_missing(self):
         with self.assertRaises(SystemExit):
-            assemble(self.addon, self.release, self.stage)
+            assemble("amd64", self.addon, self.release, self.stage)
         self.assertFalse(self.stage.exists())
 
 
@@ -74,7 +98,7 @@ if __name__ == "__main__":
 class DeployOrder(unittest.TestCase):
     def test_binaries_first_config_last(self):
         from deploy_addon import ordered
-        names = ordered(build_addon.FILES)
+        names = ordered(files("amd64"))
         self.assertEqual(names[-1], "config.yaml")
-        self.assertEqual(set(names[:2]), {"bin/zilloscope-relay", "bin/zilloscope-cast"})
-        self.assertEqual(sorted(names), sorted(build_addon.FILES))
+        self.assertEqual(set(names[:2]), {"bin/amd64/zilloscope-relay", "bin/amd64/zilloscope-cast"})
+        self.assertEqual(sorted(names), sorted(files("amd64")))

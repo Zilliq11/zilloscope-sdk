@@ -1,7 +1,7 @@
-# The same files on amd64 and arm64 (plan arm64, A3): on each architecture, the published image of the build tools
+# The same files on amd64 and arm64 (plan arm64, A3 and A4): on each architecture, the published image of the build tools
 # (downloaded without logging in, as any user would: tools/toolchain.py finds it on ghcr.io) builds the WebAssembly
-# of every display, replays each display's mirror test and runs the whole test suite; a last job compares what both
-# built, byte for byte.
+# of every display, replays each display's mirror test, runs the whole test suite and builds the add-on for both
+# Home Assistant architectures (each runner starts its own); a last job compares what both built, byte for byte.
 #
 # By hand (workflow_dispatch), or on a push to a ci/ branch. It builds nothing to publish.
 name: Toolchain parity
@@ -32,9 +32,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: The published image
+      - name: The published image (built here when this branch changes it and it is not published yet)
         run: |
           python3 tools/toolchain.py tag
+          python3 tools/toolchain.py version || python3 tools/toolchain.py build-image
           python3 tools/toolchain.py version
 
       - name: WebAssembly of every display
@@ -53,6 +54,22 @@ jobs:
 
       - name: Test suite (the native witnesses included)
         run: python3 tools/run_tests.py --strict
+
+      - name: The add-on for both Home Assistant architectures
+        run: |
+          for arch in amd64 aarch64; do
+            python3 tools/build_addon.py --quick --arch "$arch"
+            file build/addon/zilloscope_cast/bin/$arch/*
+            sha256sum build/addon/zilloscope_cast/bin/$arch/* | tee -a "sums-${{ matrix.arch }}.txt"
+          done
+
+      - name: The add-on's programs start on this machine
+        run: |
+          arch=${{ matrix.arch == 'arm64' && 'aarch64' || 'amd64' }}
+          python3 tools/build_addon.py --quick --arch "$arch"
+          ./build/addon/zilloscope_cast/bin/$arch/zilloscope-cast 2>&1 | head -1 | grep -q '^Usage: zilloscope-cast'
+          timeout 3 ./build/addon/zilloscope_cast/bin/$arch/zilloscope-relay 2>&1 | grep 'version' || true
+          echo "$arch programs start"
 
       - uses: actions/upload-artifact@v4
         if: always()

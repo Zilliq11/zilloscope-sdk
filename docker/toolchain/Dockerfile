@@ -51,7 +51,9 @@ RUN test -n "$NODE" \
  && rm "node-v${NODE}-linux-${node}.tar.xz"
 ENV PATH=/opt/node/bin:$PATH
 
-# Rust as addon/rust-toolchain.toml gives it (version, clippy, rustfmt, the musl target), also the default toolchain.
+# Rust as addon/rust-toolchain.toml gives it (version, clippy, rustfmt, the musl target), also the default toolchain;
+# the add-on's two musl targets on top (amd64 and aarch64 Home Assistants, tools/build_addon.py), which a machine with
+# the local tools only installs when it deploys to one (decision D-A1 of the arm64 plan).
 # The toolchains stay in /opt/rustup; the registry and the build caches go to CARGO_HOME in the home volume, at run
 # time.
 ENV RUSTUP_HOME=/opt/rustup
@@ -70,6 +72,8 @@ RUN case "$TARGETARCH" in \
  && CARGO_HOME=/opt/cargo /opt/cargo/bin/rustup toolchain install \
  && version=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml) \
  && CARGO_HOME=/opt/cargo /opt/cargo/bin/rustup default "$version" \
+ && CARGO_HOME=/opt/cargo /opt/cargo/bin/rustup target add --toolchain "$version" \
+      x86_64-unknown-linux-musl aarch64-unknown-linux-musl \
  && chmod -R a+rX /opt/rustup /opt/cargo
 ENV PATH=/opt/cargo/bin:$PATH CARGO_HOME=/home/zs/.cargo
 

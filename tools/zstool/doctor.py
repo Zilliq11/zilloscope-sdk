@@ -190,10 +190,14 @@ def _build_tools(expected: dict) -> dict:
 
     rustup = shutil.which("rustup")
     targets = _output([rustup, "target", "list", "--installed"], cwd=ROOT / "addon") if rustup else None
-    musl = "x86_64-unknown-linux-musl"
+    # The musl target of the Home Assistant the add-on goes to (ZS_HA_ARCH; tools/build_addon.py installs it itself)
+    arch = env.get("ZS_HA_ARCH") or "amd64"
+    musl = {"amd64": "x86_64-unknown-linux-musl", "aarch64": "aarch64-unknown-linux-musl"}.get(arch,
+                                                                                               "x86_64-unknown-linux-musl")
     has_musl = bool(targets and musl in targets.split())
     found["rust_musl"] = {"found": has_musl, "optional": True, "version": None, "path": None, "expected": None,
-                          "ok": None, "hint": None if has_musl else f"rustup target add {musl} (the add-on only)"}
+                          "ok": None, "hint": None if has_musl else
+                          f"rustup target add {musl} (the add-on for an {arch} Home Assistant; build_addon.py does it)"}
 
     return found
 

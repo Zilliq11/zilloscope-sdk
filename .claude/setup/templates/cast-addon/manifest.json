@@ -2,7 +2,7 @@
   "requires": {
     "ha.supervisor": "Home Assistant without a Supervisor (Container or Core), or none: no add-ons",
     "tools.cargo": "Rust is missing (rustup, then rustup toolchain install in addon/; or the Docker image)",
-    "tools.rust_musl": "Rust's musl target is missing (rustup target add x86_64-unknown-linux-musl; or the Docker image)"
+    "tools.rust_musl": "Rust's musl target for the Home Assistant's processor is missing (tools/build_addon.py installs it with rustup; or the Docker image)"
   },
   "questions": ["ha.kind", "ha.copy", "ha.token", "ha.changes"]
 }

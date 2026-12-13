@@ -36,8 +36,10 @@ cd {{paths.root}}
 
 **Always `--bump` for a deployment**: Home Assistant reinstalls only an add-on whose version changes, and reads
 `config.yaml` again (default options, schema, ports) only then. For a new option, raise the minor by hand in
-`config.yaml` (`0.1.4` -> `0.2.0`). Target `x86_64-unknown-linux-musl` (installed<!-- if docker --> in the image<!-- end -->); the Rust version is
-`addon/rust-toolchain.toml`'s.
+`config.yaml` (`0.1.4` -> `0.2.0`). The programs are built for the processor of Home Assistant only, `ZS_HA_ARCH`
+(`amd64`, or `aarch64` for a Raspberry Pi or a Home Assistant Green), in `bin/<arch>/`; the add-on's Dockerfile takes
+the ones of its machine. The musl target is installed<!-- if docker --> in the image<!-- end --><!-- if not docker --> by
+`build_addon.py` the first time (`rustup target add`)<!-- end -->; the Rust version is `addon/rust-toolchain.toml`'s.
 
 ## 2. Copy to Home Assistant
 
