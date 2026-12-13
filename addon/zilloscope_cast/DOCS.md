@@ -13,6 +13,10 @@ brings together two programs, which read the same options:
 
 A display switches to stream mode by itself when a source sends, and goes back to its previous mode at the end.
 
+It runs on Home Assistant OS or Supervised, on an **amd64** processor (a PC, a virtual machine) or an **aarch64** one
+(Raspberry Pi 4 or 5, Home Assistant Green or Yellow), not on a 32-bit system. The aarch64 version is built and its
+programs started on ARM machines, but it is **not tested yet on a real Raspberry Pi or Home Assistant Green**.
+
 ## Displays
 
 One entry per display in `displays`:

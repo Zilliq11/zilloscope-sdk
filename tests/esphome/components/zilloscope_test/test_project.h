@@ -30,6 +30,16 @@ inline void label(Canvas &canvas, const char *top, const char *bottom) {
     canvas.text(canvas.width() / 2, y + 9, fonts::HUD_5, bottom, Rgb::hex(0xc0c0c0), 1, Align::CENTER);
 }
 
+// A dot at a random place, its two draws in a fixed order. The arguments of one call are evaluated in an order C++
+// leaves open: GCC takes them right to left on x86-64 and left to right on ARM, so canvas.set(rng() % w, rng() % h)
+// put the dot elsewhere on each (the testbed's witness on GitHub's ARM runner, plan arm64 A3). The order kept is
+// x86-64's, the one the witnesses were recorded with: y first, then x (and a colour's channels last to first).
+inline void random_dot(Canvas &canvas, Rng &rng, Rgb color) {
+  const int y = int(rng.next() % uint32_t(canvas.height()));
+  const int x = int(rng.next() % uint32_t(canvas.width()));
+  canvas.set(x, y, color);
+}
+
 // Fills the canvas with `color` (an option), plus a dot at a random place every step.
 class TestScreen : public Screen {
  public:
@@ -40,8 +50,7 @@ class TestScreen : public Screen {
   void render(Canvas &canvas, const ScreenContext &ctx) override {
     canvas.clear(color_);
     label(canvas, label_.c_str(), ctx.status);
-    canvas.set(int(ctx.rng.next() % uint32_t(canvas.width())), int(ctx.rng.next() % uint32_t(canvas.height())),
-               Rgb::hex(0xffffff));
+    random_dot(canvas, ctx.rng, Rgb::hex(0xffffff));
   }
   uint32_t duration_ms() const override { return duration_ms_; }
 
@@ -292,8 +301,8 @@ class SparksEffect : public Effect {
  public:
   const char *type() const override { return "sparks"; }
   void render(Canvas &canvas, uint64_t now_ms, uint32_t dt_ms, Rng &rng) override {
-    canvas.set(int(rng.next() % uint32_t(canvas.width())), int(rng.next() % uint32_t(canvas.height())),
-               Rgb(uint8_t(rng.next()), uint8_t(rng.next()), uint8_t(rng.next())));
+    const uint8_t blue = uint8_t(rng.next()), green = uint8_t(rng.next()), red = uint8_t(rng.next());
+    random_dot(canvas, rng, Rgb(red, green, blue));
   }
 };
 
@@ -341,8 +350,7 @@ class TiltEffect : public Effect {
     const float x = ctx.sensed.acceleration[0];
     canvas.clear(Rgb(uint8_t(std::lround(128 + 100 * x)), ctx.has(Capability::LIGHT) ? uint8_t(ctx.sensed.lux) : 0,
                      0x20));
-    canvas.set(int(ctx.rng.next() % uint32_t(canvas.width())), int(ctx.rng.next() % uint32_t(canvas.height())),
-               Rgb::hex(0xffffff));
+    random_dot(canvas, ctx.rng, Rgb::hex(0xffffff));
   }
 };
 
@@ -374,8 +382,7 @@ class RollEffect : public Effect {
     }
     canvas.clear(Rgb(0, 0, 0x10));
     canvas.fill_rect(int(x_), 0, 2, canvas.height(), Rgb::hex(0xffcc00));
-    canvas.set(int(ctx.rng.next() % uint32_t(canvas.width())), int(ctx.rng.next() % uint32_t(canvas.height())),
-               Rgb::hex(0xffffff));
+    random_dot(canvas, ctx.rng, Rgb::hex(0xffffff));
   }
   bool saves_state() const override { return true; }
   void save_state(ByteWriter &out) const override {
@@ -406,8 +413,7 @@ class GlowEffect : public Effect {
   EffectCapabilities capabilities() const override { return {0, capability_bit(Capability::SD), 0}; }
   void draw_step(Canvas &canvas, const EffectContext &ctx) override {
     const uint8_t level = uint8_t(64 + ctx.rng.next() % 192);
-    canvas.set(int(ctx.rng.next() % uint32_t(canvas.width())), int(ctx.rng.next() % uint32_t(canvas.height())),
-               ctx.has(Capability::SD) ? Rgb(0, 0, level) : Rgb(level, 0, 0));
+    random_dot(canvas, ctx.rng, ctx.has(Capability::SD) ? Rgb(0, 0, level) : Rgb(level, 0, 0));
   }
 };
 

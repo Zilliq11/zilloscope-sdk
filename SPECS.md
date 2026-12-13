@@ -68,6 +68,7 @@ is in [ARCHITECTURE.md](ARCHITECTURE.md).
 | Guarantee | Checked by |
 |---|---|
 | The local tools and the Docker image (`ZS_TOOLCHAIN=docker`) build the same files, byte for byte: each display's configuration (`config.json`, `zilloscope_config.h`), its WebAssembly (`<project>_sim.mjs`, `_sim.wasm`, `_web.mjs`), the card's folder (`build/card/`) and the add-on's programs; the build date is the last commit's (`SOURCE_DATE_EPOCH`) | `python3 tools/parity.py` (`--mirror`: `test mirror` in both modes too), after a change of the image (`docker/toolchain/Dockerfile` and the files of its tag) or of a build flag |
+| The amd64 and arm64 images build the same files, byte for byte (the displays' configurations and WebAssembly), replay the mirror tests and the native witnesses alike, and build the add-on for both Home Assistant processors (amd64, aarch64), each runner starting its own programs; the aarch64 add-on is not tested on a real Home Assistant | `.github/workflows/toolchain-parity.yml` (GitHub's amd64 and arm64 runners, by hand or on a `ci/` branch), after a change of the image or of code whose result may depend on the processor |
 
 ## Running the checks
 

@@ -97,7 +97,10 @@ schema `cv.Optional("speed"): registry.SPEED`.
 
 **The rules** (also in the docs' planned page `dev/custom/component-rules`):
 - **Determinism**: 33 ms steps numbered from the epoch, given by the controller; never `millis()`, a clock or a
-  static counter of one's own. Randomness only from the `Rng` the scene gets (or generators seeded from it).
+  static counter of one's own. Randomness only from the `Rng` the scene gets (or generators seeded from it), **one
+  draw per statement or declarator**: never two draws among the arguments of one call
+  (`canvas.set(rng.below(w), rng.below(h), ...)`, `Rgb(rng.next(), rng.next(), ...)`), whose order C++ leaves open
+  (GCC evaluates them right to left on x86-64, left to right on ARM: the pixels then differ between machines).
 - **The same floats on the ESP32, natively and in WebAssembly** (all built with `-ffp-contract=off`): `+ - * /`,
   `std::sqrt`, `std::fabs` and conversions are exactly rounded everywhere; library functions are not. No `std::sin`,
   `std::cos`, `std::exp`, `std::pow`, `std::atan2`, `std::log`, `std::hypot`: the sine table (`fx::isin`, `fx::wave`,
