@@ -470,11 +470,13 @@ mod ffmpeg_tests {
         assert_eq!(media.kind, Kind::Still);
         let (fitted, ended, _) = frames(&media, &OUT, 0.0, 10).await;
         assert!(ended && fitted.len() == 1, "one frame, then the end");
-        // 4:3 in 3:1: 85 x 64 in the middle, black bars on the sides.
-        assert_eq!(pixel(&fitted[0], 2, 32), [0, 0, 0]);
-        assert_eq!(pixel(&fitted[0], 96, 32), [255, 255, 255]);
+        // 4:3 in 3:1: 85 x 64 in the middle, black bars on the sides. ffmpeg's scaling rounds a little differently on
+        // each processor (its SIMD code: white is 255 on x86-64, 253 on ARM): near enough is what counts here.
+        let near = |got: [u8; 3], want: [u8; 3]| got.iter().zip(want).all(|(g, w)| g.abs_diff(w) <= 4);
+        assert!(near(pixel(&fitted[0], 2, 32), [0, 0, 0]), "{:?}", pixel(&fitted[0], 2, 32));
+        assert!(near(pixel(&fitted[0], 96, 32), [255, 255, 255]), "{:?}", pixel(&fitted[0], 96, 32));
         let (filled, _, _) = frames(&media, &Output { fit: Fit::Fill, ..OUT }, 0.0, 10).await;
-        assert_eq!(pixel(&filled[0], 2, 32), [255, 255, 255]);
+        assert!(near(pixel(&filled[0], 2, 32), [255, 255, 255]), "{:?}", pixel(&filled[0], 2, 32));
         std::fs::remove_dir_all(&d).unwrap();
     }
 
