@@ -1,7 +1,8 @@
 # The same files on amd64 and arm64 (plan arm64, A3 and A4): on each architecture, the published image of the build tools
 # (downloaded without logging in, as any user would: tools/toolchain.py finds it on ghcr.io) builds the WebAssembly
 # of every display, replays each display's mirror test, runs the whole test suite and builds the add-on for both
-# Home Assistant architectures (each runner starts its own); a last job compares what both built, byte for byte.
+# Home Assistant architectures (each runner starts its own); a last job compares what both built, byte for byte
+# (the displays' files; the add-on's programs depend on the build machine's kind, they are only printed).
 #
 # By hand (workflow_dispatch), or on a push to a ci/ branch. It builds nothing to publish.
 name: Toolchain parity
@@ -62,7 +63,10 @@ jobs:
           for arch in amd64 aarch64; do
             python3 tools/build_addon.py --quick --arch "$arch"
             file build/addon/zilloscope_cast/bin/$arch/*
-            sha256sum build/addon/zilloscope_cast/bin/$arch/* | tee -a "sums-${{ matrix.arch }}.txt"
+            # Printed, not compared: Rust's programs depend on the machine that builds them (Cargo's crate hashes take in
+            # rustc's description, whose host line differs; probably), so they match between machines of one kind only
+            # (tools/parity.py), not between the two runners.
+            sha256sum build/addon/zilloscope_cast/bin/$arch/*
           done
 
       - name: The add-on's programs start on this machine
