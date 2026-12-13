@@ -6,9 +6,9 @@ that has only Python, Git and Docker.
 The entry scripts are of two kinds:
 - the tools' scripts (build_wasm, run_tests, build_card, build_addon, gen_config) call zstool.start(sys.argv): in
   docker mode, maybe_reexec runs the whole script again in the image and exits with its exit code;
-- this machine's scripts (doctor, deploy_card, deploy_addon, ha_api, simulator, new_display, toolchain) call
-  zstool.start(sys.argv, host=True) and never move: they copy to Home Assistant, keep detached instances, read
-  this machine. For one tool, they run a tool script, or the command that command() gives.
+- this machine's scripts (doctor, deploy_card, deploy_addon, ha_api, simulator, new_display, parity, toolchain)
+  call zstool.start(sys.argv, host=True) and never move: they copy to Home Assistant, keep detached instances, read
+  this machine, build in both modes. For one tool, they run a tool script, or the command that command() gives.
 
 The image's tag is a digest of the files it is built from (IMAGE_FILES): when one of them changes, the tools ask
 for the new image (tools/toolchain.py build-image) instead of building with a stale one."""

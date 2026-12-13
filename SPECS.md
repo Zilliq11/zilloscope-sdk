@@ -63,6 +63,12 @@ is in [ARCHITECTURE.md](ARCHITECTURE.md).
 | The entities and services of a display stay what they were, but for deliberate changes | `web/simulator/tools/api_check.py --reference tests/api-reference/<project>.json` against a running simulator, `<project>-device.json` against the real device; `--write-reference` after a deliberate change, in the same commit |
 | A service refused by the display (an unknown mode or effect, an empty notification) changes nothing; the device's logs say so | `tests/controller_test.cpp` |
 
+## The build tools
+
+| Guarantee | Checked by |
+|---|---|
+| The local tools and the Docker image (`ZS_TOOLCHAIN=docker`) build the same files, byte for byte: each display's configuration (`config.json`, `zilloscope_config.h`), its WebAssembly (`<project>_sim.mjs`, `_sim.wasm`, `_web.mjs`), the card's folder (`build/card/`) and the add-on's programs; the build date is the last commit's (`SOURCE_DATE_EPOCH`) | `python3 tools/parity.py` (`--mirror`: `test mirror` in both modes too), after a change of the image (`docker/toolchain/Dockerfile` and the files of its tag) or of a build flag |
+
 ## Running the checks
 
 ```sh
@@ -71,4 +77,5 @@ python3 tools/simulator.py <project> build    # gen_config --check, then the Web
 python3 tools/simulator.py <project> test mirror
 ```
 
-The reference lists need a running simulator or the device (`api_check.py`): they are not part of `run_tests.py`.
+The reference lists need a running simulator or the device (`api_check.py`): they are not part of `run_tests.py`; nor
+`tools/parity.py`, which needs the image and builds everything twice (several minutes).
