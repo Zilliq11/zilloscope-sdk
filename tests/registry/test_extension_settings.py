@@ -139,14 +139,14 @@ class LightCalibration(unittest.TestCase):
                 points(wrong)
 
 
-class ClockCheck(unittest.TestCase):
-    """The clock binding (zilloscope_clock): its assistant, a check; the RTC platforms it can write the time to."""
+class RtcCheck(unittest.TestCase):
+    """The rtc binding (zilloscope_rtc): its assistant, a check; the RTC platforms it can write the time to."""
 
     def test_declared(self):
-        clock = component("zilloscope_clock")
-        self.assertTrue(clock.capability.registry.extension("clock").setup)
-        self.assertIn("pcf85063", clock.WRITABLE)
-        self.assertNotIn("homeassistant", clock.WRITABLE)
+        rtc = component("zilloscope_rtc")
+        self.assertTrue(rtc.capability.registry.extension("rtc").setup)
+        self.assertIn("pcf85063", rtc.WRITABLE)
+        self.assertNotIn("homeassistant", rtc.WRITABLE)
 
 
 class SpeakerCalibration(unittest.TestCase):

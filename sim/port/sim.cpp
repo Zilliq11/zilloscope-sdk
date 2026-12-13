@@ -20,7 +20,7 @@
 #include "zilloscope/bytes.h"
 #include "zilloscope/core_entities.h"
 #include "zilloscope/hash.h"
-#include "zilloscope_clock/clock_extension.h"
+#include "zilloscope_rtc/rtc_extension.h"
 #include "zilloscope_config.h"
 #include "zilloscope_sd/sd_extension.h"
 #include "zilloscope_speaker/speaker_extension.h"
@@ -454,24 +454,24 @@ EMSCRIPTEN_KEEPALIVE void zs_set_time(int year, int month, int day, int weekday,
 }
 
 // One frame: dt_ms of monotonic time for the API, epoch_ms (the PC clock, NTP) for the display steps.
-// The clock chip of the clock capability, imitated for its setup assistant (clock_setup.h; on the device, the binding
-// clock_esphome.h): it runs while the page's Capabilities card has the capability present (else its oscillator is
+// The RTC chip of the rtc capability, imitated for its setup assistant (rtc_setup.h; on the device, the binding
+// rtc_esphome.h): it runs while the page's Capabilities card has the capability present (else its oscillator is
 // halted), ahead of the system's time by a few seconds until written; the system's time is the PC's, the network's.
 static float g_chip_offset_s = 3.0f;
 
-static void serve_clock_chip() {
-  auto *clock = static_cast<zilloscope::ClockExtension *>(g_controller->extension("clock"));
-  if (clock == nullptr)  // a display without the clock capability
+static void serve_rtc_chip() {
+  auto *rtc = static_cast<zilloscope::RtcExtension *>(g_controller->extension("rtc"));
+  if (rtc == nullptr)  // a display without the rtc capability
     return;
-  zilloscope::ClockProcedure &procedure = clock->procedure();
+  zilloscope::RtcProcedure &procedure = rtc->procedure();
   procedure.set_writable(true);
   procedure.set_synced(true);
-  const bool running = (g_controller->capabilities_present() & zilloscope::capability_bit(zilloscope::Capability::CLOCK)) != 0;
+  const bool running = (g_controller->capabilities_present() & zilloscope::capability_bit(zilloscope::Capability::RTC)) != 0;
   switch (procedure.take_request()) {
-    case zilloscope::ClockRequest::READ:
+    case zilloscope::RtcRequest::READ:
       procedure.report_read(running, g_chip_offset_s);
       break;
-    case zilloscope::ClockRequest::WRITE:
+    case zilloscope::RtcRequest::WRITE:
       g_chip_offset_s = 0;
       procedure.report_write(true);
       break;
@@ -520,7 +520,7 @@ static void serve_card() {
 }
 
 EMSCRIPTEN_KEEPALIVE void zs_tick(double epoch_ms, uint32_t dt_ms) {
-  serve_clock_chip();
+  serve_rtc_chip();
   serve_card();
   g_now_ms += dt_ms;
   zsapi::tick(g_now_ms);

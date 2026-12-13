@@ -13,7 +13,7 @@
 #include "../components/zilloscope/core_entities.h"
 #include "../components/zilloscope/settings_store.h"
 #include "../components/zilloscope/setup_screen.h"
-#include "../components/zilloscope_clock/clock_extension.h"
+#include "../components/zilloscope_rtc/rtc_extension.h"
 #include "../components/zilloscope_light/light_extension.h"
 #include "../components/zilloscope_motion/motion_extension.h"
 #include "../components/zilloscope_presence/presence_extension.h"
@@ -1643,7 +1643,7 @@ void test_setup() {
 }
 
 void test_extensions() {
-  void (*const registers[])(Registry &) = {clock_extension_register,    light_extension_register,
+  void (*const registers[])(Registry &) = {rtc_extension_register,      light_extension_register,
                                            motion_extension_register,   presence_extension_register,
                                            sd_extension_register,       speaker_extension_register,
                                            mic_extension_register};
@@ -1661,7 +1661,7 @@ void test_extensions() {
             c.extensions()[2]->name() == "sd",
         "extensions: those of the enabled capabilities, by name");
   check(c.extension("motion") != nullptr && c.extension("motion")->name() == "motion" &&
-            c.extension("clock") == nullptr && c.extension("unknown") == nullptr,
+            c.extension("rtc") == nullptr && c.extension("unknown") == nullptr,
         "extensions: found by name, none for a capability not enabled");
 
   // On the device, a capability enabled but not bound registers nothing: no extension, as if never present.

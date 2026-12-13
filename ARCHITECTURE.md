@@ -51,7 +51,7 @@ A component brings two kinds of things to the core, each declared once in its Py
   `components/zilloscope/extension.h`) gets the commands and publishes the states.
 - The core is itself an extension, `core` (`CORE_ENTITIES`, `CORE_SERVICES`, its Home tab), implemented by the
   controller and `core_entities.h`.
-- **Capabilities** are extensions bound to hardware (`clock`, `light`, `mic`, `motion`, `presence`, `sd`,
+- **Capabilities** are extensions bound to hardware (`light`, `mic`, `motion`, `presence`, `rtc`, `sd`,
   `speaker`): enabled in the shared YAML, present at run time through a binding in the hardware YAML. A capability
   enabled but not bound is never present; the simulator and the mirrors register those the display enables.
 - **Effects, views and modes use extensions** (`extensions={"motion": registry.REQUIRED}`); they never declare one.

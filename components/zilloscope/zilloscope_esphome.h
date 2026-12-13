@@ -233,7 +233,7 @@ class ZilloscopeComponent : public Component,
   void set_display(display::Display *display) { this->display_ = display; }
 #ifdef USE_TIME
   void set_time(time::RealTimeClock *time) { this->time_ = time; }
-  // The display's time source (its time_id): the clock binding tells the network's time from its chip's by it
+  // The display's time source (its time_id): the rtc binding tells the network's time from its chip's by it
   time::RealTimeClock *time_source() { return this->time_; }
 #endif
   void set_default_mode(const std::string &mode) { this->config_.default_mode = mode; }

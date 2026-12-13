@@ -88,8 +88,8 @@ time:
     timezone: Europe/Paris
     update_interval: never
 
-# The clock capability (megazillo.yaml): present once the RTC has given a valid time (not without its battery).
-zilloscope_clock:
+# The rtc capability (megazillo.yaml): present once the RTC has given a valid time (not without its battery).
+zilloscope_rtc:
   time_id: rtc_time
   present:
     name: RTC

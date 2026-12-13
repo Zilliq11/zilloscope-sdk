@@ -1,6 +1,6 @@
 #pragma once
-// Binding of the clock capability (__init__.py): a clock of its own (a time source of a chip), present once it has
-// given the system a valid time. It also serves the clock's setup assistant (clock_setup.h), in its loop: a reading
+// Binding of the rtc capability (__init__.py): a real-time clock of its own (a time source of a chip), present once it
+// has given the system a valid time. It also serves the RTC's setup assistant (rtc_setup.h), in its loop: a reading
 // (the source's update(): every RTC driver of ESPHome reads its chip there, and sets the system's time from it when
 // they differ by more than a second), timed against the system's time just before, and a writing (the driver's
 // write_time, given by __init__.py for the platforms that have it).
@@ -14,18 +14,18 @@
 #include "esphome/core/log.h"
 
 #include "../zilloscope/capability_esphome.h"
-#include "clock_extension.h"
+#include "rtc_extension.h"
 
 namespace esphome::zilloscope_esphome {
 
-class ClockBinding : public CapabilityBinding {
+class RtcBinding : public CapabilityBinding {
  public:
-  ClockBinding() : CapabilityBinding(::zilloscope::Capability::CLOCK) {}
+  RtcBinding() : CapabilityBinding(::zilloscope::Capability::RTC) {}
   void set_time(time::RealTimeClock *time) { this->time_ = time; }
   void set_writer(std::function<void()> writer) { this->writer_ = std::move(writer); }
   void setup() override {
     this->set_present_(false);
-    // Called when the clock sets the system time: never for a halted oscillator (its driver refuses to read it)
+    // Called when the RTC sets the system time: never for a halted oscillator (its driver refuses to read it)
     this->time_->add_on_time_sync_callback([this] {
       this->set_present_(true);
       this->chip_synced_ = true;
@@ -39,18 +39,18 @@ class ClockBinding : public CapabilityBinding {
     ::zilloscope::Controller *controller = this->parent_->controller();
     if (controller == nullptr)
       return;
-    if (this->extension_ == nullptr)  // the binding registers it: always a ClockExtension
-      this->extension_ = static_cast<::zilloscope::ClockExtension *>(controller->extension("clock"));
+    if (this->extension_ == nullptr)  // the binding registers it: always a RtcExtension
+      this->extension_ = static_cast<::zilloscope::RtcExtension *>(controller->extension("rtc"));
     if (this->extension_ == nullptr)
       return;
-    ::zilloscope::ClockProcedure &procedure = this->extension_->procedure();
+    ::zilloscope::RtcProcedure &procedure = this->extension_->procedure();
     procedure.set_writable(this->writer_ != nullptr);
     procedure.set_synced(this->network_synced_);
     switch (procedure.take_request()) {
-      case ::zilloscope::ClockRequest::READ:
+      case ::zilloscope::RtcRequest::READ:
         this->read_(procedure);
         break;
-      case ::zilloscope::ClockRequest::WRITE:
+      case ::zilloscope::RtcRequest::WRITE:
         if (this->writer_ != nullptr && this->network_synced_) {
           this->writer_();
           procedure.report_write(true);
@@ -63,7 +63,7 @@ class ClockBinding : public CapabilityBinding {
     }
   }
   void dump_config() override {
-    ESP_LOGCONFIG("zilloscope.clock", "Capability clock: a time source of its own%s",
+    ESP_LOGCONFIG("zilloscope.rtc", "Capability rtc: a time source of its own%s",
                   this->writer_ != nullptr ? ", written by its setup assistant" : "");
   }
 
@@ -75,7 +75,7 @@ class ClockBinding : public CapabilityBinding {
   }
 
   // Reads the chip: its offset is the jump it gives the system's time (none within a second: the driver leaves it)
-  void read_(::zilloscope::ClockProcedure &procedure) {
+  void read_(::zilloscope::RtcProcedure &procedure) {
     const double before = now_s_();
     const uint32_t start_us = micros();
     this->chip_synced_ = false;
@@ -97,7 +97,7 @@ class ClockBinding : public CapabilityBinding {
   time::RealTimeClock *time_{nullptr};
   time::RealTimeClock *network_{nullptr};
   std::function<void()> writer_;
-  ::zilloscope::ClockExtension *extension_{nullptr};
+  ::zilloscope::RtcExtension *extension_{nullptr};
   bool chip_synced_{false}, network_synced_{false};
 };
 

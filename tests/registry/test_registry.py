@@ -21,7 +21,7 @@ PREFIX = "unittest_"
 
 # The capabilities as their components declare them (components/zilloscope_<capability>/__init__.py): those
 # components are not imported here (discover() is not run).
-for _capability, _label in (("clock", "CLOCK"), ("light", "LIGHT"), ("motion", "MOTION"), ("presence", "PRESENCE"),
+for _capability, _label in (("rtc", "RTC"), ("light", "LIGHT"), ("motion", "MOTION"), ("presence", "PRESENCE"),
                             ("sd", "SD CARD"), ("speaker", "SPEAKER"), ("mic", "MIC")):
     registry.register_extension(_capability, capability=True, label=_label, component="unittest",
                                 register=f"zilloscope::{_capability}_extension_register")
@@ -206,12 +206,12 @@ class Extensions(Registered):
         registry.check_extensions(self.effect(name("x")), {name("store")}, "effect x")
 
     def test_view_and_mode_platform(self):
-        registry.register_view("clock", name("face"), "a::register", extensions={"clock": registry.REQUIRED})
+        registry.register_view("clock", name("face"), "a::register", extensions={"rtc": registry.REQUIRED})
         view = registry.type_ref(registry.view_kind("clock"))(name("face"))
         with self.assertRaisesRegex(cv.Invalid, r"mode time: view: view.clock type '.*face' requires the capability "
-                                                r"clock"):
+                                                r"rtc"):
             registry.check_extensions(view, set(), "mode time: view")
-        registry.check_extensions(view, {"clock"}, "mode time: view")
+        registry.check_extensions(view, {"rtc"}, "mode time: view")
         registry.register_mode_platform(name("p"), "clock", "a::register", extensions={"sd": registry.REQUIRED})
         mode = {"platform": name("p"), "name": "time"}
         with self.assertRaisesRegex(cv.Invalid, rf"mode time: platform {name('p')} requires the capability sd"):
@@ -243,6 +243,8 @@ class Extensions(Registered):
             registry.capabilities_schema({"gps": {}})
         with self.assertRaisesRegex(cv.Invalid, "the capability 'sound_level' is now named 'mic'"):
             registry.capabilities_schema({"sound_level": {}})
+        with self.assertRaisesRegex(cv.Invalid, "the capability 'clock' is now named 'rtc'.*zilloscope_rtc:"):
+            registry.capabilities_schema({"clock": {}})
 
     def test_extension_registers(self):
         registry.register_extension(name("radar"), capability=True, register="zilloscope::radar_extension_register")
@@ -463,10 +465,10 @@ class DisplayConfiguration(Registered):
         without = registry.configuration(self.full())
         self.assertNotIn("capabilities", without.settings)
         self.assertEqual(registry.configuration(self.full(capabilities={})).fingerprint, without.fingerprint)
-        # enabled: a mask, bit n for capabilities()[n] (clock 0, sd 5), whatever the YAML's order
-        enabled = registry.configuration(self.full(capabilities={"sd": {}, "clock": {}}))
+        # enabled: a mask, bit n for capabilities()[n] (light 0, sd 5), whatever the YAML's order
+        enabled = registry.configuration(self.full(capabilities={"sd": {}, "light": {}}))
         self.assertEqual(enabled.settings["capabilities"], 0b100001)
-        self.assertEqual(registry.capabilities(), ("clock", "light", "mic", "motion", "presence", "sd", "speaker"))
+        self.assertEqual(registry.capabilities(), ("light", "mic", "motion", "presence", "rtc", "sd", "speaker"))
         self.assertEqual(registry.capability_mask(registry.capabilities()), 0x7F)
         self.assertNotEqual(enabled.fingerprint, without.fingerprint)
 

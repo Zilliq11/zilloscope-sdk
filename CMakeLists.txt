@@ -60,7 +60,7 @@ endif()
 if(NOT EMSCRIPTEN)
   # Native tests of the shared code (tools/run_tests.py).
   foreach(test e131 controller stream_mode zillominee_effects live_effects web_protocol home_feature live_feature setup_feature
-               motion_setup mic_setup light_setup clock_setup speaker_setup sd_setup
+               motion_setup mic_setup light_setup rtc_setup speaker_setup sd_setup
                storage_feature file_image_store settings_store paint paint_mode gfx contracts tiles media flights image_decoder)
     add_executable(zs_${test}_test tests/${test}_test.cpp)
     target_link_libraries(zs_${test}_test PRIVATE zs_projects zs_logic)
@@ -88,7 +88,7 @@ if(NOT EMSCRIPTEN)
   add_test(NAME motion_setup COMMAND zs_motion_setup_test)
   add_test(NAME mic_setup COMMAND zs_mic_setup_test)
   add_test(NAME light_setup COMMAND zs_light_setup_test)
-  add_test(NAME clock_setup COMMAND zs_clock_setup_test)
+  add_test(NAME rtc_setup COMMAND zs_rtc_setup_test)
   add_test(NAME speaker_setup COMMAND zs_speaker_setup_test)
   add_test(NAME sd_setup COMMAND zs_sd_setup_test)
   add_test(NAME paint COMMAND zs_paint_test ${ZS_TESTS}/paint/vectors.txt)

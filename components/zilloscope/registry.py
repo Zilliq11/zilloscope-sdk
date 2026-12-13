@@ -497,8 +497,9 @@ def check_dependencies(compiled):
         _check_required(info.requires, compiled, f"extension {name}")
 
 
-# Capabilities renamed (PLAN-EXTENSIONS, 2026-12-07): the old name is refused with the new one.
-RENAMED_CAPABILITIES = {"sound": "speaker", "sound_level": "mic"}
+# Capabilities renamed (PLAN-EXTENSIONS, 2026-12-07; clock on 2026-12-13, apart from the clock mode and a time to
+# come): the old name is refused with the new one.
+RENAMED_CAPABILITIES = {"clock": "rtc", "sound": "speaker", "sound_level": "mic"}
 
 
 def extension_schema(info):

@@ -34,9 +34,9 @@ zilloscope:
   # the RTC, which gives the time without the network; the speaker, a sound for warnings and alerts, but not at night;
   # the IMU, a knock on the frame for the next effect.
   capabilities:
-    clock: {}
     motion:
       on_tap: next_effect
+    rtc: {}
     sd: {}
     speaker:
       notifications: [warning, alert]
