@@ -73,12 +73,14 @@ bool ZilloscopeComponent::configure_() {
 
 // The Home Assistant values the modes read, each stored under its key (mode.h, InputSpec).
 void ZilloscopeComponent::subscribe_inputs_() {
+#ifdef USE_API
   for (const auto &spec : this->controller_->inputs()) {
     const std::string key = spec.key;
     api::global_api_server->subscribe_home_assistant_state(
         spec.entity, optional<std::string>(spec.attribute),
         std::function<void(StringRef)>([this, key](StringRef state) { this->controller_->set_input(key, state.str()); }));
   }
+#endif
 }
 
 void ZilloscopeComponent::setup() {
@@ -347,6 +349,12 @@ void ZilloscopeComponent::loop() {
   this->last_step_ = step;
   this->update_time_();
   this->update_capabilities_();
+#ifdef USE_API
+  // Home Assistant's connection (Controller::set_api_connected): a client subscribed to the states, not the
+  // dashboard's log reader; without one for ha_grace, its values become "unavailable".
+  this->controller_->set_api_connected(api::global_api_server != nullptr &&
+                                       api::global_api_server->is_connected(true));
+#endif
   this->controller_->tick(step);
   this->display_->update();  // runs the writer above, then flips the buffers of hub75
 #ifdef USE_ZILLOSCOPE_REMOTE_ICONS
