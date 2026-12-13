@@ -1,0 +1,75 @@
+# The same files on amd64 and arm64 (plan arm64, A3): on each architecture, the published image of the build tools
+# (downloaded without logging in, as any user would: tools/toolchain.py finds it on ghcr.io) builds the WebAssembly
+# of every display, replays each display's mirror test and runs the whole test suite; a last job compares what both
+# built, byte for byte.
+#
+# By hand (workflow_dispatch), or on a push to a ci/ branch. It builds nothing to publish.
+name: Toolchain parity
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["ci/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env:
+      ZS_TOOLCHAIN: docker
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The published image
+        run: |
+          python3 tools/toolchain.py tag
+          python3 tools/toolchain.py version
+
+      - name: WebAssembly of every display
+        run: python3 tools/build_wasm.py
+
+      - name: Checksums
+        run: |
+          sha256sum build/generated/*/config.json build/generated/*/zilloscope_config.h build/wasm/*_sim.mjs \
+            build/wasm/*_sim.wasm build/wasm/*_web.mjs | tee "sums-${{ matrix.arch }}.txt"
+
+      - name: Mirror tests
+        run: |
+          for project in megazillo zillominee testbed; do
+            python3 tools/simulator.py "$project" test mirror
+          done
+
+      - name: Test suite (the native witnesses included)
+        run: python3 tools/run_tests.py --strict
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sums-${{ matrix.arch }}
+          path: sums-${{ matrix.arch }}.txt
+
+  compare:
+    name: amd64 = arm64
+    needs: build
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sums-*
+          merge-multiple: true
+      - name: Compare
+        run: |
+          diff -u sums-amd64.txt sums-arm64.txt && echo "$(wc -l < sums-amd64.txt) files identical on amd64 and arm64"
