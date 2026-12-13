@@ -1,5 +1,5 @@
 name: Zilloscope Cast
-version: "0.4.4"
+version: "0.4.5"
 slug: zilloscope_cast
 description: Zilloscope displays for Home Assistant - one DLNA casting target per display (video, pictures, cameras) and an E1.31 relay with source arbitration and live frames for their cards
 arch:
