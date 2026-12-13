@@ -53,7 +53,9 @@ jobs:
           done
 
       - name: Test suite (the native witnesses included)
-        run: python3 tools/run_tests.py --strict
+        run: |
+          mkdir -p witness-frames
+          ZS_WITNESS_DUMP=$PWD/witness-frames ZS_WITNESS_DUMP_STEPS=1,2,62,100 python3 tools/run_tests.py --strict
 
       - name: The add-on for both Home Assistant architectures
         run: |
@@ -76,6 +78,13 @@ jobs:
         with:
           name: sums-${{ matrix.arch }}
           path: sums-${{ matrix.arch }}.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: witness-frames-${{ matrix.arch }}
+          path: witness-frames/
+          if-no-files-found: ignore
 
   compare:
     name: amd64 = arm64

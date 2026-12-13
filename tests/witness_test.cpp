@@ -8,6 +8,9 @@
 //   zs_<name>_witness_test <scenario.txt> <file.witness> --record
 //       writes the witness, after a deliberate change of a drawing (tools/run_tests.py --record-witness)
 //
+// ZS_WITNESS_DUMP=<folder>: also writes the canvas of some steps as PPM images, <scenario>-<step>.ppm, to see what
+// differs between two machines (the steps of ZS_WITNESS_DUMP_STEPS, comma-separated; the first one by default).
+//
 // Witness lines: "<step> <section> <state> <mode> <fingerprint>", the fingerprint a 64-bit FNV-1a of the RGB canvas.
 // State and mode are there to read, only the fingerprint is compared.
 //
@@ -15,6 +18,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <iterator>
@@ -160,6 +164,7 @@ struct Runner {
   int64_t step_ms(uint32_t s) const { return kStartEpochMs + int64_t(s - first_step) * kStepMs; }
 
   void record(const zilloscope::Canvas &canvas, const char *state, const std::string &mode) {
+    dump(canvas, step - first_step + 1);
     char hash[17];
     std::snprintf(hash, sizeof(hash), "%016llx",
                   (unsigned long long)fingerprint(canvas.data(), size_t(canvas.width()) * canvas.height() * 3));
@@ -167,6 +172,21 @@ struct Runner {
     line << (step - first_step + 1) << ' ' << section << ' ' << state << ' ' << (mode.empty() ? "-" : mode) << ' '
          << hash;
     lines.push_back(line.str());
+  }
+
+  // ZS_WITNESS_DUMP: the canvas of the steps asked for, as a PPM image (the file header comment).
+  std::string dump_name;
+  void dump(const zilloscope::Canvas &canvas, uint32_t number) const {
+    const char *folder = std::getenv("ZS_WITNESS_DUMP");
+    if (folder == nullptr || *folder == 0)
+      return;
+    const char *steps = std::getenv("ZS_WITNESS_DUMP_STEPS");
+    const std::string wanted = "," + std::string(steps && *steps ? steps : "1") + ",";
+    if (wanted.find("," + std::to_string(number) + ",") == std::string::npos)
+      return;
+    std::ofstream out(std::string(folder) + "/" + dump_name + "-" + std::to_string(number) + ".ppm", std::ios::binary);
+    out << "P6\n" << canvas.width() << ' ' << canvas.height() << "\n255\n";
+    out.write(reinterpret_cast<const char *>(canvas.data()), std::streamsize(canvas.width()) * canvas.height() * 3);
   }
 
   void run(int steps) {
@@ -351,6 +371,8 @@ int main(int argc, char **argv) {
   Runner runner;
   const std::string path = argv[1];
   runner.folder = path.substr(0, path.find_last_of('/') + 1);
+  runner.dump_name = std::string(zilloscope_config::kProject) + "-" +
+                     path.substr(path.find_last_of('/') + 1, path.rfind('.') - path.find_last_of('/') - 1);
   for (size_t i = 0; i < scenario.size(); i++) {
     const std::vector<std::string> words = split(scenario[i]);
     if (words.empty() || words[0][0] == '#')
