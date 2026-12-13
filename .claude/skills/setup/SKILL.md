@@ -105,7 +105,9 @@ python3 tools/setup/settings.py set ZS_HA_HOST=<host> ZS_HA_COPY=<method> ZS_TOO
 The keys follow the answers: `ZS_TOOLCHAIN`; with Home Assistant `ZS_HA_HOST`, `ZS_HA_COPY`, and the method's own
 (`ZS_HA_SAMBA`, `ZS_HA_SMB_USER`, `ZS_HA_SSH`, `ZS_HA_MOUNT`); `ZS_LANG` (`fr` when the user's language is French, else
 `en`: the language of the dashboards' labels); `ZS_PC_HOST` (this PC's address on the network, for
-the cards' test bench: ask for it, or propose the one `ip addr` / `ipconfig` gives). A refusal ("`.env` has …"):
+the cards' test bench: ask for it, or propose the one `ip addr` / `ipconfig` gives); with HA OS or Supervised,
+`ZS_HA_ARCH` (the processor the add-on's programs are built for: the survey's `ha.arch`, else ask: `amd64` for a PC or
+a virtual machine, `aarch64` for a Raspberry Pi 4 or 5 or a Home Assistant Green or Yellow; no 32-bit). A refusal ("`.env` has …"):
 show the current value and the new one, and add `--replace` only if the user wants the change.
 
 Secrets: `python3 tools/setup/settings.py set ZS_HA_TOKEN=` (or `ZS_HA_SMB_PASSWORD=`) adds the empty line; then

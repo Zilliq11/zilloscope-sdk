@@ -3,6 +3,7 @@ version: "0.4.4"
 slug: zilloscope_cast
 description: Zilloscope displays for Home Assistant - one DLNA casting target per display (video, pictures, cameras) and an E1.31 relay with source arbitration and live frames for their cards
 arch:
+  - aarch64
   - amd64
 init: false
 startup: services

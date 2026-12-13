@@ -4,6 +4,7 @@ gathered in build/addon/):
     python3 -m unittest discover -s tests/tools
 """
 import os
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -102,3 +103,28 @@ class DeployOrder(unittest.TestCase):
         self.assertEqual(names[-1], "config.yaml")
         self.assertEqual(set(names[:2]), {"bin/amd64/zilloscope-relay", "bin/amd64/zilloscope-cast"})
         self.assertEqual(sorted(names), sorted(files("amd64")))
+
+
+class DeployArchitecture(unittest.TestCase):
+    """deploy_addon.py refuses programs of another processor than Home Assistant's (plan arm64, A5)."""
+
+    def test_same_processor_goes(self):
+        from deploy_addon import check_arch
+        check_arch("aarch64", supervisor_arch=lambda: "aarch64")
+
+    def test_other_processor_refused(self):
+        from deploy_addon import check_arch
+        with self.assertRaises(SystemExit) as raised:
+            check_arch("amd64", supervisor_arch=lambda: "aarch64")
+        self.assertIn("ZS_HA_ARCH=aarch64", str(raised.exception))
+
+    def test_no_answer_goes_on(self):
+        from deploy_addon import check_arch
+        check_arch("amd64", supervisor_arch=lambda: None)
+
+
+class AddonArchitectures(unittest.TestCase):
+    def test_config_offers_the_built_ones(self):  # decision D-A6: no 32-bit
+        text = (build_addon.ADDON / "config.yaml").read_text(encoding="utf-8")
+        listed = re.findall(r"^  - (\w+)$", text.split("arch:", 1)[1].split("\n\n", 1)[0], re.M)
+        self.assertEqual(sorted(listed), sorted(build_addon.TARGETS))

@@ -107,6 +107,16 @@ class Session:
         return self.call(message)
 
 
+def supervisor_arch() -> str | None:
+    """The processor of Home Assistant as its Supervisor names it (amd64, aarch64...: /info), or None without a
+    Supervisor, a token or an answer. Read only."""
+    try:
+        with Session(timeout=15) as session:
+            return session.supervisor("/info").get("arch")
+    except (SystemExit, OSError, ValueError, AttributeError):
+        return None
+
+
 # ---- the card's resource
 
 

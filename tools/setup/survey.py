@@ -15,7 +15,8 @@ Shape (the doctor part is described in zstool.doctor):
     {"doctor": {...tools/doctor.py --json...},
      "python": "python3",                          the command the skills write before tools/<script>.py
      "mcp": {"servers": [names] | null, "home_assistant", "chrome", "firefox", "browser"},   true / false / null
-     "ha": {"token": bool, "kind": "supervised" | "core" | null, "version"},   kind: core = Container or Core
+     "ha": {"token": bool, "kind": "supervised" | "core" | null, "version", "arch"},   kind: core = Container or
+                                                   Core; arch: the Supervisor's (amd64, aarch64), for ZS_HA_ARCH
      "env": {"pc_host": bool, "docs": bool},      pc_host: set in .env or the environment; docs: the folder is there
      "paths": {"root": the repository, "cache": the tools' logs, "tools_python": the tools' venv Python or null},
      "projects": [names of projects/<name>/ with a display YAML],
@@ -75,9 +76,9 @@ def mcp(names: str | None) -> dict:
 
 def home_assistant(offline: bool, reachable: bool | None) -> dict:
     """The token's presence and, with it, the kind of Home Assistant: its /api/config lists the integration hassio
-    only with a Supervisor (HA OS or Supervised). Read only."""
+    only with a Supervisor (HA OS or Supervised), whose /info gives the processor. Read only."""
     token = bool(env.get("ZS_HA_TOKEN"))
-    kind = version = None
+    kind = version = arch = None
     if token and not offline and reachable:
         from zstool import ha_api
         try:
@@ -86,7 +87,9 @@ def home_assistant(offline: bool, reachable: bool | None) -> dict:
             version = config.get("version")
         except (SystemExit, OSError, ValueError) as error:
             print(f"Home Assistant's /api/config did not answer ({error}): its kind stays unknown", file=sys.stderr)
-    return {"token": token, "kind": kind, "version": version}
+        if kind == "supervised":
+            arch = ha_api.supervisor_arch()
+    return {"token": token, "kind": kind, "version": version, "arch": arch}
 
 
 def projects() -> list:
