@@ -89,6 +89,9 @@ jobs:
         run: |
           python3 tools/toolchain.py version
           python3 tools/build_wasm.py testbed
+          python3 -c "import json; print('testbed fingerprint', json.load(open('build/generated/testbed/config.json'))['fingerprint'])"
+          sha256sum build/generated/testbed/config.json build/wasm/testbed_sim.mjs build/wasm/testbed_sim.wasm \
+            build/wasm/testbed_web.mjs
 
       - name: Publish
         if: >
