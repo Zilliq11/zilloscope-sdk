@@ -4,10 +4,12 @@
 """
 import importlib.util
 import json
+import os
 import re
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from helpers import temporary_folder
 
@@ -20,9 +22,14 @@ PROJECTS = sorted(path.parent for path in ROOT.glob("projects/*/home-assistant/d
 
 
 def load(script: Path):
+    """A project's dashboard.py, with the PC's address it needs for its simulator views (ZS_PC_HOST) given when
+    this copy of the repository has none in .env (a fresh clone, GitHub's runners): a documentation address."""
     spec = importlib.util.spec_from_file_location(f"dashboard_{script.parent.parent.name}", script)
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    from zstool import env
+    pc = {} if env.origin("ZS_PC_HOST") == ".env" or os.environ.get("ZS_PC_HOST") else {"ZS_PC_HOST": "192.0.2.50"}
+    with mock.patch.dict(os.environ, pc):
+        spec.loader.exec_module(module)
     return module
 
 
