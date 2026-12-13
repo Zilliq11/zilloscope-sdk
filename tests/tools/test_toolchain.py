@@ -296,3 +296,20 @@ class DoctorArchitecture(unittest.TestCase):
 
     def test_docker_architecture_as_docker_names_it(self):
         self.assertEqual(toolchain.architecture("aarch64"), "arm64")
+
+
+class Named(unittest.TestCase):
+    """The names people read on ghcr.io, besides the digest the tools look for."""
+
+    def test_version_then_architecture(self):
+        versioned, latest = toolchain.named(arch="arm64")
+        self.assertEqual(versioned, f"{toolchain.REGISTRY}:{toolchain.image_version()}-arm64")
+        self.assertEqual(latest, f"{toolchain.REGISTRY}:latest-arm64")
+
+    def test_the_repository_has_a_version(self):
+        self.assertRegex(toolchain.image_version(), r"^\d+\.\d+(\.\d+)?$")
+
+    def test_newest_unknown_without_network(self):
+        from unittest import mock
+        with mock.patch("urllib.request.urlopen", side_effect=OSError("no network")):
+            self.assertIsNone(toolchain.latest_version("amd64"))

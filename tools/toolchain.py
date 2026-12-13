@@ -2,20 +2,24 @@
 """The repository's Docker image of the build tools (ZS_TOOLCHAIN=docker; see zstool.toolchain).
 
     tools/toolchain.py build-image [--label KEY=VALUE...]   builds the image of the expected tag (long the first time)
-    tools/toolchain.py tag [--published]   the expected tag; --published: its copy on ghcr.io
+    tools/toolchain.py tag [--published|--named]   the expected tag; --published: its copy on ghcr.io; --named:
+                                       the names people read there, <version>-<arch> and latest-<arch>
     tools/toolchain.py run <command>   runs a command with the build tools: in the image in docker mode, here in
                                        local mode, the tools' venv first on PATH (esphome compile <yaml>,
                                        npm run dev, npx tsc, npm run illustrate -- megazillo...); ESPHome
                                        builds in build/esphome/
     tools/toolchain.py shell           a shell in the image
-    tools/toolchain.py version         the image's tools and their versions, as tools/doctor.py sees them
+    tools/toolchain.py version         the image's version (and the newest published), its tools and their versions,
+                                       as tools/doctor.py sees them
     tools/toolchain.py prune [--volumes]   removes the image's older tags; --volumes also its caches and
                                            web/node_modules (they come back on the next use)
 
 The tag is a digest of docker/toolchain/Dockerfile, tools/toolchain.versions, tools/requirements.lock,
 integrations/zilloscope-flights/requirements_test.lock and addon/rust-toolchain.toml (zstool.toolchain.IMAGE_FILES),
 then the architecture: zilloscope-toolchain:<digest>-amd64. GitHub Actions publishes it on ghcr.io under the same tag
-(.github/workflows/toolchain-image.yml); the tools download it from there when it is missing here."""
+(.github/workflows/toolchain-image.yml), and under the names people read: its version (IMAGE_VERSION of
+tools/toolchain.versions), 1.0-amd64, and latest-amd64 for the newest; the tools download it from there when it is
+missing here."""
 import os
 import subprocess
 import sys
@@ -81,7 +85,10 @@ def in_image(command, tty=None) -> int:
 
 def version() -> None:
     tag = toolchain.require_image()
-    print(f"image {tag}")
+    wanted, newest = toolchain.image_version(), toolchain.latest_version()
+    state = ("" if newest is None else "; the newest published" if newest == wanted
+             else f"; the newest published is {newest}: git pull, or this branch is older")
+    print(f"image {tag}, version {wanted}{state}")
     from zstool.doctor import tool_line
 
     for name, tool in toolchain.image_tools().items():
@@ -109,8 +116,10 @@ def main(argv) -> None:
     command, rest = (argv[0], argv[1:]) if argv else ("", [])
     if command == "build-image":
         build_image(rest)
-    elif command == "tag" and rest in ([], ["--published"]):
-        print(toolchain.published(toolchain.image()) if rest else toolchain.image())
+    elif command == "tag" and rest in ([], ["--published"], ["--named"]):
+        tag = toolchain.image()
+        print({(): tag, ("--published",): toolchain.published(tag),
+               ("--named",): " ".join(toolchain.named())}[tuple(rest)])
     elif command == "run":
         run(rest)
     elif command == "shell" and not rest:

@@ -128,6 +128,42 @@ def published(tag: str) -> str:
     return f"{REGISTRY}:{tag.split(':', 1)[1]}"
 
 
+def image_version(root: Path = ROOT) -> str:
+    """The version people see of the image this copy of the repository wants (IMAGE_VERSION, toolchain.versions)."""
+    return versions(root).get("IMAGE_VERSION", "")
+
+
+def named(root: Path = ROOT, arch: str | None = None) -> tuple:
+    """The published names a person reads, besides the digest: <version>-<arch>, and latest-<arch> for the newest."""
+    arch = arch or architecture()
+    return f"{REGISTRY}:{image_version(root)}-{arch}", f"{REGISTRY}:latest-{arch}"
+
+
+def latest_version(arch: str | None = None, timeout: float = 10) -> str | None:
+    """The version of the newest image published for an architecture (the label of latest-<arch> on ghcr.io, read
+    without logging in), or None when it cannot be read (no network, nothing published yet)."""
+    import json
+    import urllib.request
+
+    repository = REGISTRY.split("/", 1)[1]
+    accept = ("application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json")
+    try:
+        with urllib.request.urlopen(f"https://ghcr.io/token?scope=repository:{repository}:pull", timeout=timeout) as r:
+            token = json.load(r)["token"]
+
+        def get(path: str, kind: str = accept):
+            request = urllib.request.Request(f"https://ghcr.io/v2/{repository}/{path}",
+                                             headers={"Authorization": f"Bearer {token}", "Accept": kind})
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                return json.load(response)
+
+        manifest = get(f"manifests/latest-{arch or architecture()}")
+        config = get(f"blobs/{manifest['config']['digest']}", "application/json")
+        return config.get("config", {}).get("Labels", {}).get("org.opencontainers.image.version")
+    except (OSError, ValueError, KeyError):
+        return None
+
+
 def relative_to_root(path, root, windows: bool = WINDOWS):
     """path's parts under root (a tuple, empty for root itself), or None when it is not under it. On Windows the case
     does not count, as for its file system: C:\\dev\\zs and c:\\dev\\zs\\projects\\x.yaml (a path typed, a terminal's
@@ -395,4 +431,4 @@ def doctor(root: Path = ROOT) -> dict:
             "docker": {"found": path is not None, "running": version is not None, "version": version,
                        "desktop": desktop, "host_network": bool(version) and not desktop and sys.platform == "linux",
                        "architecture": architecture(engine) if engine else None},
-            "image": {"expected": tag, "present": present}}
+            "image": {"expected": tag, "present": present, "version": image_version(root)}}

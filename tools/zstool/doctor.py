@@ -9,7 +9,7 @@ The JSON form (tools/doctor.py --json) is read by /setup; its shape:
                 image's, found by this same report run in it; this machine then needs only git, docker, and
                 smbprotocol for the copy method smb
      "toolchain": {"mode", "docker": {"found", "running", "version", "desktop", "host_network", "architecture"},
-                   "image": {"expected", "present"}},
+                   "image": {"expected", "present", "version"}},
      "ha": {"host", "port", "url", "reachable", "copy_methods", "copy"},   copy: the method ZS_HA_COPY gives;
                                                        url: ZS_HA_URL, or http on port 8123 of ZS_HA_HOST
      "env": {"file", "exposed", "from_example", "unset"}}     unset: keys left empty, the tools use their default;
@@ -278,7 +278,9 @@ def human(data: dict) -> str:
         engine = "Docker not running"
     else:
         engine = (f"Docker {docker['version']}{' (Docker Desktop)' if docker['desktop'] else ''}, image "
-                  f"{toolchain_['image']['expected']} {'present' if toolchain_['image']['present'] else 'absent'}")
+                  f"{toolchain_['image']['expected']}"
+                  f"{' (version ' + toolchain_['image']['version'] + ')' if toolchain_['image'].get('version') else ''} "
+                  f"{'present' if toolchain_['image']['present'] else 'absent'}")
         expected = toolchain_["image"]["expected"].rsplit("-", 1)[-1]
         if docker.get("architecture") and docker["architecture"] != expected:  # a remote or emulated Docker
             engine += (f"; Docker runs {docker['architecture']} images, this machine wants {expected}: "

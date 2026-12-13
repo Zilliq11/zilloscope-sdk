@@ -2,9 +2,11 @@
 # the tools expect (tools/toolchain.py tag: a digest of the files it is built from, then the architecture). A machine
 # in docker mode (ZS_TOOLCHAIN=docker) downloads it from there instead of building it (zstool.toolchain.pull).
 #
-# On a push to main that changes what the image is built from: built, checked, published if the tag is new. On a push
-# to a ci/ branch: built and checked, never published (to work on the image). By hand (workflow_dispatch, from main):
-# published only when asked.
+# On a push to main that changes what the image is built from: built, checked, published if the tag is new, under
+# its digest (what the tools look for), its version (IMAGE_VERSION of tools/toolchain.versions: 1.0-amd64) and
+# latest-<arch>; a version already published for other contents is refused (raise IMAGE_VERSION). Then the older
+# images are deleted: the last two publications of each architecture stay. On a push to a ci/ branch: built and
+# checked, never published (to work on the image). By hand (workflow_dispatch, from main): published only when asked.
 name: Toolchain image
 
 on:
@@ -57,6 +59,9 @@ jobs:
           case "$local" in *-${{ matrix.arch }}) ;; *) echo "unexpected tag $local on ${{ matrix.arch }}"; exit 1;; esac
           echo "local=$local" >> "$GITHUB_OUTPUT"
           echo "published=$(python3 tools/toolchain.py tag --published)" >> "$GITHUB_OUTPUT"
+          read -r versioned latest <<< "$(python3 tools/toolchain.py tag --named)"
+          echo "versioned=$versioned" >> "$GITHUB_OUTPUT"
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
 
       - name: Log in to ghcr.io
         uses: docker/login-action@v3
@@ -73,6 +78,12 @@ jobs:
             echo "${{ steps.tag.outputs.published }} is already published"
           else
             echo "published=false" >> "$GITHUB_OUTPUT"
+            # A new image under a version already published: its contents changed without IMAGE_VERSION
+            if docker manifest inspect "${{ steps.tag.outputs.versioned }}" > /dev/null 2>&1; then
+              message="${{ steps.tag.outputs.versioned }} is published for other contents: raise IMAGE_VERSION in tools/toolchain.versions"
+              if [ "${{ github.ref }}" = "refs/heads/main" ]; then echo "::error::$message"; exit 1; fi
+              echo "::warning::$message"
+            fi
           fi
 
       - name: Build
@@ -99,5 +110,24 @@ jobs:
           && github.ref == 'refs/heads/main'
           && (github.event_name == 'push' || inputs.publish)
         run: |
-          docker tag "${{ steps.tag.outputs.local }}" "${{ steps.tag.outputs.published }}"
-          docker push "${{ steps.tag.outputs.published }}"
+          for name in "${{ steps.tag.outputs.published }}" "${{ steps.tag.outputs.versioned }}" \
+                      "${{ steps.tag.outputs.latest }}"; do
+            docker tag "${{ steps.tag.outputs.local }}" "$name"
+            docker push "$name"
+          done
+
+  cleanup:
+    name: Older images deleted
+    needs: image
+    if: >
+      github.ref == 'refs/heads/main'
+      && (github.event_name == 'push' || inputs.publish)
+    runs-on: ubuntu-24.04
+    steps:
+      # The last two publications of each architecture stay (four images: a machine on a slightly older commit still
+      # downloads its own); the older ones go.
+      - uses: actions/delete-package-versions@v5
+        with:
+          package-name: zilloscope-toolchain
+          package-type: container
+          min-versions-to-keep: 4

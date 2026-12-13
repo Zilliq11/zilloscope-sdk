@@ -3,6 +3,11 @@
 # of the files it installs, zstool.toolchain.IMAGE_FILES). ESPHome's version is in tools/requirements.txt only, Rust's in addon/rust-toolchain.toml
 # only. On this machine, Node is compared with web/package.json's engines (>=22.12); NODE is the image's exact
 # version.
+# The image's version, the name people see on ghcr.io: <IMAGE_VERSION>-<arch>, and latest-<arch> for the newest
+# (tools/toolchain.py version says which one this copy of the repository wants, and the newest published). Raise it
+# with any change of what the image is built from (this file, the Dockerfile, the locks, addon/rust-toolchain.toml):
+# the publication refuses a version already published for other contents (.github/workflows/toolchain-image.yml).
+IMAGE_VERSION=1.0
 DEBIAN=trixie
 # debian:trixie-slim's multi-architecture index, as pulled on 2026-12-03: the base image does not move under a tag.
 DEBIAN_DIGEST=sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0

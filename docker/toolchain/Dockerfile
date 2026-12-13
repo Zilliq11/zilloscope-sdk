@@ -141,3 +141,8 @@ ENV HOME=/home/zs \
     PYTHONUTF8=1
 WORKDIR /home/zs
 CMD ["bash"]
+
+# The version people see (tools/toolchain.versions), last: raising it rebuilds nothing else.
+ARG IMAGE_VERSION
+LABEL org.opencontainers.image.title="zilloscope-toolchain" \
+      org.opencontainers.image.version="${IMAGE_VERSION}"
