@@ -161,6 +161,31 @@ void test_show_volume_off() {
         "show_volume false: no change given to the view");
 }
 
+// Home Assistant back after it was gone (Controller::set_api_connected): every value of the player "unavailable" (the
+// nothing playing screen), then its values again, a change from "unavailable": no volume gauge, the texts from when
+// the player came back on screen.
+void test_ha_back() {
+  Fixture f;
+  const char *fields[] = {"state", "title", "artist", "volume", "muted", "friendly_name"};
+  const char *before[] = {"playing", "Instant Crush", "Daft Punk", "0.55", "off", "Living room"};
+  const char *after[] = {"playing", "Instant Crush", "Daft Punk", "0.6", "on", "Living room"};
+  for (size_t i = 0; i < 6; i++)
+    f.set(std::string("i0.") + fields[i], before[i], 0);
+  f.render(1000);
+  check(f.drawn.size() == 1 && f.idle == 0, "ha back: the player before");
+  for (size_t i = 0; i < 6; i++)
+    f.set(std::string("i0.") + fields[i], "unavailable", 2013);
+  f.render(2100);
+  check(f.drawn.empty() && f.idle == 1, "ha back: nothing playing while Home Assistant is gone");
+  for (size_t i = 0; i < 6; i++)
+    f.set(std::string("i0.") + fields[i], after[i], 3003);
+  const MediaItem item = f.mode->item(0, 3003, 3300, f.clock, f.inputs);
+  check(item.state == MediaState::PLAYING && item.volume_permille == 600 && item.muted,
+        "ha back: the player's values again");
+  check(item.volume_age_ms == MediaItem::kNoChange, "ha back: no volume gauge for a change from unavailable");
+  check(item.text_ms == item.shown_ms, "ha back: the texts scroll from when the player came on screen");
+}
+
 void test_chosen() {
   Fixture f;
   check(f.mode->item_names() == std::vector<std::string>{"media_player.living_room", "Office", "media_player.kitchen"},
@@ -312,6 +337,7 @@ int main() {
   test_item();
   test_show_volume_off();
   test_chosen();
+  test_ha_back();
   test_inputs();
   test_picture_identity();
   test_cover();

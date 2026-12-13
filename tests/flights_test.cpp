@@ -122,6 +122,12 @@ void test_blend() {
   Fixture none;
   none.set(contract(10, "ok", "", 120), 30000);
   check(none.sky(changed + 495).planes[0].position.east_m == to, "blend: none for the first reading");
+  // Home Assistant back after it was gone (Controller::set_api_connected): a reading after "unavailable", no blend.
+  Fixture back;
+  back.set(contract(10, "ok", "", 100), 0);
+  back.set("unavailable", 20000);
+  back.set(contract(10, "ok", "", 120), 30000);
+  check(back.sky(changed + 495).planes[0].position.east_m == to, "blend: none from unavailable (Home Assistant back)");
 }
 
 void test_cards() {

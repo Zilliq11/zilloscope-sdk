@@ -285,6 +285,39 @@ void test_count_drawn() {
   check(f.render(3366 + 100).rows[1].text == "60%", "count: from unavailable, nothing to count from");
 }
 
+// Home Assistant back after it was gone (Controller::set_api_connected): every value "unavailable", then its values
+// again, each a change from "unavailable": no roll, flash, count nor milestone, and show_on_change brings no item;
+// what is drawn is what a display that never lost Home Assistant would draw.
+void test_ha_back() {
+  Params params = testbed_params();
+  params["show_on_change"] = "true";
+  params["i1.r1.on_change"] = "count";
+  const char *keys[] = {"tiles.i0.r0", "tiles.i1.r0", "tiles.i1.r1"};
+  const char *before[] = {"999999", "42", "16"};
+  const char *after[] = {"1000001", "75", "50"};  // past the milestone, above a threshold, counted
+  Fixture f(params), never(params);
+  for (size_t i = 0; i < 3; i++) {
+    f.set(keys[i], before[i], 0);
+    f.set(keys[i], "unavailable", 3300);
+    f.set(keys[i], after[i], 9900);
+    never.set(keys[i], after[i], 0);
+  }
+  for (uint64_t ms = 9900; ms < 9900 + 7000; ms += 99) {
+    const TileItem got = f.render(ms);
+    const TileItem expected = never.render(ms);
+    check(f.mode->shown(ms, f.inputs).item == never.mode->shown(ms, never.inputs).item,
+          "ha back: show_on_change brings no item at " + std::to_string(ms));
+    bool same = got.label == expected.label && got.rows.size() == expected.rows.size();
+    for (size_t j = 0; same && j < got.rows.size(); j++) {
+      const TileRow &row = got.rows[j];
+      same = row.text == expected.rows[j].text && row.previous_text.empty() &&
+             row.change_age_ms == TileRow::kNoChange && !row.milestone_crossed &&
+             row.fraction_permille == expected.rows[j].fraction_permille;
+    }
+    check(same, "ha back: no change animated at " + std::to_string(ms));
+  }
+}
+
 void test_transition_drawn() {
   Fixture f;
   f.set("tiles.i0.r0", "5", 0);
@@ -327,6 +360,7 @@ int main() {
   test_count_between();
   test_count_drawn();
   test_transition_drawn();
+  test_ha_back();
   test_inputs();
   std::printf("tiles: %d failure(s)\n", g_failures);
   return g_failures == 0 ? 0 : 1;

@@ -768,6 +768,32 @@ void test_ha_loss() {
     g_ha_grace_ms = 3300;
   }
   {
+    // The weather mode: drawn without its values while Home Assistant is gone, then as before when it is back (no
+    // transition of its own).
+    Device d;
+    d.tick(kStartSteps);
+    d.controller.call("mode", {{"name", "meteo"}});
+    d.controller.set_api_connected(true);
+    const char *keys[] = {"meteo.condition", "meteo.temperature", "meteo.low"};
+    const char *values[] = {"sunny", "21.4", "8"};
+    for (size_t i = 0; i < 3; i++)
+      d.controller.set_input(keys[i], values[i]);
+    d.tick(2);
+    check(d.controller.mode() == "meteo" && d.pixel(0, 0).r == 21, "ha: the weather before");
+    const std::vector<uint8_t> before(d.controller.frame().data(),
+                                      d.controller.frame().data() + size_t(g_width) * g_height * 3);
+    d.controller.set_api_connected(false);
+    d.tick(grace + 1);
+    check(d.pixel(0, 0).r == 0 && d.pixel(1, 0).r == 0, "ha: the weather without its values");
+    d.controller.set_api_connected(true);
+    for (size_t i = 0; i < 3; i++)
+      d.controller.set_input(keys[i], values[i]);
+    d.tick();
+    const std::vector<uint8_t> after(d.controller.frame().data(),
+                                     d.controller.frame().data() + size_t(g_width) * g_height * 3);
+    check(after == before, "ha: the weather back as it was, at once");
+  }
+  {
     // A mirror ignores it: its values come from Home Assistant (the card) or from the device (the page).
     Device m;
     m.controller.set_mirror_mode();
