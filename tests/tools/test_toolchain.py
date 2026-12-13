@@ -93,6 +93,58 @@ class Image(unittest.TestCase):
             path.write_text(before, encoding="utf-8")
         self.assertEqual(toolchain.image(root), first)
 
+    def test_tag_ends_with_the_architecture(self):
+        root = repository()
+        digest = toolchain.image(root, "amd64").split(":", 1)[1][:-len("-amd64")]
+        self.assertRegex(digest, r"^[0-9a-f]{12}$")
+        self.assertEqual(toolchain.image(root, "arm64"), f"zilloscope-toolchain:{digest}-arm64")
+        with mock.patch.object(toolchain.platform, "machine", lambda: "aarch64"):
+            self.assertTrue(toolchain.image(root).endswith("-arm64"))
+
+    def test_architecture_as_docker_names_it(self):
+        for machine, expected in (("x86_64", "amd64"), ("AMD64", "amd64"), ("aarch64", "arm64"), ("arm64", "arm64"),
+                                  ("riscv64", "riscv64")):
+            self.assertEqual(toolchain.architecture(machine), expected, machine)
+
+    def test_published_copy_keeps_the_tag(self):
+        self.assertEqual(toolchain.published("zilloscope-toolchain:0123456789ab-arm64"),
+                         f"{toolchain.REGISTRY}:0123456789ab-arm64")
+
+
+class RequireImage(unittest.TestCase):
+    def run_with(self, inspect_code, pull_code):
+        calls = []
+
+        def run(args, **options):
+            calls.append(args[1:3])
+            code = inspect_code if args[1:3] == ["image", "inspect"] else pull_code if args[1] == "pull" else 0
+            return mock.Mock(returncode=code, stderr="Error: No such image" if code else "", stdout="")
+
+        with mock.patch.object(toolchain, "docker", lambda: "docker"), \
+                mock.patch.object(toolchain.subprocess, "run", run), \
+                mock.patch.object(toolchain, "ensure_volumes", lambda tag, root: None), \
+                mock.patch.object(toolchain, "image", lambda root: "zilloscope-toolchain:abc-amd64"), \
+                mock.patch("sys.stderr"):
+            try:
+                return toolchain.require_image(), calls
+            except SystemExit as error:
+                return str(error), calls
+
+    def test_present_nothing_downloaded(self):
+        tag, calls = self.run_with(0, 0)
+        self.assertEqual(tag, "zilloscope-toolchain:abc-amd64")
+        self.assertEqual(calls, [["image", "inspect"]])
+
+    def test_missing_downloaded_then_tagged(self):
+        tag, calls = self.run_with(1, 0)
+        self.assertEqual(tag, "zilloscope-toolchain:abc-amd64")
+        self.assertEqual([call[0] for call in calls], ["image", "pull", "tag", "image"])
+
+    def test_missing_and_not_published_asks_to_build(self):
+        message, calls = self.run_with(1, 1)
+        self.assertIn("tools/toolchain.py build-image", message)
+        self.assertEqual([call[0] for call in calls], ["image", "pull"])
+
 
 class DockerArgs(unittest.TestCase):
     def args(self, root, environ, **options):

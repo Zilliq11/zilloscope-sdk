@@ -1,0 +1,98 @@
+# The Docker image of the build tools (docker/toolchain/Dockerfile), built and published on ghcr.io under the tag
+# the tools expect (tools/toolchain.py tag: a digest of the files it is built from, then the architecture). A machine
+# in docker mode (ZS_TOOLCHAIN=docker) downloads it from there instead of building it (zstool.toolchain.pull).
+#
+# On a push to main that changes what the image is built from: built, checked, published if the tag is new. On a push
+# to a ci/ branch: built and checked, never published (to work on the image). By hand (workflow_dispatch, from main):
+# published only when asked.
+name: Toolchain image
+
+on:
+  push:
+    branches: [main, "ci/**"]
+    paths:
+      - docker/toolchain/**
+      - tools/toolchain.versions
+      - tools/requirements.lock
+      - integrations/zilloscope-flights/requirements_test.lock
+      - addon/rust-toolchain.toml
+      - tools/toolchain.py
+      - tools/zstool/toolchain.py
+      - .github/workflows/toolchain-image.yml
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the image on ghcr.io when its tag is new
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: toolchain-image-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  image:
+    name: Image (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Expected tag
+        id: tag
+        run: |
+          local=$(python3 tools/toolchain.py tag)
+          case "$local" in *-${{ matrix.arch }}) ;; *) echo "unexpected tag $local on ${{ matrix.arch }}"; exit 1;; esac
+          echo "local=$local" >> "$GITHUB_OUTPUT"
+          echo "published=$(python3 tools/toolchain.py tag --published)" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to ghcr.io
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Already published?
+        id: exists
+        run: |
+          if docker manifest inspect "${{ steps.tag.outputs.published }}" > /dev/null 2>&1; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+            echo "${{ steps.tag.outputs.published }} is already published"
+          else
+            echo "published=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build
+        if: steps.exists.outputs.published != 'true'
+        run: >
+          python3 tools/toolchain.py build-image
+          --label org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          --label org.opencontainers.image.revision=${{ github.sha }}
+
+      - name: Check (the testbed built in the image)
+        if: steps.exists.outputs.published != 'true'
+        env:
+          ZS_TOOLCHAIN: docker
+        run: |
+          python3 tools/toolchain.py version
+          python3 tools/build_wasm.py testbed
+
+      - name: Publish
+        if: >
+          steps.exists.outputs.published != 'true'
+          && github.ref == 'refs/heads/main'
+          && (github.event_name == 'push' || inputs.publish)
+        run: |
+          docker tag "${{ steps.tag.outputs.local }}" "${{ steps.tag.outputs.published }}"
+          docker push "${{ steps.tag.outputs.published }}"

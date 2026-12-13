@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The repository's Docker image of the build tools (ZS_TOOLCHAIN=docker; see zstool.toolchain).
 
-    tools/toolchain.py build-image     builds the image of the expected tag (long the first time)
+    tools/toolchain.py build-image [--label KEY=VALUE...]   builds the image of the expected tag (long the first time)
+    tools/toolchain.py tag [--published]   the expected tag; --published: its copy on ghcr.io
     tools/toolchain.py run <command>   runs a command with the build tools: in the image in docker mode, here in
                                        local mode, the tools' venv first on PATH (esphome compile <yaml>,
                                        npm run dev, npx tsc, npm run illustrate -- megazillo...); ESPHome
@@ -12,7 +13,9 @@
                                            web/node_modules (they come back on the next use)
 
 The tag is a digest of docker/toolchain/Dockerfile, tools/toolchain.versions, tools/requirements.lock,
-integrations/zilloscope-flights/requirements_test.lock and addon/rust-toolchain.toml (zstool.toolchain.IMAGE_FILES)."""
+integrations/zilloscope-flights/requirements_test.lock and addon/rust-toolchain.toml (zstool.toolchain.IMAGE_FILES),
+then the architecture: zilloscope-toolchain:<digest>-amd64. GitHub Actions publishes it on ghcr.io under the same tag
+(.github/workflows/toolchain-image.yml); the tools download it from there when it is missing here."""
 import os
 import subprocess
 import sys
@@ -25,7 +28,13 @@ from zstool.locate import esphome_python
 USAGE = __doc__.split("\n\n")[1]
 
 
-def build_image() -> None:
+def build_image(argv) -> None:
+    labels = []
+    while argv[:1] == ["--label"] and len(argv) >= 2 and "=" in argv[1]:  # GitHub Actions: the image's source
+        labels += ["--label", argv[1]]
+        argv = argv[2:]
+    if argv:
+        raise SystemExit(USAGE)
     dockerfile = toolchain.dockerfile()
     if not dockerfile.is_file():
         raise SystemExit(f"no {dockerfile.relative_to(ROOT).as_posix()}: the image cannot be built yet")
@@ -33,7 +42,7 @@ def build_image() -> None:
     arguments = [item for key, value in sorted(toolchain.versions().items())
                  for item in ("--build-arg", f"{key}={value}")]
     command = [toolchain.docker(), "build", "-f", str(dockerfile), "-t", tag, "--label", f"zilloscope.toolchain={tag}",
-               *arguments, str(ROOT)]
+               *labels, *arguments, str(ROOT)]
     if subprocess.run(command).returncode != 0:
         raise SystemExit("FAILED: docker build")
     print(f"image {tag}")
@@ -98,8 +107,10 @@ def prune(argv) -> None:
 def main(argv) -> None:
     zstool.start(sys.argv, host=True)
     command, rest = (argv[0], argv[1:]) if argv else ("", [])
-    if command == "build-image" and not rest:
-        build_image()
+    if command == "build-image":
+        build_image(rest)
+    elif command == "tag" and rest in ([], ["--published"]):
+        print(toolchain.published(toolchain.image()) if rest else toolchain.image())
     elif command == "run":
         run(rest)
     elif command == "shell" and not rest:

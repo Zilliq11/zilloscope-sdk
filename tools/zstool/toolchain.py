@@ -10,11 +10,13 @@ The entry scripts are of two kinds:
   call zstool.start(sys.argv, host=True) and never move: they copy to Home Assistant, keep detached instances, read
   this machine, build in both modes. For one tool, they run a tool script, or the command that command() gives.
 
-The image's tag is a digest of the files it is built from (IMAGE_FILES): when one of them changes, the tools ask
-for the new image (tools/toolchain.py build-image) instead of building with a stale one."""
+The image's tag is a digest of the files it is built from (IMAGE_FILES) and the architecture it is built for: when
+one of them changes, the tools want the new image instead of building with a stale one. They download it when GitHub
+Actions has published it (REGISTRY), else ask for tools/toolchain.py build-image."""
 import hashlib
 import json
 import os
+import platform
 import shutil
 import subprocess
 import sys
@@ -28,6 +30,11 @@ MODES = ("local", "docker")
 # Windows and macOS: the build tools in the image only; ZS_TOOLCHAIN=local still runs there, unsupported.
 DOCKER_ONLY = WINDOWS or sys.platform == "darwin"
 NAME = "zilloscope-toolchain"
+# Where GitHub Actions publishes the image (.github/workflows/toolchain-image.yml), under the same tags: a machine
+# without the image downloads it from there before building it itself.
+REGISTRY = "ghcr.io/docteurzoidberg/zilloscope-toolchain"
+# The machine's architecture, as Docker names it: the image is built for one, and its tag says which.
+ARCHITECTURES = {"x86_64": "amd64", "amd64": "amd64", "aarch64": "arm64", "arm64": "arm64"}
 INSIDE = "ZS_IN_TOOLCHAIN"
 IMAGE_KEY = "ZS_TOOLCHAIN_IMAGE"  # given to the container: the tag it runs, for build_dir
 HOME = "/home/zs"
@@ -101,12 +108,24 @@ def versions(root: Path = ROOT) -> dict:
     return env.read_file(root / "tools" / "toolchain.versions")
 
 
-def image(root: Path = ROOT) -> str:
-    """The tag the image must have: a digest of the files it is built from (the Dockerfile and IMAGE_FILES)."""
+def architecture(machine: str | None = None) -> str:
+    """This machine's architecture as Docker names it (amd64, arm64); any other, as the system gives it."""
+    name = (machine if machine is not None else platform.machine()).lower()
+    return ARCHITECTURES.get(name, name)
+
+
+def image(root: Path = ROOT, arch: str | None = None) -> str:
+    """The tag the image must have: a digest of the files it is built from (the Dockerfile and IMAGE_FILES), then
+    the architecture it is built for (this machine's): zilloscope-toolchain:<digest>-amd64."""
     digest = hashlib.sha256()
     for file in (dockerfile(root), *(root / name for name in IMAGE_FILES)):
         digest.update(file.name.encode() + b"\0" + (file.read_bytes() if file.is_file() else b"") + b"\0")
-    return f"{NAME}:{digest.hexdigest()[:12]}"
+    return f"{NAME}:{digest.hexdigest()[:12]}-{arch or architecture()}"
+
+
+def published(tag: str) -> str:
+    """The name of an image's published copy: the same tag, under REGISTRY."""
+    return f"{REGISTRY}:{tag.split(':', 1)[1]}"
 
 
 def relative_to_root(path, root, windows: bool = WINDOWS):
@@ -137,16 +156,29 @@ def docker() -> str:
     return path
 
 
+def pull(tag: str) -> bool:
+    """Downloads the published copy of the image (several GB the first time) and gives it the local tag; False when
+    it is not published (a tag not built by GitHub Actions yet, a fork, no network)."""
+    remote = published(tag)
+    print(f"ZS_TOOLCHAIN=docker: no image {tag} here; downloading {remote}", file=sys.stderr, flush=True)
+    if subprocess.run([docker(), "pull", remote], stdout=sys.stderr).returncode != 0:
+        return False
+    subprocess.run([docker(), "tag", remote, tag], check=True)
+    subprocess.run([docker(), "image", "rm", remote], capture_output=True)  # the local tag is the one used
+    return True
+
+
 def require_image(root: Path = ROOT) -> str:
-    """The expected tag, once it is sure the image is there."""
+    """The expected tag, once it is sure the image is there: downloaded when it is published, else to build."""
     tag = image(root)
     result = subprocess.run([docker(), "image", "inspect", "--format", "{{.Id}}", tag], capture_output=True, timeout=60,
                             text=True, encoding="utf-8", errors="replace")
     if result.returncode != 0:
         if "no such image" not in result.stderr.lower():  # the daemon is down, or Docker Desktop is stopped
             raise SystemExit(f"ZS_TOOLCHAIN=docker: Docker does not answer; start it{or_local()}")
-        raise SystemExit(f"ZS_TOOLCHAIN=docker: no image {tag} (never built, or one of the files it is built from "
-                         "changed since): tools/toolchain.py build-image")
+        if not pull(tag):
+            raise SystemExit(f"ZS_TOOLCHAIN=docker: no image {tag}, here or published (one of the files it is built "
+                             "from changed since): tools/toolchain.py build-image")
     ensure_volumes(tag, root)
     return tag
 
