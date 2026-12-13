@@ -411,6 +411,14 @@ def configured_entities(full):
 # services (Controller::call).
 CORE_EXTENSION = "core"
 
+# The zilloscope: block's ha_grace by default, in milliseconds (ControllerConfig::ha_grace_ms).
+HA_GRACE_MS = 300000
+
+
+def ha_grace_milliseconds(value):
+    """The ha_grace option in milliseconds: a validated time period, or already a number."""
+    return int(value.total_milliseconds) if hasattr(value, "total_milliseconds") else int(value)
+
 
 def needs(extension_name, validator):
     """An option's validator, marked as needing an extension: a YAML that sets the option on a display without it is
@@ -979,6 +987,11 @@ def configuration(full):
         "max_watts": float(block.get("max_watts", 0)),
         "e131_universe": int(block["e131_universe"]),
     }
+    # Home Assistant's delay (ControllerConfig::ha_grace_ms): absent at its default, so that the fingerprint of a
+    # display without it stays what it was.
+    ha_grace_ms = ha_grace_milliseconds(block.get("ha_grace", HA_GRACE_MS))
+    if ha_grace_ms != HA_GRACE_MS:
+        settings["ha_grace_ms"] = ha_grace_ms
     # The enabled capabilities, as the controller takes them: a mask, bit n for capabilities()[n] (capabilities.h);
     # absent without any, so that the fingerprint of a display without them stays what it was.
     capabilities = capability_mask(block.get("capabilities", {}))

@@ -75,6 +75,9 @@ struct ControllerConfig {
   float max_watts{0};
   // Stream mode: first E1.31 universe (width x height lights, 170 per universe).
   uint16_t e131_universe{1};
+  // Without a client of the API (Home Assistant) for this long, every value Home Assistant gave becomes "unavailable"
+  // (Controller::set_api_connected); 0: never. A restart of Home Assistant usually takes less.
+  uint32_t ha_grace_ms{300000};
   // The capabilities the display enables (capabilities.h), from its YAML: only these can be present.
   CapabilityMask capabilities{0};
   // The extensions' settings, by extension (registry.py, register_extension's settings): each gets its own when the

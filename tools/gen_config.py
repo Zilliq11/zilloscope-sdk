@@ -133,6 +133,7 @@ SETTERS = {
     "set_waiting_min_ms": ("waiting_min_ms",),
     "set_seed": ("seed",),
     "set_e131_universe": ("e131_universe",),
+    "set_ha_grace_ms": ("ha_grace_ms",),
     "set_full_white_watts": ("full_white_watts",),
     "set_power_gamma": ("power_gamma",),
     "set_max_watts": ("max_watts",),
@@ -141,7 +142,8 @@ SETTERS = {
 }
 # The settings left out of registry.configuration when they hold their default (so that the fingerprint of a display
 # without them stays what it was), and that default.
-OPTIONAL_SETTINGS = {"capabilities": 0}
+# ha_grace_ms: registry.HA_GRACE_MS, ControllerConfig::ha_grace_ms (tests/tools/test_core_tables.py).
+OPTIONAL_SETTINGS = {"capabilities": 0, "ha_grace_ms": 300000}
 # The device's setter of the extensions' settings, one call per setting (registry.extension_settings).
 EXTENSION_PARAM = re.compile(r'->set_extension_param\(("(?:[^"\\]|\\.)*"), ("(?:[^"\\]|\\.)*"), ("(?:[^"\\]|\\.)*")\);')
 
@@ -408,6 +410,7 @@ inline zilloscope::ControllerConfig controller_config() {{
   config.power_gamma = {settings['power_gamma']!r}f;
   config.max_watts = {settings['max_watts']!r}f;
   config.e131_universe = {settings['e131_universe']};
+  config.ha_grace_ms = {settings.get('ha_grace_ms', OPTIONAL_SETTINGS['ha_grace_ms'])};
   config.capabilities = 0x{settings.get('capabilities', 0):X};
 {extension_params}  return config;
 }}

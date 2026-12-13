@@ -13,6 +13,7 @@
 #include <deque>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -33,6 +34,11 @@
 #include "types.h"
 
 namespace zilloscope {
+
+// Where a value given to Controller::set_input comes from: Home Assistant (the binding's subscriptions, the
+// simulator's API), or set by hand (the simulator page's fields). Only Home Assistant's become "unavailable" when it is
+// gone (Controller::set_api_connected).
+enum class InputOrigin : uint8_t { HOME_ASSISTANT, LOCAL };
 
 class Controller {
  public:
@@ -161,13 +167,25 @@ class Controller {
 
   void set_time(const WallClock &clock) { clock_ = clock; }
   // A Home Assistant value, received now: its change dates from the step it applies from (inputs.h keeps the value
-  // before it and that step, for the animations of a change).
-  void set_input(const std::string &key, const std::string &value) {
-    if (inputs_.text(key) != value) {
-      inputs_.set(key, value, change_step_());
-      revision_++;
-    }
+  // before it and that step, for the animations of a change). A value set by hand (InputOrigin::LOCAL) is the same,
+  // but stays when Home Assistant is gone.
+  void set_input(const std::string &key, const std::string &value,
+                 InputOrigin origin = InputOrigin::HOME_ASSISTANT) {
+    if (origin == InputOrigin::HOME_ASSISTANT)
+      ha_keys_.insert(key);
+    else
+      ha_keys_.erase(key);
+    store_input_(key, value);
   }
+  // Whether a client of the API (Home Assistant) is connected, as the platform last said; the controller takes it at
+  // the start of the next step. Without one for config.ha_grace_ms (from the start, or from the step it left), every
+  // value Home Assistant gave becomes "unavailable" at one step, as if Home Assistant had sent it: the modes show what
+  // they show without their data. Home Assistant, back, sends its states again. A client back within the delay changes
+  // nothing. A mirror ignores it: it gets its values from Home Assistant, or from the device.
+  void set_api_connected(bool connected) { api_connected_next_ = connected; }
+  bool api_connected() const { return api_connected_; }
+  // Home Assistant's values are "unavailable" (gone for longer than the delay), until a client connects again.
+  bool ha_expired() const { return ha_expired_; }
   // Brightness as Home Assistant sets it, a percentage of config.max_brightness, and the display power.
   // brightness() is what the panels get, 0 when off or at 0 %. The mirrors only tell lit (> 0) from dark (0).
   void set_brightness_percent(float percent);
@@ -361,6 +379,14 @@ class Controller {
   // Mirror, before running step s: loads the snapshot taken at step s - 1 (or earlier: going back there).
   bool apply_live_snapshot_(uint32_t s);
   void advance_capabilities_();
+  // Home Assistant's connection, and its values gone "unavailable" after the delay (set_api_connected).
+  void advance_ha_();
+  void store_input_(const std::string &key, const std::string &value) {
+    if (inputs_.text(key) != value) {
+      inputs_.set(key, value, change_step_());
+      revision_++;
+    }
+  }
   // What the extensions see of this step (extension.h), with the capabilities present at it.
   StepContext step_context_(CapabilityMask present) const;
   // An extension's settings (ControllerConfig::extension_params), none when the configuration gives none.
@@ -464,6 +490,13 @@ class Controller {
   // was shown before or over it (notifications), so that a mirror joining late can replay it.
   Canvas effect_canvas_;
   Inputs inputs_;
+  // The keys whose last value came from Home Assistant, and its connection (set_api_connected): as the platform last
+  // said, as the current step has it, the step it was last seen gone at (ha_lost_set_: since then), and whether its
+  // values went "unavailable".
+  std::set<std::string> ha_keys_;
+  bool api_connected_next_{false}, api_connected_{false};
+  bool ha_lost_set_{false}, ha_expired_{false};
+  uint32_t ha_lost_step_{0};
   WallClock clock_;
   StateListener listener_;
   std::vector<EventListener> event_listeners_;

@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CORE = ROOT / "components" / "zilloscope"
 sys.path.insert(0, str(ROOT / "tools"))
 
-from gen_config import settings_differences  # noqa: E402
+from gen_config import OPTIONAL_SETTINGS, settings_differences  # noqa: E402
 
 
 def python_list(name):
@@ -277,6 +277,7 @@ class Settings(unittest.TestCase):
   zilloscope_zilloscope->set_waiting_min_ms(3000);
   zilloscope_zilloscope->set_seed(1297763407);
   zilloscope_zilloscope->set_e131_universe(1);
+  zilloscope_zilloscope->set_ha_grace_ms(300000);
   zilloscope_zilloscope->set_full_white_watts(158.0f);
   zilloscope_zilloscope->set_power_gamma(1.8f);
   zilloscope_zilloscope->set_max_watts(59.0f);
@@ -299,6 +300,22 @@ class Settings(unittest.TestCase):
         main = self.MAIN.replace("set_capabilities(0)", "set_capabilities(20)")
         self.assertEqual(settings_differences(main, {**self.SETTINGS, "capabilities": 20}), [])
         self.assertEqual(settings_differences(main, self.SETTINGS), ["capabilities: device 20, simulator 0"])
+
+    def test_ha_grace(self):
+        """Left out of the settings at its default (registry.configuration): 5 min, as the device sets it"""
+        main = self.MAIN.replace("set_ha_grace_ms(300000)", "set_ha_grace_ms(60000)")
+        self.assertEqual(settings_differences(main, {**self.SETTINGS, "ha_grace_ms": 60000}), [])
+        self.assertEqual(settings_differences(main, self.SETTINGS), ["ha_grace_ms: device 60000, simulator 300000"])
+
+    def test_ha_grace_default(self):
+        """The same default delay in the YAML schema, the registry, the generator and ControllerConfig"""
+        core = ROOT / "components" / "zilloscope"
+        schema = re.search(r'CONF_HA_GRACE, default="(\d+)min"', (core / "__init__.py").read_text(encoding="utf-8"))
+        registry = re.search(r"^HA_GRACE_MS = (\d+)$", (core / "registry.py").read_text(encoding="utf-8"), re.M)
+        config = re.search(r"ha_grace_ms\{(\d+)\}", (core / "types.h").read_text(encoding="utf-8"))
+        self.assertEqual(int(schema.group(1)) * 60000, OPTIONAL_SETTINGS["ha_grace_ms"])
+        self.assertEqual(int(registry.group(1)), OPTIONAL_SETTINGS["ha_grace_ms"])
+        self.assertEqual(int(config.group(1)), OPTIONAL_SETTINGS["ha_grace_ms"])
 
     def test_extension_params(self):
         """The extensions' settings, one set_extension_param call per setting: the same on both sides"""

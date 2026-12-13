@@ -72,6 +72,7 @@ CONF_OTA_LIGHT_ID = "ota_light_id"
 CONF_WAITING_MIN_MS = "waiting_min_ms"
 CONF_SEED = "seed"
 CONF_E131_UNIVERSE = "e131_universe"
+CONF_HA_GRACE = "ha_grace"
 CONF_FULL_WHITE_WATTS = "full_white_watts"
 CONF_POWER_GAMMA = "power_gamma"
 CONF_MAX_WATTS = "max_watts"
@@ -228,6 +229,9 @@ CONFIG_SCHEMA = cv.All(
             cv.Optional(CONF_OTA_LIGHT_ID): cv.All(cv.only_on_esp32, cv.use_id(light.AddressableLightState)),
             # Without a splash: the waiting screen's shortest time.
             cv.Optional(CONF_WAITING_MIN_MS, default=3000): cv.positive_int,
+            # Without a client of the API (Home Assistant) for this long, every value Home Assistant gave becomes
+            # "unavailable" (Controller::set_api_connected); 0s: never.
+            cv.Optional(CONF_HA_GRACE, default="5min"): cv.positive_time_period_milliseconds,
             # With the start step of each scene, fixes every random draw: shared with the mirrors.
             cv.Optional(CONF_SEED, default=0x4D5A4C4F): cv.hex_uint32_t,
             # The folder of the icons its types name (icons.py), relative to the YAML's folder: by default the
@@ -390,6 +394,7 @@ async def to_code(config):
     cg.add(var.set_waiting_min_ms(settings["waiting_min_ms"]))
     cg.add(var.set_seed(settings["seed"]))
     cg.add(var.set_e131_universe(settings["e131_universe"]))
+    cg.add(var.set_ha_grace_ms(settings.get("ha_grace_ms", registry.HA_GRACE_MS)))
     cg.add(var.set_full_white_watts(settings["full_white_watts"]))
     cg.add(var.set_power_gamma(settings["power_gamma"]))
     cg.add(var.set_max_watts(settings["max_watts"]))

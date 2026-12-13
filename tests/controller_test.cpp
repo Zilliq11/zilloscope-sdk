@@ -43,6 +43,7 @@ constexpr uint32_t kSplashSteps = 600 / kStepMs;  // the test project's splash (
 
 bool g_splash = true;  // the lifecycle under test: with a splash or without
 ControllerConfig g_power;  // the power estimate's settings under test (full_white_watts, power_gamma, max_watts)
+uint32_t g_ha_grace_ms = ControllerConfig().ha_grace_ms;  // Home Assistant's delay under test
 
 ControllerConfig make_config() {
   ControllerConfig c;
@@ -52,6 +53,7 @@ ControllerConfig make_config() {
   c.full_white_watts = g_power.full_white_watts;
   c.power_gamma = g_power.power_gamma;
   c.max_watts = g_power.max_watts;
+  c.ha_grace_ms = g_ha_grace_ms;
   return c;
 }
 
@@ -652,6 +654,130 @@ void test_time_past_32_bits() {
 // A start without the time: the steps are numbered from the start, then jump to those of the epoch when the time
 // comes. A jump that looks like more than 2^31 steps back (the epoch's steps go round 2^32 every 1.6 days) is a clock
 // jump, not a step from the past: the display leaves its waiting screen. A step a little back still waits.
+// Home Assistant gone (Controller::set_api_connected): without a client of the API for ha_grace_ms, its values become
+// "unavailable" at one step, those set by hand (the simulator page) stay; a client back within the delay changes
+// nothing; Home Assistant back sends its states again.
+void test_ha_loss() {
+  check(ControllerConfig().ha_grace_ms == 300000, "ha: 5 min by default");
+  g_ha_grace_ms = 3300;  // 100 steps, the test shorter
+  const uint32_t grace = 100;
+  const auto text = [](const Device &d, const char *key) { return d.controller.input_values().text(key); };
+  {
+    Device d;
+    d.tick(kStartSteps);
+    d.controller.set_api_connected(true);
+    d.controller.set_input("meteo.condition", "sunny");
+    d.controller.set_input("meteo.temperature", "21.4");
+    d.controller.set_input("meteo.low", "8", InputOrigin::LOCAL);
+    d.tick();
+    check(d.controller.api_connected() && !d.controller.ha_expired(), "ha: connected");
+    d.controller.set_api_connected(false);
+    d.tick();
+    check(!d.controller.api_connected(), "ha: the client gone, from the next step");
+    const uint32_t lost = d.controller.step();
+    const uint32_t revision = d.controller.revision();
+    d.tick(grace - 1);
+    check(text(d, "meteo.condition") == "sunny" && !d.controller.ha_expired() && d.controller.revision() == revision,
+          "ha: the values stay during the delay");
+    d.tick();
+    uint32_t changed = 0;
+    check(d.controller.ha_expired() && text(d, "meteo.condition") == "unavailable" &&
+              text(d, "meteo.temperature") == "unavailable",
+          "ha: after the delay, Home Assistant's values are unavailable");
+    check(d.controller.input_values().changed_step("meteo.condition", changed) && changed == lost + grace &&
+              d.controller.step() == lost + grace,
+          "ha: at one step, the delay's last");
+    check(d.controller.revision() != revision, "ha: the page's state changes (revision)");
+    check(text(d, "meteo.low") == "8", "ha: a value set by hand stays");
+    d.tick(grace);
+    check(text(d, "meteo.condition") == "unavailable", "ha: and stay so");
+
+    // Back: nothing changes until Home Assistant sends its states, then a change from "unavailable" (no previous).
+    d.controller.set_api_connected(true);
+    d.tick();
+    check(!d.controller.ha_expired() && text(d, "meteo.condition") == "unavailable",
+          "ha: back, the values wait for its states");
+    d.controller.set_input("meteo.condition", "sunny");
+    d.tick();
+    check(text(d, "meteo.condition") == "sunny" && d.controller.input_values().previous("meteo.condition") == nullptr,
+          "ha: its states again, a change from unavailable");
+
+    // A value set by hand becomes Home Assistant's when it sends it, and the other way round.
+    d.controller.set_input("meteo.low", "9");
+    d.controller.set_input("meteo.temperature", "20", InputOrigin::LOCAL);
+    d.controller.set_api_connected(false);
+    d.tick(grace + 1);
+    check(text(d, "meteo.low") == "unavailable" && text(d, "meteo.temperature") == "20",
+          "ha: the last origin of a key counts");
+  }
+  {
+    // A client back within the delay: nothing changes, and the delay starts again at the next loss.
+    Device d;
+    d.tick(kStartSteps);
+    d.controller.set_api_connected(true);
+    d.controller.set_input("meteo.condition", "rainy");
+    d.tick();
+    d.controller.set_api_connected(false);
+    d.tick(grace - 10);
+    d.controller.set_api_connected(true);
+    d.tick(2);
+    d.controller.set_api_connected(false);
+    d.tick(grace);
+    check(text(d, "meteo.condition") == "rainy" && !d.controller.ha_expired(),
+          "ha: a client back within the delay changes nothing");
+    d.tick();
+    check(text(d, "meteo.condition") == "unavailable", "ha: the delay counts from the last loss");
+  }
+  {
+    // Never a client (the simulator without Home Assistant): the delay counts from the start, and touches only
+    // Home Assistant's values.
+    Device d;
+    d.controller.set_input("meteo.condition", "cloudy", InputOrigin::LOCAL);
+    d.tick(grace + 2);
+    check(d.controller.ha_expired() && text(d, "meteo.condition") == "cloudy",
+          "ha: without a client from the start, the values set by hand stay");
+  }
+  {
+    // A time jump (clock set, device stalled) shifts the delay as the scenes: it does not end it.
+    Device d;
+    d.tick(kStartSteps);
+    d.controller.set_api_connected(true);
+    d.controller.set_input("meteo.condition", "sunny");
+    d.tick();
+    d.controller.set_api_connected(false);
+    d.tick(10);
+    d.step += grace * 2;
+    d.tick();
+    check(text(d, "meteo.condition") == "sunny", "ha: a time jump does not end the delay");
+    d.tick(grace - 11);
+    check(text(d, "meteo.condition") == "sunny", "ha: the steps run count, not the jump");
+    d.tick();
+    check(text(d, "meteo.condition") == "unavailable", "ha: then the delay ends");
+  }
+  {
+    // ha_grace 0: never.
+    g_ha_grace_ms = 0;
+    Device d;
+    d.tick(kStartSteps);
+    d.controller.set_api_connected(true);
+    d.controller.set_input("meteo.condition", "sunny");
+    d.tick();
+    d.controller.set_api_connected(false);
+    d.tick(grace + 2);
+    check(text(d, "meteo.condition") == "sunny" && !d.controller.ha_expired(), "ha: a delay of 0 never ends");
+    g_ha_grace_ms = 3300;
+  }
+  {
+    // A mirror ignores it: its values come from Home Assistant (the card) or from the device (the page).
+    Device m;
+    m.controller.set_mirror_mode();
+    m.controller.set_input("meteo.condition", "sunny");
+    m.tick(grace + 2);
+    check(text(m, "meteo.condition") == "sunny" && !m.controller.ha_expired(), "ha: a mirror ignores it");
+  }
+  g_ha_grace_ms = ControllerConfig().ha_grace_ms;
+}
+
 void test_time_comes_late() {
   for (const uint32_t target : {0x10000000u, 0xAD000000u}) {  // the jump forward, and seemingly back
     Device device;
@@ -1952,6 +2078,7 @@ int main() {
     test_utc_offset();
     test_time_past_32_bits();
     test_time_comes_late();
+    test_ha_loss();
     test_capabilities();
     test_auto_brightness();
     test_presence_rule();

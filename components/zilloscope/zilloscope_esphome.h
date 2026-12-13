@@ -241,6 +241,7 @@ class ZilloscopeComponent : public Component,
   void set_waiting_min_ms(uint32_t ms) { this->config_.waiting_min_ms = ms; }
   void set_seed(uint32_t seed) { this->config_.seed = seed; }
   void set_e131_universe(uint16_t universe) { this->config_.e131_universe = universe; }
+  void set_ha_grace_ms(uint32_t ms) { this->config_.ha_grace_ms = ms; }
   // A measurement build: the running effect's render times logged every 10 s (tools/measure_effects.py reads them).
   void set_effect_timing(bool on) { this->effect_timing_ = on; }
   void set_max_brightness(uint8_t brightness) { this->config_.max_brightness = brightness; }

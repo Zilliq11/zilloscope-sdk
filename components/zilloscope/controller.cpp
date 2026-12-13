@@ -447,6 +447,7 @@ void Controller::advance_(uint32_t step) {
     effect_since_ += shift;
     current_.since_step += shift;
     changed_at_ += shift;
+    ha_lost_step_ += shift;
     step_ += shift;
     gap = 1;
   }
@@ -652,6 +653,7 @@ void Controller::run_step_(uint32_t step) {
         utc_offset_published_ = clock_.utc_offset_min;
       changed_();
     }
+    advance_ha_();
     advance_capabilities_();
     advance_lifecycle_();
     advance_stream_();
@@ -661,6 +663,28 @@ void Controller::run_step_(uint32_t step) {
     live_recorder_(step_, sensed_, effect_capabilities_.live & present_);
   render_state_();
   in_step_ = false;
+}
+
+// Home Assistant's connection (see set_api_connected). Counted in steps, as everything the device and the simulator
+// must do alike; a time jump (advance_) shifts the step it left at as the scenes.
+void Controller::advance_ha_() {
+  if (api_connected_next_) {
+    api_connected_ = true;
+    ha_lost_set_ = false;
+    ha_expired_ = false;
+    return;
+  }
+  if (api_connected_ || !ha_lost_set_) {
+    api_connected_ = false;
+    ha_lost_set_ = true;
+    ha_lost_step_ = step_;
+  }
+  const uint32_t grace_steps = (config_.ha_grace_ms + kStepMs - 1) / kStepMs;
+  if (ha_expired_ || config_.ha_grace_ms == 0 || step_ - ha_lost_step_ < grace_steps)
+    return;
+  ha_expired_ = true;
+  for (const auto &key : ha_keys_)
+    store_input_(key, "unavailable");
 }
 
 // Stream mode (see controller.h): entered and left with the sources, decided at this step and published with the
