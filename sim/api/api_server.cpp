@@ -873,4 +873,11 @@ int connected_clients() {
   return count;
 }
 
+int subscribed_clients() {
+  int count = 0;
+  for (const auto &c : g_connections)
+    count += c.used && c.states ? 1 : 0;
+  return count;
+}
+
 }  // namespace zsapi

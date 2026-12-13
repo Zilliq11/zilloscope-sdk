@@ -93,5 +93,8 @@ void tick(uint32_t now_ms);
 // mDNS TXT records of _esphomelib._tcp, "key=value" lines.
 std::string mdns_txt();
 int connected_clients();
+// The connections subscribed to the states (Home Assistant; not a log reader), as ESPHome's
+// is_connected(true): what tells the controller whether Home Assistant is there (Controller::set_api_connected).
+int subscribed_clients();
 
 }  // namespace zsapi

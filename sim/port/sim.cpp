@@ -524,7 +524,17 @@ EMSCRIPTEN_KEEPALIVE void zs_tick(double epoch_ms, uint32_t dt_ms) {
   serve_card();
   g_now_ms += dt_ms;
   zsapi::tick(g_now_ms);
+  // Home Assistant's connection, as the device tells it (zilloscope_esphome.cpp): its values become "unavailable"
+  // after ha_grace without it; those of the page (zs_input) stay.
+  g_controller->set_api_connected(zsapi::subscribed_clients() > 0);
+  const bool expired = g_controller->ha_expired();
   g_controller->tick(zilloscope::step_of_epoch_ms(uint64_t(epoch_ms)));
+  // Home Assistant's values gone "unavailable": told as values it sent are (the server's log, the page's mirror and
+  // fields).
+  if (!expired && g_controller->ha_expired())
+    for (const auto &spec : g_controller->inputs())
+      if (g_controller->input_values().text(spec.key) == "unavailable")
+        g_events += "input." + spec.key + "=unavailable\n";
   g_home.update();
   g_live.update();
   g_setup.update();
@@ -566,7 +576,9 @@ EMSCRIPTEN_KEEPALIVE uint32_t zs_frame_seq() { return g_frame_seq; }
 EMSCRIPTEN_KEEPALIVE int zs_width() { return g_controller->canvas().width(); }
 EMSCRIPTEN_KEEPALIVE int zs_height() { return g_controller->canvas().height(); }
 
-EMSCRIPTEN_KEEPALIVE void zs_input(const char *key, const char *value) { g_controller->set_input(key, value); }
+EMSCRIPTEN_KEEPALIVE void zs_input(const char *key, const char *value) {
+  g_controller->set_input(key, value, zilloscope::InputOrigin::LOCAL);
+}
 // Capabilities (capabilities.h): the simulator brings its own, case by case (plans: PLAN-CAPABILITIES); without
 // one, a capability is absent. Its presence and its values come from the page, as a binding gives them on the
 // device. 0 for a name the core does not know.
