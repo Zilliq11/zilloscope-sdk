@@ -385,6 +385,7 @@ def doctor(root: Path = ROOT) -> dict:
     """The toolchain section of tools/doctor.py --json."""
     path = shutil.which("docker")
     version = output([path, "version", "--format", "{{.Server.Version}}"]) if path else None
+    engine = output([path, "version", "--format", "{{.Server.Arch}}"]) if version else None
     system = output([path, "info", "--format", "{{.OperatingSystem}}"]) if version else None
     desktop = bool(system and "Docker Desktop" in system)
     tag = image(root)
@@ -392,5 +393,6 @@ def doctor(root: Path = ROOT) -> dict:
     current = mode()
     return {"mode": current, "docker_only": DOCKER_ONLY, "supported": current == "docker" or not DOCKER_ONLY,
             "docker": {"found": path is not None, "running": version is not None, "version": version,
-                       "desktop": desktop, "host_network": bool(version) and not desktop and sys.platform == "linux"},
+                       "desktop": desktop, "host_network": bool(version) and not desktop and sys.platform == "linux",
+                       "architecture": architecture(engine) if engine else None},
             "image": {"expected": tag, "present": present}}

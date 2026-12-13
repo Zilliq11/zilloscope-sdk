@@ -19,10 +19,15 @@ FROM debian:${DEBIAN}-slim@${DEBIAN_DIGEST}
 ARG EMSDK
 ARG HA_PYTHON
 ARG HA_PYTHON_BUILD
-ARG HA_PYTHON_SHA256
+ARG HA_PYTHON_SHA256_AMD64
+ARG HA_PYTHON_SHA256_ARM64
 ARG NODE
 ARG RUSTUP
-ARG RUSTUP_SHA256
+ARG RUSTUP_SHA256_AMD64
+ARG RUSTUP_SHA256_ARM64
+# Given by Docker (BuildKit): the architecture the image is built for, amd64 or arm64. Each download below takes the
+# file of this architecture, checked against its own checksum.
+ARG TARGETARCH
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
@@ -36,13 +41,14 @@ RUN apt-get update \
 
 # Node.js, the exact version of toolchain.versions, checked against nodejs.org's checksums.
 RUN test -n "$NODE" \
+ && case "$TARGETARCH" in amd64) node=x64;; arm64) node=arm64;; *) echo "unsupported: $TARGETARCH"; exit 1;; esac \
  && cd /tmp \
- && curl -fsSLO "https://nodejs.org/dist/v${NODE}/node-v${NODE}-linux-x64.tar.xz" \
- && curl -fsSL "https://nodejs.org/dist/v${NODE}/SHASUMS256.txt" | grep " node-v${NODE}-linux-x64.tar.xz\$" \
+ && curl -fsSLO "https://nodejs.org/dist/v${NODE}/node-v${NODE}-linux-${node}.tar.xz" \
+ && curl -fsSL "https://nodejs.org/dist/v${NODE}/SHASUMS256.txt" | grep " node-v${NODE}-linux-${node}.tar.xz\$" \
       | sha256sum -c - \
  && mkdir /opt/node \
- && tar -xJf "node-v${NODE}-linux-x64.tar.xz" -C /opt/node --strip-components=1 \
- && rm "node-v${NODE}-linux-x64.tar.xz"
+ && tar -xJf "node-v${NODE}-linux-${node}.tar.xz" -C /opt/node --strip-components=1 \
+ && rm "node-v${NODE}-linux-${node}.tar.xz"
 ENV PATH=/opt/node/bin:$PATH
 
 # Rust as addon/rust-toolchain.toml gives it (version, clippy, rustfmt, the musl target), also the default toolchain.
@@ -50,10 +56,13 @@ ENV PATH=/opt/node/bin:$PATH
 # time.
 ENV RUSTUP_HOME=/opt/rustup
 COPY addon/rust-toolchain.toml /opt/zs-rust/rust-toolchain.toml
-RUN test -n "$RUSTUP" && test -n "$RUSTUP_SHA256" \
- && curl -fsSL -o /tmp/rustup-init \
-      "https://static.rust-lang.org/rustup/archive/${RUSTUP}/x86_64-unknown-linux-gnu/rustup-init" \
- && echo "${RUSTUP_SHA256}  /tmp/rustup-init" | sha256sum -c - \
+RUN case "$TARGETARCH" in \
+      amd64) triple=x86_64-unknown-linux-gnu; sum=$RUSTUP_SHA256_AMD64;; \
+      arm64) triple=aarch64-unknown-linux-gnu; sum=$RUSTUP_SHA256_ARM64;; \
+      *) echo "unsupported: $TARGETARCH"; exit 1;; esac \
+ && test -n "$RUSTUP" && test -n "$sum" \
+ && curl -fsSL -o /tmp/rustup-init "https://static.rust-lang.org/rustup/archive/${RUSTUP}/${triple}/rustup-init" \
+ && echo "${sum}  /tmp/rustup-init" | sha256sum -c - \
  && chmod +x /tmp/rustup-init \
  && CARGO_HOME=/opt/cargo /tmp/rustup-init -y --no-modify-path --profile minimal --default-toolchain none \
  && rm /tmp/rustup-init \
@@ -101,11 +110,15 @@ RUN python3 -m venv /opt/zs-venv \
 # in /opt/python; the venv is requirements_test.txt as requirements_test.lock resolves it, every package checked by
 # its hash.
 COPY integrations/zilloscope-flights/requirements_test.lock /opt/zs-ha-test-requirements.lock
-RUN test -n "$HA_PYTHON" && test -n "$HA_PYTHON_BUILD" && test -n "$HA_PYTHON_SHA256" \
- && archive="cpython-${HA_PYTHON}+${HA_PYTHON_BUILD}-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz" \
+RUN case "$TARGETARCH" in \
+      amd64) machine=x86_64; sum=$HA_PYTHON_SHA256_AMD64;; \
+      arm64) machine=aarch64; sum=$HA_PYTHON_SHA256_ARM64;; \
+      *) echo "unsupported: $TARGETARCH"; exit 1;; esac \
+ && test -n "$HA_PYTHON" && test -n "$HA_PYTHON_BUILD" && test -n "$sum" \
+ && archive="cpython-${HA_PYTHON}+${HA_PYTHON_BUILD}-${machine}-unknown-linux-gnu-install_only_stripped.tar.gz" \
  && curl -fsSL -o "/tmp/${archive}" \
       "https://github.com/astral-sh/python-build-standalone/releases/download/${HA_PYTHON_BUILD}/${archive//+/%2B}" \
- && echo "${HA_PYTHON_SHA256}  /tmp/${archive}" | sha256sum -c - \
+ && echo "${sum}  /tmp/${archive}" | sha256sum -c - \
  && mkdir /opt/python \
  && tar -xzf "/tmp/${archive}" -C /opt/python --strip-components=1 \
  && rm "/tmp/${archive}" \

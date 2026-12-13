@@ -270,3 +270,29 @@ class LocalMode(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DoctorArchitecture(unittest.TestCase):
+    """tools/doctor.py says when Docker runs images of another architecture than the machine's (decision D-A7 of the
+    arm64 plan: no emulated image)."""
+
+    def line(self, engine):
+        from zstool import doctor
+
+        data = {"platform": {"os": "linux", "wsl": False, "arch": "x86_64", "python": "3.12.3"}, "tools": {},
+                "toolchain": {"mode": "docker", "docker": {"found": True, "running": True, "version": "28.4.0",
+                                                           "desktop": False, "host_network": True,
+                                                           "architecture": engine},
+                              "image": {"expected": "zilloscope-toolchain:0123456789ab-amd64", "present": True}},
+                "ha": {"host": "ha", "port": 8123, "reachable": None, "copy": "smb", "copy_methods": ["smb"]},
+                "env": {"file": True, "from_example": [], "unset": []}}
+        return next(line for line in doctor.human(data).splitlines() if line.startswith("toolchain"))
+
+    def test_same_architecture_says_nothing(self):
+        self.assertNotIn("emulated", self.line("amd64"))
+
+    def test_other_architecture_is_said(self):
+        self.assertIn("Docker runs arm64 images, this machine wants amd64", self.line("arm64"))
+
+    def test_docker_architecture_as_docker_names_it(self):
+        self.assertEqual(toolchain.architecture("aarch64"), "arm64")

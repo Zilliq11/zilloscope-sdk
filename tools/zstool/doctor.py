@@ -8,7 +8,7 @@ The JSON form (tools/doctor.py --json) is read by /setup; its shape:
                 where: "local" (this machine), or "image": with ZS_TOOLCHAIN=docker the build tools are the
                 image's, found by this same report run in it; this machine then needs only git, docker, and
                 smbprotocol for the copy method smb
-     "toolchain": {"mode", "docker": {"found", "running", "version", "desktop", "host_network"},
+     "toolchain": {"mode", "docker": {"found", "running", "version", "desktop", "host_network", "architecture"},
                    "image": {"expected", "present"}},
      "ha": {"host", "port", "url", "reachable", "copy_methods", "copy"},   copy: the method ZS_HA_COPY gives;
                                                        url: ZS_HA_URL, or http on port 8123 of ZS_HA_HOST
@@ -275,6 +275,10 @@ def human(data: dict) -> str:
     else:
         engine = (f"Docker {docker['version']}{' (Docker Desktop)' if docker['desktop'] else ''}, image "
                   f"{toolchain_['image']['expected']} {'present' if toolchain_['image']['present'] else 'absent'}")
+        expected = toolchain_["image"]["expected"].rsplit("-", 1)[-1]
+        if docker.get("architecture") and docker["architecture"] != expected:  # a remote or emulated Docker
+            engine += (f"; Docker runs {docker['architecture']} images, this machine wants {expected}: "
+                       "the image would run emulated, slowly (not supported)")
     unsupported = "" if toolchain_.get("supported", True) else " (NOT SUPPORTED on this system: ZS_TOOLCHAIN=docker)"
     lines.append(f"toolchain    {toolchain_['mode']}{unsupported}; {engine}")
     ha = data["ha"]
