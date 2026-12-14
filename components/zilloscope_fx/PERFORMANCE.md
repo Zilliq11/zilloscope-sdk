@@ -17,10 +17,11 @@ has asked for a continuous loop since 2026-12-06, which leaves an effect more ro
 
 Megazillo's ESP32-S3 is faster but draws 12 288 pixels, 14 times the Zillominee's 875: a cost per pixel is paid 14
 times. **1 µs per pixel is 12 ms per frame**: an inner loop gets about 80 cycles per pixel for the whole of a 5 ms
-effect. Its real loop, measured on the board with the panels wired (2026-12-09, HUB75 clock at 16 MHz): the HUB75
-output takes **13.7 ms** a frame (15.4 at worst), whatever the effect (the copy of the frame and its conversion into
-bit planes, in PSRAM, by esp-hub75's fast whole-frame drawing: measured with Megazillo's fork of 0.4.0, merged since
-in esp-hub75 0.4.2; 11.6 ms at 20 MHz, 29 ms with 0.4.0 as released), the core's tick about 3 ms besides the effect, the other components about 1.5 ms (the IMU's
+effect. Its real loop, measured on the board with the panels wired (2026-12-09, HUB75 clock at 16 MHz; the output
+measured again on 2026-12-14 with esp-hub75 0.4.2): the HUB75 output takes **13.7 ms** a frame (16.4 at worst with
+0.4.2, 15.4 with Megazillo's fork), whatever the effect (the copy of the frame and its conversion into bit planes, in
+PSRAM, by esp-hub75's fast whole-frame drawing, from the fork of 0.4.0 and merged in 0.4.2; 11.6 ms at 20 MHz, 29 ms
+with 0.4.0 as released), the core's tick about 3 ms besides the effect, the other components about 1.5 ms (the IMU's
 reading 0.64 ms, 30 times a second), and ESPHome's sleep of 16 ms after each pass is gone. All 26 of its effects
 hold 30 frames a second without a late step, the heaviest (aquarium, full) at 7.7 ms; about 14 ms is left for an
 effect: aim **under 12 ms**, for the margin. The **PSRAM's bandwidth** is the other limit: the DMA reads the

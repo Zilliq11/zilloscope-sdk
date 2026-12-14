@@ -31,9 +31,9 @@ esp32:
     components:
       # ESPHome 2026.11.3 pins esp-hub75 0.3.5, whose framebuffers can only live in internal SRAM; 0.4.0 can put
       # them in PSRAM (8-bit double buffer = 2 x 96 KB). Here, 0.4.2, which draws whole frames in DMA buffer order
-      # (esp-hub75 #201): a frame went to the panels in 13.7 ms instead of 29 at the 16 MHz HUB75 clock (hub75:
-      # below; 11.6 ms at 20 MHz), measured on the board with the same change from Megazillo's fork; the board holds
-      # 30 frames a second. ESPHome logs a "version conflict" warning: expected, until ESPHome moves to 0.4.2.
+      # (esp-hub75 #201, from Megazillo's fork): a frame goes to the panels in 13.7 ms instead of 29 at the 16 MHz
+      # HUB75 clock (16.4 at worst; hub75: below; 11.6 ms at 20 MHz), measured on the board on 2026-12-14, which
+      # holds 30 frames a second. ESPHome logs a "version conflict" warning: expected, until ESPHome moves to 0.4.2.
       - name: esphome/esp-hub75
         source: https://github.com/esphome-libs/esp-hub75.git
         path: components/hub75
