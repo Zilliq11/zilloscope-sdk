@@ -45,16 +45,17 @@ const POOL = new MirrorPool();
 
 /* The modules read again from Home Assistant (refreshMirror), by address, for every card of the page: one read at a
    time, its text's digest, when to read next (1 minute, then twice as long while the file stays the same, up to an
-   hour). A module is imported again only when its text changed, at an address of that version: the browser never
-   lets go of a module it imported, so a new address each minute kept a copy each minute for as long as the page
-   stayed open. */
+   hour). A module is imported again only when its text changed, at an address of that text (its digest): the browser
+   never lets go of a module it imported, so a new address each minute kept a copy each minute for as long as the page
+   stayed open; and an address numbered by a counter of the page named, in the next page, a file its HTTP cache had
+   kept from before the copy (a module read again, the page reloaded, the old module imported again). */
 interface Reread { digest?: number; version: number; at: number; wait: number; reading: boolean }
 const REREAD = new Map<string, Reread>();
 const REREAD_FIRST_MS = 60_000;
 const REREAD_LAST_MS = 3_600_000;
 
 /* FNV-1a: tells a module's file from another */
-function digest(text: string): number {
+export function digest(text: string): number {
   let hash = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
   return hash >>> 0;
@@ -251,8 +252,8 @@ class ZilloscopeCard extends HTMLElement {
     this.loading = url;
     // The browser imports a module once per address. Cards of the same device, module and delay share one instance
     // (POOL); a card with a simulator's test bench runs its own, which the bench changes. A module read again gets
-    // the address of its version (`again`: REREAD's, or a retry's time), the cards of that version share it.
-    const address = again === false ? url : `${url}&r=${again}`;
+    // the address of its text (`again`: the digest REREAD read, or a retry's time), the cards of that text share it.
+    const address = again === false ? url : `${url}&r=${again.toString(16)}`;
     const delay = this.config!.delay;
     const key = this.config!.simulator ? undefined : `${address} ${this.entityId} ${this.notificationId} ${delay}`;
     const loading = key ? POOL.acquire(key, () => Mirror.load(address, delay)) : Mirror.load(address, delay);
@@ -329,9 +330,9 @@ class ZilloscopeCard extends HTMLElement {
         }
       });
     }
-    if (r.version !== this.rereadVersion) {
+    if (r.version !== this.rereadVersion && r.digest !== undefined) {
       this.rereadVersion = r.version;
-      this.loadMirror(header, r.version);
+      this.loadMirror(header, r.digest);
     }
   }
 

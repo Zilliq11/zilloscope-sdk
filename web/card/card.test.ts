@@ -14,6 +14,9 @@ import { MIRROR_ABI } from '../common/mirror';
 import { FakeSocket } from './fake-socket';
 import type { Hass } from './entities';
 
+// The card's module digest (FNV-1a), once the card is loaded below the DOM
+let digest: (text: string) => number;
+
 const window = new Window({ url: 'http://homeassistant.local:8123/' });
 const frames: number[] = [];
 before(async () => {
@@ -26,7 +29,7 @@ before(async () => {
     requestAnimationFrame: () => { frames.push(++next); return next; },
     cancelAnimationFrame: (id: number) => { frames.splice(frames.indexOf(id), 1); },
   });
-  await import('./zilloscope-card');
+  ({ digest } = await import('./zilloscope-card'));
 });
 
 beforeEach(() => {
@@ -163,7 +166,10 @@ test('a module of another fingerprint: read again, imported again only when its 
   };
   await settle();
   assert.match(message(c).textContent!, /built from another configuration or code than the device \(def456\)/);
-  assert.deepEqual(imports(), [`v=def456&abi=${MIRROR_ABI}`, `v=def456&abi=${MIRROR_ABI}&r=1`], 'the module, then once read again (its first text)');
+  // Read again: imported at the address of the text read (its digest), never at a number another page may have used
+  // for an older file the browser still keeps
+  assert.deepEqual(imports(), [`v=def456&abi=${MIRROR_ABI}`, `v=def456&abi=${MIRROR_ABI}&r=${digest(FAKE).toString(16)}`],
+    'the module, then once read again (its first text)');
   for (let minute = 1; minute <= 10; minute++) {
     now += 60_000;
     await settle();
@@ -173,7 +179,8 @@ test('a module of another fingerprint: read again, imported again only when its 
   text = `${FAKE}// copied again\n`;
   now += 8 * 60_000;
   await settle();
-  assert.deepEqual(imports().slice(2), [`v=def456&abi=${MIRROR_ABI}&r=2`], 'a new file: imported again, once');
+  assert.deepEqual(imports().slice(2), [`v=def456&abi=${MIRROR_ABI}&r=${digest(text).toString(16)}`],
+    'a new file: imported again, once, at the address of its text');
 });
 
 test('a live effect: said to the relay while the mirror draws it, its messages to the mirror, kept for a new one', () => {
