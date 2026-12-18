@@ -117,7 +117,18 @@ binary_sensor:
     name: Status
     entity_category: diagnostic
 
+# The memory left: the E1.31 ring (zilloscope_esphome.h) takes about 20 KB of internal RAM on a board without PSRAM.
+debug:
+  update_interval: 60s
+
 sensor:
+  - platform: debug
+    free:
+      name: Free heap
+      entity_category: diagnostic
+    block:
+      name: Largest free block
+      entity_category: diagnostic
   - platform: wifi_signal
     name: WiFi signal
     update_interval: 30s
