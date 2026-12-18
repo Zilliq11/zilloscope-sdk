@@ -9,6 +9,7 @@
 // sim/port/sim.cpp. Kept after ESPHome's e131 gained source arbitration (esphome/esphome#23329): the device and
 // the simulator parse and arbitrate with the same code.
 // Display steps are numbered from the epoch (types.h): the time source gives the epoch, millis() the fraction.
+#include <atomic>
 #include <deque>
 #include <functional>
 #include <memory>
@@ -55,6 +56,8 @@
 #include "controller.h"
 #include "core_entities.h"
 #include "registry.h"
+
+struct pbuf;  // lwIP's (zilloscope_esphome.cpp, ESP32)
 
 namespace esphome::zilloscope_esphome {
 
@@ -241,6 +244,10 @@ class ZilloscopeComponent : public Component,
   void set_waiting_min_ms(uint32_t ms) { this->config_.waiting_min_ms = ms; }
   void set_seed(uint32_t seed) { this->config_.seed = seed; }
   void set_e131_universe(uint16_t universe) { this->config_.e131_universe = universe; }
+#ifdef USE_ESP32
+  // A datagram of the E1.31 port, from lwIP's raw API in the network stack's task: queued for the loop, then freed.
+  void e131_take_(struct pbuf *datagram);
+#endif
   void set_ha_grace_ms(uint32_t ms) { this->config_.ha_grace_ms = ms; }
   // A measurement build: the running effect's render times logged every 10 s (tools/measure_effects.py reads them).
   void set_effect_timing(bool on) { this->effect_timing_ = on; }
@@ -316,12 +323,31 @@ class ZilloscopeComponent : public Component,
   };
   std::vector<SetupDefault> setup_defaults_;
   PreferencesSettingsStore settings_store_;
+  // The datagrams of the E1.31 port, for the loop. A frame's universes come in one burst (73 for 192 x 64, every
+  // 33 ms): read from a socket once per loop, all but about 6 were lost, the network stack keeping no more (seen on
+  // Megazillo, 2026-12-18); read by a task of their own, lwIP's queue of the socket (64 at most) still lost some.
+  // On the ESP32, lwIP's raw API hands each datagram to e131_take_, in the network stack's task, which copies it
+  // into a ring (one writer, that task; one reader, the loop). Elsewhere the loop reads a socket itself.
+  bool e131_listening_() const;
+#ifdef USE_ESP32
+  static void e131_open_(void *self);  // in the network stack's task (tcpip_callback)
+  static constexpr size_t kE131SlotSize = 640;  // an E1.31 data packet is at most 638 bytes; larger ones are not data
+  std::unique_ptr<uint8_t[]> e131_slots_;       // e131_slot_count_ x kE131SlotSize (PSRAM from 16 KB, when there is some)
+  std::unique_ptr<uint16_t[]> e131_lengths_;
+  size_t e131_slot_count_{0};
+  std::atomic<bool> e131_bound_{false};
+  std::atomic<uint32_t> e131_head_{0};     // datagrams queued since the start (the network stack's task)
+  std::atomic<uint32_t> e131_tail_{0};     // datagrams taken since the start (the loop)
+  std::atomic<uint32_t> e131_dropped_{0};  // received but not queued: the ring was full
+#else
   std::unique_ptr<socket::UDPSocket> e131_socket_;
-  uint8_t e131_buffer_[1460];  // one datagram (an E1.31 data packet is at most 638 bytes)
-  uint32_t e131_datagrams_{0};  // read from the E1.31 port since the start
+  uint32_t e131_dropped_{0};
+#endif
+  uint32_t e131_datagrams_{0};  // taken from the E1.31 port since the start
   struct E131Report {
     uint32_t ms{0};
     uint32_t datagrams{0};
+    uint32_t dropped{0};
     uint32_t packets{0};
     uint32_t missing{0};
     uint32_t late{0};

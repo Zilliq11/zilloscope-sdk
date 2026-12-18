@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <cstdio>
 #include <cstring>
+#include <new>
 #include <sys/time.h>
 
 #include "esphome/core/hal.h"
@@ -18,6 +19,11 @@
 #ifdef USE_ZILLOSCOPE_OTA_LIGHT
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
+#endif
+#ifdef USE_ESP32
+#include <lwip/pbuf.h>
+#include <lwip/tcpip.h>
+#include <lwip/udp.h>
 #endif
 #ifdef USE_ZILLOSCOPE_REMOTE_ICONS
 #include <esp_heap_caps.h>
@@ -474,6 +480,77 @@ uint32_t ZilloscopeComponent::current_step_() {
   return ::zilloscope::step_of_epoch_ms(this->epoch_ms_);
 }
 
+#ifdef USE_ESP32
+// lwIP's raw API: the datagram, as the network stack's task receives it.
+static void e131_received(void *self, struct udp_pcb *, struct pbuf *datagram, const ip_addr_t *, u16_t) {
+  static_cast<ZilloscopeComponent *>(self)->e131_take_(datagram);
+}
+
+void ZilloscopeComponent::setup_e131_() {
+  // Four frames of every universe, and a little more: the loop takes them all at each tick, but may be held up
+  // (two frames overflowed on Megazillo, now and then).
+  this->e131_slot_count_ = size_t(4 * this->controller_->e131_universe_count() + 8);
+  this->e131_slots_.reset(new (std::nothrow) uint8_t[this->e131_slot_count_ * kE131SlotSize]);
+  this->e131_lengths_.reset(new (std::nothrow) uint16_t[this->e131_slot_count_]);
+  if (!this->e131_slots_ || !this->e131_lengths_ || tcpip_callback(&ZilloscopeComponent::e131_open_, this) != ERR_OK) {
+    ESP_LOGW(TAG, "E1.31: could not listen on UDP %u (%u slots)", (unsigned) ::zilloscope::kE131Port,
+             (unsigned) this->e131_slot_count_);
+    this->e131_slots_.reset();
+    this->e131_lengths_.reset();
+  }
+}
+
+void ZilloscopeComponent::e131_open_(void *self) {
+  auto *component = static_cast<ZilloscopeComponent *>(self);
+#if LWIP_IPV6
+  struct udp_pcb *pcb = udp_new_ip_type(IPADDR_TYPE_ANY);
+#else
+  struct udp_pcb *pcb = udp_new();
+#endif
+  if (pcb == nullptr || udp_bind(pcb, IP_ANY_TYPE, ::zilloscope::kE131Port) != ERR_OK) {
+    ESP_LOGW(TAG, "E1.31: could not listen on UDP %u", (unsigned) ::zilloscope::kE131Port);
+    if (pcb != nullptr)
+      udp_remove(pcb);
+    return;
+  }
+  udp_recv(pcb, &e131_received, component);
+  component->e131_bound_.store(true, std::memory_order_release);
+}
+
+// Copied into the next slot unless the ring is full (the loop held up); a datagram too long for a data packet
+// (universe discovery, another protocol) is left out, the controller would ignore it.
+void ZilloscopeComponent::e131_take_(struct pbuf *datagram) {
+  const size_t length = datagram->tot_len;
+  const uint32_t head = this->e131_head_.load(std::memory_order_relaxed);
+  if (length >= kE131SlotSize) {
+  } else if (head - this->e131_tail_.load(std::memory_order_acquire) >= this->e131_slot_count_) {
+    this->e131_dropped_.fetch_add(1, std::memory_order_relaxed);
+  } else {
+    const size_t slot = head % this->e131_slot_count_;
+    pbuf_copy_partial(datagram, this->e131_slots_.get() + slot * kE131SlotSize, uint16_t(length), 0);
+    this->e131_lengths_[slot] = uint16_t(length);
+    this->e131_head_.store(head + 1, std::memory_order_release);
+  }
+  pbuf_free(datagram);
+}
+
+bool ZilloscopeComponent::e131_listening_() const { return this->e131_bound_.load(std::memory_order_acquire); }
+
+// Every queued datagram, at each loop: a frame is one packet per 170 lights (73 for 192 x 64).
+void ZilloscopeComponent::read_e131_() {
+  if (!this->e131_slots_)
+    return;
+  const size_t count = this->e131_slot_count_;
+  uint32_t tail = this->e131_tail_.load(std::memory_order_relaxed);
+  const uint32_t head = this->e131_head_.load(std::memory_order_acquire);
+  for (; tail != head; tail++) {
+    this->e131_datagrams_++;
+    this->controller_->e131(this->e131_slots_.get() + (tail % count) * kE131SlotSize, this->e131_lengths_[tail % count]);
+  }
+  this->e131_tail_.store(tail, std::memory_order_release);
+  this->report_e131_();
+}
+#else
 void ZilloscopeComponent::setup_e131_() {
   this->e131_socket_ = socket::socket_ip_udp(IPPROTO_IP);
   if (!this->e131_socket_) {
@@ -492,18 +569,21 @@ void ZilloscopeComponent::setup_e131_() {
   }
 }
 
-// Every queued datagram, at each loop: a frame is one packet per 170 lights (73 for 192 x 64), and the network stack
-// keeps only a few.
+bool ZilloscopeComponent::e131_listening_() const { return this->e131_socket_ != nullptr; }
+
+// Every queued datagram, at each loop.
 void ZilloscopeComponent::read_e131_() {
   if (!this->e131_socket_)
     return;
+  uint8_t buffer[1460];
   ssize_t length;
-  while ((length = this->e131_socket_->read(this->e131_buffer_, sizeof(this->e131_buffer_))) > 0) {
+  while ((length = this->e131_socket_->read(buffer, sizeof(buffer))) > 0) {
     this->e131_datagrams_++;
-    this->controller_->e131(this->e131_buffer_, size_t(length));
+    this->controller_->e131(buffer, size_t(length));
   }
   this->report_e131_();
 }
+#endif
 
 // effect_timing: counts the loop's ticks (a tick that moves more than one step catches up steps it missed: the
 // image stutters), and every 10 s logs them with the render times of the running effect, or of the mode shown
@@ -537,6 +617,11 @@ void ZilloscopeComponent::report_e131_() {
   if (now - this->e131_report_.ms < 10000)
     return;
   const uint32_t datagrams = this->e131_datagrams_;
+#ifdef USE_ESP32
+  const uint32_t dropped = this->e131_dropped_.load(std::memory_order_relaxed);
+#else
+  const uint32_t dropped = this->e131_dropped_;
+#endif
   const uint32_t packets = this->controller_->e131_packets();
   const ::zilloscope::E131Counts counts = this->controller_->e131_counts();
   E131Report &last = this->e131_report_;
@@ -547,11 +632,12 @@ void ZilloscopeComponent::report_e131_() {
     const uint32_t late = counts.late - last.late;
     const uint32_t lost = missing > late ? missing - late : 0;
     const uint32_t expected = shown + lost;
-    ESP_LOGI(TAG, "E1.31: %.0f datagrams/s, %.0f shown/s, lost %u (%.2f %%), late %u, over %.0f s",
+    ESP_LOGI(TAG, "E1.31: %.0f datagrams/s, %.0f shown/s, lost %u (%.2f %%), late %u, ring full %u, over %.0f s",
              (datagrams - last.datagrams) / seconds, shown / seconds, (unsigned) lost,
-             expected > 0 ? 100.0f * float(lost) / float(expected) : 0.0f, (unsigned) late, seconds);
+             expected > 0 ? 100.0f * float(lost) / float(expected) : 0.0f, (unsigned) late,
+             (unsigned) (dropped - last.dropped), seconds);
   }
-  last = E131Report{now, datagrams, packets, counts.missing, counts.late};
+  last = E131Report{now, datagrams, dropped, packets, counts.missing, counts.late};
 }
 
 // The capabilities as their bindings last gave them: the controller takes them at the start of the step.
@@ -627,7 +713,7 @@ void ZilloscopeComponent::dump_config() {
                 this->brightness_writer_ ? "" : " (not applied: the display has no brightness control)",
                 (unsigned) ::zilloscope::kE131Port, (unsigned) this->controller_->e131_first_universe(),
                 (unsigned) (this->controller_->e131_first_universe() + this->controller_->e131_universe_count() - 1),
-                this->e131_socket_ ? "" : " (not listening)");
+                this->e131_listening_() ? "" : " (not listening)");
 }
 
 void ZilloscopeComponent::call_(const char *service, const ::zilloscope::ServiceArgs &args) {
