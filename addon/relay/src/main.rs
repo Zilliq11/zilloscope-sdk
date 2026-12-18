@@ -7,7 +7,9 @@
 //! - forwards the shown source's packets, unicast, to the display's targets (the device; its simulator), renumbered
 //!   from the device's own universe, their termination packets included, and at most one packet per second and
 //!   universe of each source kept out: the display then knows, as the relay does, the source that takes over at a
-//!   handoff, and stays in its stream mode across it;
+//!   handoff, and stays in its stream mode across it; spread over each frame's time rather than in the burst a
+//!   sender makes of a frame (a display on Wi-Fi drops packets of a burst: 73 at once for 192 x 64), at most
+//!   `max_fps` frames of all the display's universes a second, the excess dropped;
 //! - assembles each display's frames and serves them over WebSocket (/ws/<display>, /ws for the first) to the Home
 //!   Assistant cards (`relay:` option), which cannot receive UDP: a JSON hello `{"t":"relay","name","width",
 //!   "height","active"}` at connection and at each start or end of a stream, then each frame as raw RGB (width x height x 3
@@ -86,6 +88,11 @@ const MAX_PAGES_LOGGED: usize = 16;
 const REFUSED_LOG_EVERY: Duration = Duration::from_secs(60);
 /// A source kept out is forwarded at most this often per universe.
 const KEPT_OUT_FORWARD_MS: u32 = 1000;
+/// Pacing of the packets to a display's targets: a frame's packets spread over this share of a frame's time
+/// (max_fps), one packet at a time, a few at once when the timer is late; at most this many frames waiting.
+const PACE_SHARE: f64 = 0.8;
+const PACE_SLACK: Duration = Duration::from_millis(2);
+const PACE_FRAMES: usize = 4;
 /// Sources remembered per display (the oldest heard is forgotten), and forgotten after this silence.
 const MAX_SOURCES: usize = 64;
 const SOURCE_FORGOTTEN: Duration = Duration::from_secs(60);
@@ -119,6 +126,7 @@ struct Source {
 struct Stats {
     packets: u64,   // shown
     forwarded: u64, // datagrams sent to the targets
+    overflow: u64,  // datagrams not sent: more than the pacing lets through (a sender above max_fps)
     kept_out: u64,  // E1.31 of our universes that the arbitration did not show
     frames: u64,
 }
@@ -210,6 +218,10 @@ impl Lane {
         }
     }
 
+    fn universes(&self) -> usize {
+        usize::from(self.last_universe - self.display.universe) + 1
+    }
+
     fn hello(&self, active: bool) -> String {
         json!({"t": "relay", "name": self.display.name, "width": self.display.width, "height": self.display.height,
             "active": active})
@@ -297,7 +309,14 @@ async fn main() {
         names.join(" ")
     ));
 
-    tokio::spawn(receive(shared.clone(), udp, out));
+    let out = Arc::new(out);
+    let mut pacers = Vec::new();
+    for index in 0..shared.lanes.len() {
+        let (sender, packets) = tokio::sync::mpsc::channel(PACE_FRAMES * shared.lanes[index].universes());
+        pacers.push(sender);
+        tokio::spawn(pace(shared.clone(), index, packets, out.clone()));
+    }
+    tokio::spawn(receive(shared.clone(), udp, pacers));
     for index in 0..shared.lanes.len() {
         tokio::spawn(serve_frames(shared.clone(), index));
         tokio::spawn(paint::run(shared.clone(), index));
@@ -436,7 +455,13 @@ fn bind_udp(shared: &Shared) -> std::io::Result<UdpSocket> {
     Ok(udp)
 }
 
-async fn receive(shared: Arc<Shared>, udp: UdpSocket, out: UdpSocket) {
+/// A packet for a display's targets, queued for its pacer.
+struct Outgoing {
+    packet: Vec<u8>,
+    destinations: Vec<(usize, SocketAddr)>, // target index, address
+}
+
+async fn receive(shared: Arc<Shared>, udp: UdpSocket, pacers: Vec<tokio::sync::mpsc::Sender<Outgoing>>) {
     let mut buffer = [0u8; 1500];
     let mut renumbered = Vec::with_capacity(1500);
     let mut destinations: Vec<(usize, SocketAddr)> = Vec::new(); // target index, address
@@ -453,10 +478,42 @@ async fn receive(shared: Arc<Shared>, udp: UdpSocket, out: UdpSocket) {
         else {
             continue;
         };
-        let lane = &shared.lanes[index];
-        let display = &lane.display;
+        if destinations.is_empty() {
+            continue;
+        }
+        let queued = pacers[index].try_send(Outgoing { packet: outgoing.to_vec(), destinations: destinations.clone() });
+        if queued.is_err() {
+            shared.lanes[index].inner.lock().unwrap().stats.overflow += 1;
+        }
+    }
+}
+
+/// The time between two packets to a display: a frame of all its universes in PACE_SHARE of a frame's time.
+fn pace_interval(max_fps: u32, universes: usize) -> Duration {
+    Duration::from_secs_f64(PACE_SHARE / (f64::from(max_fps) * universes.max(1) as f64))
+}
+
+/// Sends a display's packets, in order, one every pace_interval: a frame's burst is spread over the frame's time.
+/// A timer late by up to PACE_SLACK is caught up (a few packets at once); a longer silence starts afresh.
+async fn pace(
+    shared: Arc<Shared>,
+    index: usize,
+    mut packets: tokio::sync::mpsc::Receiver<Outgoing>,
+    out: Arc<UdpSocket>,
+) {
+    let lane = &shared.lanes[index];
+    let interval = pace_interval(shared.config.max_fps, lane.universes());
+    let mut next = tokio::time::Instant::now();
+    while let Some(Outgoing { packet, destinations }) = packets.recv().await {
+        let now = tokio::time::Instant::now();
+        if now > next + PACE_SLACK {
+            next = now;
+        } else if next > now {
+            tokio::time::sleep_until(next).await;
+        }
+        next += interval;
         for &(target, destination) in &destinations {
-            let sent = out.send_to(outgoing, destination).await;
+            let sent = out.send_to(&packet, destination).await;
             let mut inner = lane.inner.lock().unwrap();
             if sent.is_ok() {
                 inner.stats.forwarded += 1;
@@ -464,7 +521,7 @@ async fn receive(shared: Arc<Shared>, udp: UdpSocket, out: UdpSocket) {
             if let Some(target) = inner.targets.get_mut(target)
                 && let Some(line) = send_outcome(target, sent.err())
             {
-                log(&format!("{}: {line}", display.name));
+                log(&format!("{}: {line}", lane.display.name));
             }
         }
     }
@@ -958,6 +1015,7 @@ fn lane_status(shared: &Shared, lane: &Lane) -> serde_json::Value {
         "frames_per_second": inner.rate.fps,
         "packets": inner.stats.packets,
         "forwarded": inner.stats.forwarded,
+        "overflow": inner.stats.overflow,
         "kept_out": inner.stats.kept_out,
         "sources": inner.sources.iter().map(|(cid, s)| json!({
             "cid": hex(cid),
@@ -994,6 +1052,15 @@ mod tests {
             Message::Binary(frame.clone()),
             "an older card: the frame alone"
         );
+    }
+
+    #[test]
+    fn pace_spreads_a_frame_over_most_of_its_time() {
+        // Megazillo: 73 universes at 30 fps, a packet every 365 us, the frame sent in 26.7 ms of its 33.3
+        let interval = pace_interval(30, 73);
+        assert_eq!(interval.as_micros(), 365);
+        assert!((interval * 73).as_secs_f64() < 1.0 / 30.0);
+        assert_eq!(pace_interval(30, 0), pace_interval(30, 1));
     }
 
     #[tokio::test]
