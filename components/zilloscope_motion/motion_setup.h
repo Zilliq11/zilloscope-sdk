@@ -31,10 +31,15 @@ class MotionProcedure : public SetupProcedure {
   // The numbers of the steps
   static constexpr uint32_t kUprightSteps = 60;  // ~2 s
   static constexpr uint32_t kTiltedSteps = 30;   // ~1 s
+  static constexpr uint32_t kSetDownSteps = 30;  // ~1 s: set down after the tilt, before the taps
   static constexpr float kStill = 0.06f;         // g: the readings of a still display stay within this
   static constexpr float kMinTap = 0.15f;        // g: the weakest jolt counted as a tap
   static constexpr uint32_t kTapGap = 9;         // steps (~300 ms) between two taps
   static constexpr int kTaps = 3;
+  // A jolt is one of the taps only if it reaches this share of the strongest: a small shake while tapping (the hand
+  // on the table, the frame ringing) is not the weakest tap
+  static constexpr float kTapShare = 0.4f;
+  static constexpr int kMaxJolts = 16;  // the jolts kept on the taps step
 
   MotionProcedure();
   const SetupInfo &info() const override { return info_; }
@@ -62,9 +67,11 @@ class MotionProcedure : public SetupProcedure {
   SetupInfo info_;
   Window window_;
   float upright_[3]{}, tilted_[3]{};
-  bool upright_done_{false}, tilted_done_{false};
+  bool upright_done_{false}, tilted_done_{false}, set_down_done_{false};
   float noise_{0}, weakest_{0}, tilt_cos_{1};
   int taps_{0};
+  float jolts_[kMaxJolts]{};
+  int jolt_count_{0};
   uint32_t last_tap_step_{0};
   float rotation_[9]{1, 0, 0, 0, 1, 0, 0, 0, 1};
   bool rotated_{false};

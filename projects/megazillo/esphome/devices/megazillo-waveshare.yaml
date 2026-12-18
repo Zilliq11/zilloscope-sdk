@@ -217,6 +217,7 @@ motion:
 zilloscope_motion:
   motion_id: imu
   tap_threshold: 0.5g
+  speaker_id: board_speaker   # its sound shakes the frame as hard as a tap: no tap while it plays
   present:
     name: IMU
 

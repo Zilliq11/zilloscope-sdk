@@ -166,16 +166,40 @@ void test_procedure() {
                                                                      lead.live.at("tilt") + ")");
   lead.run(1, tilted, MotionProcedure::kTiltedSteps);
   check(lead.procedure.ready(1) && lead.live.at("tilt") == "10", "procedure: tilted 10 degrees, still for 1 s");
+  // Set down: the jolts of setting it down are not taps (no step counts them); still for 1 s, then NEXT
+  lead.run(2, moved, 1, 0.9f);
+  lead.run(2, upright, 1, 0.7f);
+  lead.run(2, tilted, MotionProcedure::kSetDownSteps - 5);
+  check(!lead.procedure.ready(2), "procedure: set down, not yet still for 1 s");
+  lead.run(2, tilted, 5);
+  check(lead.procedure.ready(2) && lead.live.at("still") == "1.0", "procedure: set down and still for 1 s");
   // Taps: the noise at rest (0.04 g) is not one; three taps, apart; one too soon after another is the same tap
-  lead.run(2, tilted, 5, 0.05f);
-  lead.run(2, tilted, 1, 0.8f);
-  lead.run(2, tilted, 2, 0.6f);  // the same knock ringing
-  lead.run(2, tilted, MotionProcedure::kTapGap, 0);
-  lead.run(2, tilted, 1, 0.5f);
-  lead.run(2, tilted, MotionProcedure::kTapGap, 0);
-  check(!lead.procedure.ready(2) && lead.live.at("taps") == "2", "procedure: two taps (" + lead.live.at("taps") + ")");
-  lead.run(2, tilted, 1, 0.9f);
-  check(lead.procedure.ready(2) && lead.live.at("weakest") == "0.50", "procedure: three taps, the weakest 0.5 g");
+  lead.run(3, tilted, 5, 0.05f);
+  lead.run(3, tilted, 1, 0.8f);
+  lead.run(3, tilted, 2, 0.6f);  // the same knock ringing
+  lead.run(3, tilted, MotionProcedure::kTapGap, 0);
+  lead.run(3, tilted, 1, 0.5f);
+  lead.run(3, tilted, MotionProcedure::kTapGap, 0);
+  check(!lead.procedure.ready(3) && lead.live.at("taps") == "2", "procedure: two taps (" + lead.live.at("taps") + ")");
+  lead.run(3, tilted, 1, 0.9f);
+  check(lead.procedure.ready(3) && lead.live.at("weakest") == "0.50", "procedure: three taps, the weakest 0.5 g");
+  {
+    // A small shake among the taps (0.2 g, under 40 % of the strongest) is not the weakest tap
+    Lead shaken(2, 30);
+    shaken.run(0, upright, MotionProcedure::kUprightSteps, 0.02f);
+    shaken.run(1, tilted, MotionProcedure::kTiltedSteps);
+    shaken.run(2, tilted, MotionProcedure::kSetDownSteps);
+    const float jolts[] = {0.2f, 0.9f, 0.18f, 0.7f};
+    for (float jolt : jolts) {
+      shaken.run(3, tilted, 1, jolt);
+      shaken.run(3, tilted, MotionProcedure::kTapGap, 0);
+    }
+    check(!shaken.procedure.ready(3) && shaken.live.at("taps") == "2",
+          "procedure: the small shakes are not taps (" + shaken.live.at("taps") + ")");
+    shaken.run(3, tilted, 1, 0.8f);
+    check(shaken.procedure.ready(3) && shaken.live.at("weakest") == "0.70",
+          "procedure: three taps, the weakest 0.7 g (" + shaken.live.at("weakest") + ")");
+  }
   const SetupValues result = lead.procedure.result();
   check(result.at("tap_threshold") == "0.270", "procedure: the threshold halfway between 0.04 and 0.5 g (" +
                                                    result.at("tap_threshold") + ")");

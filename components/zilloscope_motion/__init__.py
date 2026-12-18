@@ -7,6 +7,7 @@ seen if a reading falls in it (50 ms or less). Device only: in the hardware YAML
     zilloscope_motion:
       motion_id: imu
       tap_threshold: 0.5g
+      speaker_id: board_speaker   # optional: no tap while this speaker plays (its sound shakes the frame)
 
 Its setup assistant (motion_setup.h, the display page's Setup tab) measures a rotation (the IMU's axes to the
 display's, a board mounted askew or upside down) and the tap threshold; calibration: keeps them in the YAML, as the
@@ -18,7 +19,7 @@ page gives the line (they then survive an erase of the flash), and setup_state: 
         name: Motion setup
 """
 import esphome.codegen as cg
-from esphome.components import motion
+from esphome.components import motion, speaker
 from esphome.components.zilloscope import capability, zilloscope_ns
 import esphome.config_validation as cv
 
@@ -27,6 +28,7 @@ DEPENDENCIES = ["zilloscope", "motion"]
 
 CONF_MOTION_ID = "motion_id"
 CONF_TAP_THRESHOLD = "tap_threshold"
+CONF_SPEAKER_ID = "speaker_id"
 
 
 def _acceleration(value):
@@ -79,6 +81,7 @@ CONFIG_SCHEMA = capability.binding_schema(
     {
         cv.Required(CONF_MOTION_ID): cv.use_id(motion.MotionComponent),
         cv.Optional(CONF_TAP_THRESHOLD, default=0.5): _acceleration,
+        cv.Optional(CONF_SPEAKER_ID): cv.use_id(speaker.Speaker),
     },
     calibration={"rotation": _rotation, CONF_TAP_THRESHOLD: _acceleration},
 )
@@ -89,3 +92,5 @@ async def to_code(config):
     var = await capability.register_binding(config, "motion")
     cg.add(var.set_motion(await cg.get_variable(config[CONF_MOTION_ID])))
     cg.add(var.set_tap_threshold(config[CONF_TAP_THRESHOLD]))
+    if CONF_SPEAKER_ID in config:
+        cg.add(var.set_speaker(await cg.get_variable(config[CONF_SPEAKER_ID])))

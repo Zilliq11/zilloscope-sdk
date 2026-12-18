@@ -1279,6 +1279,8 @@ void test_corrected() {
   c.set_sensed(sensed);
   device.tick(MotionProcedure::kTiltedSteps + 1);
   check(c.setup_next(), "corrected: tilted");
+  device.tick(MotionProcedure::kSetDownSteps + 1);
+  check(c.setup_next(), "corrected: set down");
   device.tick();
   check(c.setup_live().at("noise") == "0.07", "corrected: the strongest jolt of a step, the noise at rest (" +
                                                   c.setup_live().at("noise") + ")");

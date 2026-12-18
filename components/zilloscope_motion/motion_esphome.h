@@ -1,9 +1,13 @@
 #pragma once
 // Binding of the motion capability (__init__.py): the acceleration of ESPHome's motion component, and the taps on the
-// frame, counted here from it.
+// frame, counted here from it. With speaker_id, none is counted while that speaker plays and shortly after: its sound
+// shakes the frame as hard as a tap.
 #include <cmath>
 
 #include "esphome/components/motion/motion_component.h"
+#ifdef USE_SPEAKER
+#include "esphome/components/speaker/speaker.h"
+#endif
 #include "esphome/core/hal.h"
 #include "esphome/core/log.h"
 
@@ -17,18 +21,38 @@ class MotionBinding : public CapabilityBinding {
   MotionBinding() : CapabilityBinding(::zilloscope::Capability::MOTION) {}
   void set_motion(motion::MotionComponent *motion) { this->motion_ = motion; }
   void set_tap_threshold(float g) { this->tap_threshold_ = g; }
+#ifdef USE_SPEAKER
+  void set_speaker(speaker::Speaker *speaker) { this->speaker_ = speaker; }
+#endif
   void setup() override {
     this->motion_->add_listener([this](const motion::MotionData &data) { this->update_(data); });
   }
   void dump_config() override {
-    ESP_LOGCONFIG("zilloscope.motion", "Capability motion: ESPHome's motion component, taps above %.2f g, %u so far",
-                  this->tap_threshold_, unsigned(this->sensed_().taps));
+    ESP_LOGCONFIG("zilloscope.motion", "Capability motion: ESPHome's motion component, taps above %.2f g%s, %u so far",
+                  this->threshold_(), this->quiet_source_(), unsigned(this->sensed_().taps));
   }
 
  protected:
   // A tap stands out of the gravity, which moves slowly: the readings' mean over about a quarter of a second
   static constexpr float kGravityWeight = 0.2f;
   static constexpr uint32_t kTapGapMs = 300;  // one knock rings a while: a single tap
+  static constexpr uint32_t kSpeakerHoldMs = 300;  // after the speaker stops: its buffer drains, the frame settles
+
+  // Whether the speaker plays (or did, kSpeakerHoldMs ago at most): no tap is counted then
+  bool speaker_busy_(uint32_t now) {
+#ifdef USE_SPEAKER
+    if (this->speaker_ != nullptr && !this->speaker_->is_stopped())
+      this->speaker_ms_ = now, this->speaker_seen_ = true;
+#endif
+    return this->speaker_seen_ && now - this->speaker_ms_ < kSpeakerHoldMs;
+  }
+  const char *quiet_source_() const {
+#ifdef USE_SPEAKER
+    if (this->speaker_ != nullptr)
+      return ", none while the speaker plays";
+#endif
+    return "";
+  }
 
   void update_(const motion::MotionData &data) {
     const float *a = data.acceleration;
@@ -42,7 +66,8 @@ class MotionBinding : public CapabilityBinding {
         const float jolt = std::sqrt(dx * dx + dy * dy + dz * dz);
         this->parent_->raw_peak("motion.jolt", jolt);  // what the setup assistant measures (motion_setup.h)
         const uint32_t now = millis();
-        if (jolt >= this->threshold_() && now - this->last_tap_ms_ >= kTapGapMs) {
+        const bool speaker_busy = this->speaker_busy_(now);  // at each reading: the hold counts from its last one
+        if (jolt >= this->threshold_() && now - this->last_tap_ms_ >= kTapGapMs && !speaker_busy) {
           this->last_tap_ms_ = now;
           sensed.taps++;
           ESP_LOGD("zilloscope.motion", "Tap (%u)", unsigned(sensed.taps));
@@ -73,6 +98,11 @@ class MotionBinding : public CapabilityBinding {
   float gravity_[3]{0, 0, 0};
   bool gravity_known_{false};
   uint32_t last_tap_ms_{0};
+#ifdef USE_SPEAKER
+  speaker::Speaker *speaker_{nullptr};
+#endif
+  uint32_t speaker_ms_{0};      // when the speaker was last seen playing
+  bool speaker_seen_{false};
 };
 
 }  // namespace esphome::zilloscope_esphome

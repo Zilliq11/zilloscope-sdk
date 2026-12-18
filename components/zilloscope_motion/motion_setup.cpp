@@ -110,18 +110,24 @@ MotionProcedure::MotionProcedure() : tap_threshold_(std::nanf("")) {
   SetupStepInfo tilted;
   tilted.instruction = "TILT IT A LITTLE TO THE RIGHT, KEEP IT STILL";
   tilted.values = {{"still", "Still", "s"}, {"tilt", "Tilt", "°"}};
+  // Setting the display down after the tilt jolts it like taps: the taps are counted only once it is down and the
+  // user says so (NEXT)
+  SetupStepInfo set_down;
+  set_down.instruction = "SET IT DOWN, KEEP IT STILL, THEN NEXT";
+  set_down.values = {{"still", "Still", "s"}};
   SetupStepInfo taps;
   taps.instruction = "TAP THE FRAME 3 TIMES";
   taps.values = {{"taps", "Taps", ""}, {"weakest", "Weakest", "g"}, {"noise", "Noise at rest", "g"}};
-  info_.steps = {upright, tilted, taps};
+  info_.steps = {upright, tilted, set_down, taps};
 }
 
 void MotionProcedure::begin(const StepContext &) {
   window_ = Window();
-  upright_done_ = tilted_done_ = false;
+  upright_done_ = tilted_done_ = set_down_done_ = false;
   noise_ = weakest_ = 0;
   tilt_cos_ = 1;
   taps_ = 0;
+  jolt_count_ = 0;
   last_tap_step_ = 0;
 }
 
@@ -134,17 +140,47 @@ void MotionProcedure::on_step(size_t index, const StepContext &context, SetupVal
     if (found != context.peaks->end())
       jolt = found->second;
   }
-  if (index == 2) {
+  if (index == 3) {
     // Taps: a jolt clearly above the noise, apart from the one before
-    if (present && taps_ < kTaps && jolt >= std::fmax(kMinTap, 3 * noise_) &&
-        (taps_ == 0 || context.step - last_tap_step_ >= kTapGap)) {
-      weakest_ = taps_ == 0 ? jolt : std::fmin(weakest_, jolt);
-      taps_++;
+    if (present && taps_ < kTaps && jolt_count_ < kMaxJolts && jolt >= std::fmax(kMinTap, 3 * noise_) &&
+        (jolt_count_ == 0 || context.step - last_tap_step_ >= kTapGap)) {
+      jolts_[jolt_count_++] = jolt;
       last_tap_step_ = context.step;
+      // The taps: the jolts within kTapShare of the strongest; the weakest of them sets the threshold
+      float strongest = 0;
+      for (int i = 0; i < jolt_count_; i++)
+        strongest = std::fmax(strongest, jolts_[i]);
+      taps_ = 0;
+      for (int i = 0; i < jolt_count_; i++)
+        if (jolts_[i] >= kTapShare * strongest) {
+          weakest_ = taps_ == 0 ? jolts_[i] : std::fmin(weakest_, jolts_[i]);
+          taps_++;
+        }
     }
     live["taps"] = std::to_string(taps_);
     live["weakest"] = taps_ ? number(weakest_, "%.2f") : "-";
     live["noise"] = number(noise_, "%.2f");
+    return;
+  }
+  if (index == 2) {
+    // Set down: still for a second, whatever the pose
+    if (!present) {
+      window_ = Window();
+    } else if (!set_down_done_) {
+      window_.add(a);
+      bool still = true;
+      for (int i = 0; i < 3; i++)
+        still = still && window_.high[i] - window_.low[i] <= kStill;
+      if (!still) {
+        window_ = Window();
+        window_.add(a);
+      }
+      if (window_.count >= kSetDownSteps) {
+        set_down_done_ = true;
+        window_ = Window();
+      }
+    }
+    live["still"] = number(float(set_down_done_ ? kSetDownSteps : window_.count) * kStepMs / 1000.0f, "%.1f");
     return;
   }
   const bool done = index == 0 ? upright_done_ : tilted_done_;
@@ -197,7 +233,7 @@ void MotionProcedure::on_step(size_t index, const StepContext &context, SetupVal
 }
 
 bool MotionProcedure::ready(size_t index) const {
-  return index == 0 ? upright_done_ : index == 1 ? tilted_done_ : taps_ >= kTaps;
+  return index == 0 ? upright_done_ : index == 1 ? tilted_done_ : index == 2 ? set_down_done_ : taps_ >= kTaps;
 }
 
 SetupValues MotionProcedure::result() const {
