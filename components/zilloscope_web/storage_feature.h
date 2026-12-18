@@ -18,8 +18,8 @@
 //               the display's size (width x height RGB bytes, rows from the top) follows in DATA messages; kept on
 //               the default volume, with an id no volume has. Or, after the name, an icon: kind u8 (1), length u32
 //               (its file's bytes, kMaxIconFile at most), volume (text; empty: the default one): its file follows
-//               in DATA messages, its name an icon's ([a-z0-9_]); kept beside the other icons of that name (the
-//               newest is the one shown)
+//               in DATA messages, its name an icon's ([a-z0-9_]); once kept, it replaces the icon of that name on
+//               its volume (one file per icon)
 //   DATA    35  client -> device: offset u32, then bytes (in order, from 0)
 //   NEXT    36  device -> client: the offset u32 expected next, after SAVE and each DATA (the client sends one DATA at
 //               a time: the device queues few messages); the whole length once kept, then ITEMS to every client
