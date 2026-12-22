@@ -14,6 +14,8 @@ On the Zillominee, in its real loop, an effect's render of **8 ms** never missed
 **16 ms** about 20 %, **24 ms** all of them (about 13 frames per second instead of 30). Aim under **8 ms** there.
 These were measured while ESPHome's loop still slept 16 ms after each pass (its `loop_interval`); the core's binding
 has asked for a continuous loop since 2026-12-06, which leaves an effect more room: to measure again.
+Its three `life` (integers and tables, 875 cells), measured there on 2026-12-22: colonies 0.9 ms, mandala 0.7,
+machines 0.9, 4.5 at worst, one late step out of about 2 100.
 
 Megazillo's ESP32-S3 is faster but draws 12 288 pixels, 14 times the Zillominee's 875: a cost per pixel is paid 14
 times. **1 µs per pixel is 12 ms per frame**: an inner loop gets about 80 cycles per pixel for the whole of a 5 ms
