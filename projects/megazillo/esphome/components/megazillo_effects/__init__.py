@@ -88,6 +88,13 @@ _effect("life", cv.Schema({
     cv.Optional("speed"): cv.float_range(0.25, 2),
 }))
 
+# plumber: a platform game that plays by itself, a new level every 48 s, four worlds in turn (day, cave, forest,
+# castle). hud (the coins and the time, on by default). speed: pace of the whole scene, 1 = as designed.
+_effect("plumber", cv.Schema({
+    cv.Optional("hud"): cv.boolean,
+    cv.Optional("speed"): registry.SPEED,
+}))
+
 # sweep: a bar of light sweeping across the display and back.
 # speed: pace of the sweep, 1 = one way and back in 4 s.
 _effect("sweep", cv.Schema({cv.Optional("speed"): registry.SPEED}))

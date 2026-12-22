@@ -75,6 +75,7 @@ EFFECT_ICONS = {
     "life": "mdi:bacteria",
     "life_mandala": "mdi:flower",
     "life_machines": "mdi:grid",
+    "plumber": "mdi:gamepad-variant",
 }
 
 

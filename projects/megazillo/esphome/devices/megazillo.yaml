@@ -214,3 +214,4 @@ zilloscope_effects:
   - life: { name: life }                  # the Game of Life, five colonies that take land from each other
   - life: { name: life_mandala, style: mandala }        # a kaleidoscope: seeds with two mirrors
   - life: { name: life_machines, style: machines }      # its famous patterns: guns, spaceships, pulsars
+  - plumber: { name: plumber }            # a platform game that plays by itself, four worlds in turn
