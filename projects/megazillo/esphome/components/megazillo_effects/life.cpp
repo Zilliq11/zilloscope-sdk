@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstring>
 
+#include "../zilloscope_fx/life_patterns.h"
 #include "cycles.h"
 
 namespace megazillo {
@@ -12,6 +13,7 @@ namespace megazillo {
 using namespace zilloscope;
 using fx::Life;
 using fx::load4;
+using namespace fx::life_patterns;
 
 namespace {
 
@@ -27,48 +29,9 @@ constexpr int kSweep = kChapter - 75;       // the ring of light clears the boar
 constexpr int kMargin = 16, kColumns = kWidth / 2, kRows = kHeight / 2;
 constexpr int kBoardWidth = kColumns + 2 * kMargin, kBoardHeight = kRows + 2 * kMargin;
 
-template<int N> constexpr Life::Pattern pattern(const char *const (&rows)[N]) { return {rows, N}; }
-
-constexpr const char *kGlider[] = {".#.", "..#", "###"};
-constexpr const char *kRPentomino[] = {".##", "##.", ".#."};
-constexpr const char *kLightShip[] = {".#..#", "#....", "#...#", "####."};  // the ships fly to the left
-constexpr const char *kMiddleShip[] = {"...#..", ".#...#", "#.....", "#....#", "#####."};
-constexpr const char *kHeavyShip[] = {"...##..", ".#....#", "#......", "#.....#", "######."};
-constexpr const char *kGun[] = {  // Gosper's: a glider every 30 generations
-    "........................#...........", "......................#.#...........",
-    "............##......##............##", "...........#...#....##............##",
-    "##........#.....#...##..............", "##........#...#.##....#.#...........",
-    "..........#.....#.......#...........", "...........#...#....................",
-    "............##......................"};
-constexpr const char *kPulsar[] = {"..###...###..", ".............", "#....#.#....#", "#....#.#....#", "#....#.#....#",
-                                   "..###...###..", ".............", "..###...###..", "#....#.#....#", "#....#.#....#",
-                                   "#....#.#....#", ".............", "..###...###.."};
-constexpr const char *kPentadecathlon[] = {"..#....#..", "##.####.##", "..#....#.."};
-constexpr const char *kZillo[] = {"##### ### #     #      ### ", "    #  #  #     #     #   #", "   #   #  #     #     #   #",
-                                  "  #    #  #     #     #   #", " #     #  #     #     #   #", "#      #  #     #     #   #",
-                                  "##### ### ##### #####  ### "};
-
 constexpr int kTribes = 5;
 constexpr Rgb kColors[kTribes] = {Rgb(255, 30, 90), Rgb(0, 190, 255), Rgb(255, 165, 0), Rgb(140, 60, 255),
                                   Rgb(30, 230, 110)};
-
-// The four scenes' colours, from the end of a trail to a birth; a cell that lives on rests at 0.59.
-std::vector<uint8_t> palette_of(uint32_t scene) {
-  switch (scene) {
-    case 0:
-      return fx::gradient({{0, 0, 0, 0}, {0.11f, 18, 3, 58}, {0.31f, 96, 8, 140}, {0.59f, 230, 16, 90},
-                           {0.8f, 255, 130, 10}, {1, 255, 246, 215}}, 256);
-    case 1:
-      return fx::gradient({{0, 0, 0, 0}, {0.11f, 0, 8, 44}, {0.31f, 0, 46, 140}, {0.59f, 0, 150, 215},
-                           {0.8f, 60, 240, 190}, {1, 240, 255, 250}}, 256);
-    case 2:
-      return fx::gradient({{0, 0, 0, 0}, {0.11f, 22, 0, 40}, {0.31f, 20, 50, 110}, {0.59f, 10, 185, 110},
-                           {0.8f, 190, 245, 60}, {1, 255, 255, 225}}, 256);
-    default:
-      return fx::gradient({{0, 0, 0, 0}, {0.11f, 8, 6, 50}, {0.31f, 60, 20, 150}, {0.59f, 235, 40, 90},
-                           {0.8f, 255, 150, 70}, {1, 255, 240, 210}}, 256);
-  }
-}
 
 }  // namespace
 
@@ -175,7 +138,7 @@ void LifeEffect::begin_machines_() {
   life_.reset(kBoardWidth, kBoardHeight, false, false);
   light_.reset(kBoardWidth, kBoardHeight, 0.95f);
   const uint32_t scene = scene_();
-  palette_ = palette_of(scene);
+  palette_ = fx::life_palette(int(scene));
   const auto put = [this](const Life::Pattern &p, int x, int y, bool flip = false) {
     life_.stamp(p, x + kMargin, y + kMargin, flip);
   };

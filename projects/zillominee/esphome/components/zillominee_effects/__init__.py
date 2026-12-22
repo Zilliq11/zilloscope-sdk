@@ -1,6 +1,6 @@
 """Effects of the Zillominee (35 x 25), ported from its original firmware and registered in the zilloscope registry:
 fire, aquarium (in place of the bubbles), sapin, snow, aliens, aurora,
-matrix, plasma, warp, sunset and bricks."""
+matrix, plasma, warp, sunset, bricks and life."""
 import esphome.config_validation as cv
 from esphome.components.zilloscope import registry
 
@@ -70,6 +70,16 @@ _effect(
     "bricks",
     cv.Schema({
         cv.Optional("style"): cv.one_of("classic", "duel", "pictures", lower=True),
+        cv.Optional("speed"): registry.SPEED,
+    }),
+)
+
+# life: Conway's Game of Life, a new board every 15 s. style: colonies (three colours that take land from each other, the
+# default), mandala (a rosette) or machines (the famous patterns, four scenes in turn).
+_effect(
+    "life",
+    cv.Schema({
+        cv.Optional("style"): cv.one_of("colonies", "mandala", "machines", lower=True),
         cv.Optional("speed"): registry.SPEED,
     }),
 )

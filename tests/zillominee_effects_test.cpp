@@ -2,7 +2,7 @@
 // - fire against the original (display_effect.h, DisplayFireEffect), copied below as it was: the same frames at every
 //   step of the first minutes, through the two-hour swing and after days;
 // - matrix's origin style against the original (DisplayMatrixEffect), copied below: the same frames for hours;
-// - aquarium, sapin, snow, aliens, aurora, warp, sunset and the styles of matrix, plasma and bricks are stateless: a
+// - aquarium, sapin, snow, aliens, aurora, warp, sunset and the styles of matrix, plasma, bricks and life are stateless: a
 //   frame drawn alone, at any time, is the one drawn after all the frames before it.
 #include <algorithm>
 #include <cstdint>
@@ -17,6 +17,7 @@
 #include "../projects/zillominee/esphome/components/zillominee_effects/bricks.h"
 #include "../projects/zillominee/esphome/components/zillominee_effects/fire.h"
 #include "../projects/zillominee/esphome/components/zillominee_effects/kit.h"
+#include "../projects/zillominee/esphome/components/zillominee_effects/life.h"
 #include "../projects/zillominee/esphome/components/zillominee_effects/matrix.h"
 #include "../projects/zillominee/esphome/components/zillominee_effects/plasma.h"
 #include "../projects/zillominee/esphome/components/zillominee_effects/sapin.h"
@@ -291,6 +292,10 @@ int main() {
     return zillominee::SunsetEffect({{"cycle", "true"}, {"background", "city"}, {"foreground", "sea"}});
   });
 
+  stateless("life", [] { return zillominee::LifeEffect({}); }, 35);
+  stateless("life mandala", [] { return zillominee::LifeEffect({{"style", "mandala"}}); }, 35);
+  stateless("life machines", [] { return zillominee::LifeEffect({{"style", "machines"}}); }, 35);
+  stateless("life speed 4", [] { return zillominee::LifeEffect({{"speed", "4"}}); }, 35);
   stateless("bricks", [] { return zillominee::BricksEffect({}); }, 35);
   stateless("bricks duel", [] { return zillominee::BricksEffect({{"style", "duel"}}); }, 35);
   stateless("bricks pictures", [] { return zillominee::BricksEffect({{"style", "pictures"}}); }, 35);

@@ -29,6 +29,8 @@ class Life {
   void step();
   // Kills the cells nearer than `radius` to the middle of the board.
   void clear(float radius);
+  // Kills the cells of a rectangle, cut at the board's edges.
+  void clear(int x, int y, int width, int height);
   // Whether no cell lives in the rectangle (the board's edges touching).
   bool empty(int x, int y, int width, int height) const;
 
@@ -55,8 +57,9 @@ class LifeLight {
  public:
   static constexpr int kRest = 150;
 
-  // trail: what a trail keeps of its light at each step (0.9 short, 0.95 long).
-  void reset(int width, int height, float trail);
+  // trail: what a trail keeps of its light at each step (0.9 short, 0.95 long). softness: 0 for clean cells (a birth is
+  // white at once, a dead cell dark at once, its trail short), 1 for a light that swells and fades slowly.
+  void reset(int width, int height, float trail, float softness = 0.5f);
   // A step. fading: the trails go out quickly (the end of a scene).
   void tick(const Life &life, bool fading = false);
   // A ring of light around the middle of the board.
@@ -78,6 +81,10 @@ class LifeLight {
   std::vector<uint8_t> next_;  // the light after a step, by the cell's life and age (its bits 0 to 2), then its light
   uint8_t fade_[256]{};
 };
+
+// Four palettes of 256 colours (RGB) for that light, from the end of a trail to a birth: embers (0), water (1), moss (2),
+// dusk (3).
+std::vector<uint8_t> life_palette(int n);
 
 }  // namespace fx
 }  // namespace zilloscope

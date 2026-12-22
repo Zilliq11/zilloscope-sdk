@@ -85,9 +85,9 @@ WITNESSES = [
      "projects/megazillo/tests/witness/flights-alone/megazillo.witness"),
     ("zillominee", "projects/zillominee/esphome/devices/zillominee.yaml",
      "projects/zillominee/tests/witness/scenario.txt", "projects/zillominee/tests/witness/zillominee.witness"),
-    # Its tiles mode (its view zillominee_tiles).
-    ("zillominee", "projects/zillominee/esphome/devices/zillominee.yaml",
-     "projects/zillominee/tests/witness/tiles.txt", "projects/zillominee/tests/witness/zillominee-tiles.witness"),
+    # The tiles mode (its view zillominee_tiles), which its device leaves out.
+    ("zillominee_tiles", "projects/zillominee/tests/witness/tiles/zillominee.yaml",
+     "projects/zillominee/tests/witness/tiles.txt", "projects/zillominee/tests/witness/tiles/zillominee.witness"),
     # Its media mode (its view zillominee_media).
     ("zillominee", "projects/zillominee/esphome/devices/zillominee.yaml",
      "projects/zillominee/tests/witness/media.txt", "projects/zillominee/tests/witness/zillominee-media.witness"),

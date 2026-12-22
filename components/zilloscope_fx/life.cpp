@@ -142,7 +142,14 @@ void Life::clear(float radius) {
   }
 }
 
-void LifeLight::reset(int width, int height, float trail) {
+void Life::clear(int x, int y, int width, int height) {
+  const int right = std::min(x + width, width_), bottom = std::min(y + height, height_);
+  for (int j = std::max(y, 0); j < bottom; j++)
+    for (int i = std::max(x, 0); i < right; i++)
+      cells_[size_t(j * width_ + i)] &= 0xF0;
+}
+
+void LifeLight::reset(int width, int height, float trail, float softness) {
   width_ = width;
   height_ = height;
   light_.assign(size_t(width * height), 0);
@@ -152,16 +159,18 @@ void LifeLight::reset(int width, int height, float trail) {
   line_.assign(words + 3, 0);
   begin_halo();
   next_.assign(8 * 256, 0);
+  const float hard = 1 - softness;
+  const float highest = 82 * hard + 255 * softness, rise = hard + 0.45f * softness, cooling = 14 * hard + 2.5f * softness;
   for (int v = 0; v < 256; v++) {
     const float light = float(v);
     // A trail: at once below the light of a living cell, then slowly, and out before it is a mere stain.
-    const float q = std::min(168.5f, light);
-    const float dead = q > 70 ? q * trail : (q * trail + q - 0.5f) / 2;
+    const float q = std::min(highest, light);
+    const float dead = q > 70 ? q * trail : q * trail * hard + (q - 0.5f) * softness;
     fade_[v] = uint8_t(round_js(std::max(0.0f, light * 0.84f - 1)));
     for (int cell = 0; cell < 8; cell++) {
-      float next = dead < 8 ? 0 : dead;
+      float next = dead < 16 * hard ? 0 : dead;
       if (cell & 1)
-        next = (cell >> 1) < 2 ? light + (255 - light) * 0.725f : std::max(float(kRest), light - 8.25f);
+        next = float(cell >> 1) < 1 + softness ? light + (255 - light) * rise : std::max(float(kRest), light - cooling);
       next_[size_t(cell * 256 + v)] = uint8_t(round_js(next));
     }
   }
@@ -278,6 +287,23 @@ const uint8_t *LifeLight::halo(int y) {
     }
   }
   return reinterpret_cast<const uint8_t *>(soft_.data());
+}
+
+std::vector<uint8_t> life_palette(int n) {
+  switch (n) {
+    case 0:
+      return gradient({{0, 0, 0, 0}, {0.11f, 18, 3, 58}, {0.31f, 96, 8, 140}, {0.59f, 230, 16, 90},
+                           {0.8f, 255, 130, 10}, {1, 255, 246, 215}}, 256);
+    case 1:
+      return gradient({{0, 0, 0, 0}, {0.11f, 0, 8, 44}, {0.31f, 0, 46, 140}, {0.59f, 0, 150, 215},
+                           {0.8f, 60, 240, 190}, {1, 240, 255, 250}}, 256);
+    case 2:
+      return gradient({{0, 0, 0, 0}, {0.11f, 22, 0, 40}, {0.31f, 20, 50, 110}, {0.59f, 10, 185, 110},
+                           {0.8f, 190, 245, 60}, {1, 255, 255, 225}}, 256);
+    default:
+      return gradient({{0, 0, 0, 0}, {0.11f, 8, 6, 50}, {0.31f, 60, 20, 150}, {0.59f, 235, 40, 90},
+                           {0.8f, 255, 150, 70}, {1, 255, 240, 210}}, 256);
+  }
 }
 
 }  // namespace fx

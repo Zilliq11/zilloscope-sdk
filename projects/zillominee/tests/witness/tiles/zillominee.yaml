@@ -1,0 +1,98 @@
+# The Zillominee's tiles mode, for the pixel witness (tests/witness_test.cpp, tools/run_tests.py): the device's YAML has
+# it no more, to spare its flash (decision of 2026-12-22). Not a device: only its configuration is generated.
+external_components:
+  - source: { type: local, path: ../../../../../components }  # the core
+  - source: { type: local, path: ../../../esphome/components }  # zillominee_screens, zillominee_effects
+
+zilloscope:
+  project: zillominee
+  display_id: matrix
+  time_id: ha_time
+  width: 35
+  height: 25
+  icons_dir: ../../../assets/icons
+  default_mode: time
+  screens:
+    splash: zillominee_splash
+    waiting: zillominee_waiting
+    notification: { type: zillominee_notification, style: banner }
+    ota: zillominee_ota
+    stream_waiting: zillominee_stream_waiting
+    stream_remote: zillominee_stream_remote
+    offline: { type: zillominee_offline, style: mast }
+
+zilloscope_mode:
+  - platform: zilloscope_mode_clock
+    name: time
+    view: { type: zillominee_clock, style: digital }
+  # Home Assistant values in turn (components/zilloscope_mode_tiles/tiles_config.py), each with its icon of
+  # ../../../assets/icons/ at 8 x 8, one value at a time (an item of two rows shows them in turn). The YouTube and GitHub
+  # entities are those of Home Assistant's integrations, not installed yet: their items are skipped until they are.
+  # The print's item is shown while the U1 prints or pauses, the stove's while it has an alarm.
+  - platform: zilloscope_mode_tiles
+    name: tiles
+    view: zillominee_tiles
+    items:
+      - label: YouTube
+        entity_id: sensor.youtube_views
+        icon: youtube_views_8.gif
+        unit: views
+        format: { compact: true, locale: fr }  # 1,23M: the width holds five HUD_5 characters
+      - label: GitHub
+        entity_id: sensor.github_stars
+        icon: github_stars_8.gif
+        unit: stars
+      - label: Claude
+        icon: claude_usage_8.gif
+        rows:
+          - label: Session
+            entity_id: sensor.claude_usage_session
+            format: { decimals: 0, suffix: "%" }
+            on_change: count
+            style: gauge
+            min: 0
+            max: 100
+            thresholds: [ { above: 70, color: "#ff9000" }, { above: 90, color: "#ff2020" } ]
+            detail: { entity_id: sensor.claude_reset_session, format: { countdown: true, duration: units } }
+          - label: Week
+            entity_id: sensor.claude_usage_semaine
+            format: { decimals: 0, suffix: "%" }
+            on_change: count
+            style: gauge
+            min: 0
+            max: 100
+            thresholds: [ { above: 70, color: "#ff9000" }, { above: 90, color: "#ff2020" } ]
+            detail: { entity_id: sensor.claude_reset_semaine, format: { countdown: true, duration: units } }
+      - label: U1 printing
+        icon: print_progress_8.gif
+        show_if: { entity_id: sensor.u1_state, states: [printing, paused] }
+        rows:  # the percentage only: the layers (often more than 100) do not fit
+          - label: Progress
+            entity_id: sensor.u1_progress
+            format: { decimals: 0, suffix: "%" }
+            style: gauge
+            min: 0
+            max: 100
+            color: "#00aaff"
+            detail: { entity_id: sensor.u1_time_left, format: { duration: units } }
+      # The pellet stove's alarm, shown only while it has one (its integration publishes "none" otherwise), in red.
+      - label: Stove
+        icon: stove_alarm_8.gif
+        show_if:
+          entity_id: sensor.poele_salon_alarmes
+          states: [smoke_probe_failure, smoke_overtemperature, extractor_malfunction, failed_ignition, no_pellets,
+                   lack_of_pressure, thermal_safety, open_pellet_compartment]
+        rows:
+          - label: Stove
+            entity_id: sensor.poele_salon_alarmes
+            color: "#ff2020"
+            on_change: flash
+            states:
+              smoke_probe_failure: SMOKE PROBE
+              smoke_overtemperature: SMOKE HOT
+              extractor_malfunction: EXTRACTOR
+              failed_ignition: IGNITION
+              no_pellets: NO PELLETS
+              lack_of_pressure: PRESSURE
+              thermal_safety: OVERHEAT
+              open_pellet_compartment: HATCH OPEN
