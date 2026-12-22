@@ -22,6 +22,8 @@ __pycache__/
 /projects/*/docs/mockups.md
 /projects/*/docs/mockups/
 /upstream/
+# A machine's own version of a source file, taken by the build when it is there (__has_include)
+*.local.h
 # GIFs of the effects, recorded from the simulator to show around (record.ts, make_gif.py)
 /projects/*/gifs/
 # The .gitignore ESPHome writes next to a YAML it compiles (its rules are above)
