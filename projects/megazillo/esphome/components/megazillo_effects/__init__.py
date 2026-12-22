@@ -71,6 +71,14 @@ _effect("aquarium", cv.Schema({
 # required: without it, the unavailable screen). count: how many, 34 by default.
 _effect("marbles", cv.Schema({cv.Optional("count"): cv.int_range(4, 80)}), extensions={"motion": registry.REQUIRED})
 
+# bricks: a brick breaker that plays by itself, a new wall every 45 s. style: classic (a paddle at the bottom, the
+# default), duel (two paddles at the sides, the wall between them) or pictures (the wall is a picture in small bricks).
+# speed: pace of the whole scene, 1 = as designed.
+_effect("bricks", cv.Schema({
+    cv.Optional("style"): cv.one_of("classic", "duel", "pictures", lower=True),
+    cv.Optional("speed"): registry.SPEED,
+}))
+
 # sweep: a bar of light sweeping across the display and back.
 # speed: pace of the sweep, 1 = one way and back in 4 s.
 _effect("sweep", cv.Schema({cv.Optional("speed"): registry.SPEED}))

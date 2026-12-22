@@ -69,6 +69,9 @@ EFFECT_ICONS = {
     "fire_fine": "mdi:fire-circle",
     "fire_coarse": "mdi:campfire",
     "marbles": "mdi:billiards",
+    "bricks": "mdi:wall",
+    "bricks_duel": "mdi:table-tennis",
+    "bricks_pictures": "mdi:puzzle",
 }
 
 

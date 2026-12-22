@@ -23,7 +23,8 @@ measured again on 2026-12-14 with esp-hub75 0.4.2): the HUB75 output takes **13.
 PSRAM, by esp-hub75's fast whole-frame drawing, from the fork of 0.4.0 and merged in 0.4.2; 11.6 ms at 20 MHz, 29 ms
 with 0.4.0 as released), the core's tick about 3 ms besides the effect, the other components about 1.5 ms (the IMU's
 reading 0.64 ms, 30 times a second), and ESPHome's sleep of 16 ms after each pass is gone. All 26 of its effects
-hold 30 frames a second without a late step, the heaviest (aquarium, full) at 7.7 ms; about 14 ms is left for an
+hold 30 frames a second without a late step, the heaviest (aquarium, full) at 7.7 ms (the three `bricks`, added and
+measured on 2026-12-22: 1.6 to 1.7 ms, 4.8 at worst, no late step); about 14 ms is left for an
 effect: aim **under 12 ms**, for the margin. The **PSRAM's bandwidth** is the other limit: the DMA reads the
 framebuffers from PSRAM at every refresh, and at a 20 MHz HUB75 clock (96 refreshes a second) an effect that also
 works the PSRAM hard (the plasmas, bubbles) starved it: the LCD peripheral stopped and the panels stayed dark until

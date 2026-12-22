@@ -208,3 +208,6 @@ zilloscope_effects:
   - fire: { name: fire_fine, block: 1 }    # 1 x 1 cells
   - fire: { name: fire_coarse, block: 4 }  # 4 x 4 cells
   - marbles: { name: marbles }            # rolls with the tilt, jumps at a tap (motion)
+  - bricks: { name: bricks }              # a brick breaker that plays by itself
+  - bricks: { name: bricks_duel, style: duel }          # two paddles, the wall between them
+  - bricks: { name: bricks_pictures, style: pictures }  # the wall is a picture

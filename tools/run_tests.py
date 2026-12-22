@@ -9,7 +9,7 @@ Zillominee's effects (fire against its original, aquarium stateless); the web ch
 with the messages they share with the page and the relay (tests/web-channel/vectors.txt, and the JSON payloads of
 payloads.txt next to it); the paint
 operations (tests/paint/vectors.txt); the drawing kit (text decoding, alignment and clipping, colours, sine,
-generator, gradient); the core's contracts (tests/contracts_test.cpp: the text of a value by a format,
+generator, gradient); the brick breaker of the kit (every level cleared in time); the core's contracts (tests/contracts_test.cpp: the text of a value by a format,
 tests/format/vectors.txt), natively and built to WebAssembly in build/wasm/ (Emscripten, run by Node); the pixel witnesses and the late mirror of each project (--record-witness rewrites the
 witnesses after a deliberate change). Then the add-on's Rust tests (cargo test in addon/: the relay, its web channel
 client against the same shared messages, the messages it exchanges with the cards and its gallery's list
