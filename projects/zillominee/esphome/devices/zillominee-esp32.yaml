@@ -100,11 +100,11 @@ zilloscope:
   ota_light_id: matrix_leds  # the OTA screen during an update (pushed from a task, the loop being blocked)
   brightness_number: !remove
 
-# The page's home tab: its brightness is the light's too; the display live there, by its mirror module embedded in the
-# firmware (built at compile time: needs Emscripten).
+# The page's home tab: its brightness is the light's too. Without the display live there (mirror: true embeds its mirror
+# module): 123 KB of the ESP32's flash, for more effects; the Home Assistant card has its own module.
 zilloscope_web:
   brightness_light: matrix_leds
-  mirror: true
+  mirror: false
   # The add-on's gallery of the display (its gallery option), for the paint tab: images shared by every browser.
   gallery: http://homeassistant.local:8771/gallery/zillominee
   # Images kept on the display itself: 512 KB of LittleFS (about 120 drawings), taken from the two app partitions
