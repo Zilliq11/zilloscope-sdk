@@ -115,8 +115,10 @@ void picture_wall(BrickGame &game, uint32_t level) {
   const int x = (kWidth - 2 * int(std::strlen(rows[0]))) / 2;
   for (int j = 0; j < 6; j++)
     for (int i = 0; rows[j][i]; i++)
-      if (rows[j][i] != ' ')
-        game.add_brick(x + i * 2, 1 + j * 2, 2, 2, shade(picture_color(rows[j][i]), (i + j) % 2 ? 158 : 243));
+      if (rows[j][i] != ' ') {
+        const bool dark = (i + j) % 2 && rows[j][i] != 'w';  // the whites (eyes, spots) all alike
+        game.add_brick(x + i * 2, 1 + j * 2, 2, 2, shade(picture_color(rows[j][i]), dark ? 158 : 243));
+      }
 }
 
 // ---- the drawing ----
