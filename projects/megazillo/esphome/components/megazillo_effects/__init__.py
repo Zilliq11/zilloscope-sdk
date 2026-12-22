@@ -79,6 +79,15 @@ _effect("bricks", cv.Schema({
     cv.Optional("speed"): registry.SPEED,
 }))
 
+# life: Conway's Game of Life, a new board every 22 s. style: colonies (five colours that meet and take land from each
+# other, the default), mandala (a kaleidoscope: seeds with two mirrors) or machines (glider guns, ZILLO dissolving,
+# spaceships and pulsars, in turn). speed: pace of the whole scene, 1 = as designed; at most 2, as its steps cost each
+# time (twice as many per frame at 2).
+_effect("life", cv.Schema({
+    cv.Optional("style"): cv.one_of("colonies", "mandala", "machines", lower=True),
+    cv.Optional("speed"): cv.float_range(0.25, 2),
+}))
+
 # sweep: a bar of light sweeping across the display and back.
 # speed: pace of the sweep, 1 = one way and back in 4 s.
 _effect("sweep", cv.Schema({cv.Optional("speed"): registry.SPEED}))

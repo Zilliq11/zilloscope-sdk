@@ -61,7 +61,7 @@ if(NOT EMSCRIPTEN)
   # Native tests of the shared code (tools/run_tests.py).
   foreach(test e131 controller stream_mode zillominee_effects live_effects web_protocol home_feature live_feature setup_feature
                motion_setup mic_setup light_setup rtc_setup speaker_setup sd_setup
-               storage_feature file_image_store settings_store paint paint_mode gfx brick_game contracts tiles media flights image_decoder)
+               storage_feature file_image_store settings_store paint paint_mode gfx brick_game life contracts tiles media flights image_decoder)
     add_executable(zs_${test}_test tests/${test}_test.cpp)
     target_link_libraries(zs_${test}_test PRIVATE zs_projects zs_logic)
     target_include_directories(zs_${test}_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
@@ -95,6 +95,7 @@ if(NOT EMSCRIPTEN)
   add_test(NAME paint_mode COMMAND zs_paint_mode_test ${ZS_CHANNEL})
   add_test(NAME gfx COMMAND zs_gfx_test)
   add_test(NAME brick_game COMMAND zs_brick_game_test)
+  add_test(NAME life COMMAND zs_life_test)
   add_test(NAME tiles COMMAND zs_tiles_test)
   add_test(NAME media COMMAND zs_media_test)
   add_test(NAME flights COMMAND zs_flights_test)

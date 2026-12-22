@@ -211,3 +211,6 @@ zilloscope_effects:
   - bricks: { name: bricks }              # a brick breaker that plays by itself
   - bricks: { name: bricks_duel, style: duel }          # two paddles, the wall between them
   - bricks: { name: bricks_pictures, style: pictures }  # the wall is a picture
+  - life: { name: life }                  # the Game of Life, five colonies that take land from each other
+  - life: { name: life_mandala, style: mandala }        # a kaleidoscope: seeds with two mirrors
+  - life: { name: life_machines, style: machines }      # its famous patterns: guns, spaceships, pulsars

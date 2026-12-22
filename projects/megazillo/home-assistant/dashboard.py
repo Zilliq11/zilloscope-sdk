@@ -72,6 +72,9 @@ EFFECT_ICONS = {
     "bricks": "mdi:wall",
     "bricks_duel": "mdi:table-tennis",
     "bricks_pictures": "mdi:puzzle",
+    "life": "mdi:bacteria",
+    "life_mandala": "mdi:flower",
+    "life_machines": "mdi:grid",
 }
 
 

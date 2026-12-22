@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <initializer_list>
 #include <type_traits>
 #include <vector>
@@ -90,6 +91,21 @@ constexpr float kUnits = 40.743665f;  // sine table steps per radian
 inline int units(float radians) { return round_js(radians * kUnits); }
 // x - n * floor(x / n): a position in a looping world.
 inline float wrapf(float x, float n) { return x - n * floor(x / n); }
+
+// Four bytes at once, at an address multiple of 4: one instruction on the ESP32. Not std::memcpy: ESP-IDF's stays a
+// real call there, even for four bytes.
+#if defined(__GNUC__)
+typedef uint32_t __attribute__((__may_alias__)) Bytes4;
+inline uint32_t load4(const uint8_t *p) { return *reinterpret_cast<const Bytes4 *>(p); }
+inline void store4(uint8_t *p, uint32_t v) { *reinterpret_cast<Bytes4 *>(p) = v; }
+#else
+inline uint32_t load4(const uint8_t *p) {
+  uint32_t v;
+  std::memcpy(&v, p, 4);
+  return v;
+}
+inline void store4(uint8_t *p, uint32_t v) { std::memcpy(p, &v, 4); }
+#endif
 
 // The smooth step 3t^2 - 2t^3 of t in [0, 1].
 inline float smoothstep(float t) { return t * t * (3 - 2 * t); }

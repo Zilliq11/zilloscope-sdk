@@ -24,7 +24,8 @@ PSRAM, by esp-hub75's fast whole-frame drawing, from the fork of 0.4.0 and merge
 with 0.4.0 as released), the core's tick about 3 ms besides the effect, the other components about 1.5 ms (the IMU's
 reading 0.64 ms, 30 times a second), and ESPHome's sleep of 16 ms after each pass is gone. All 26 of its effects
 hold 30 frames a second without a late step, the heaviest (aquarium, full) at 7.7 ms (the three `bricks`, added and
-measured on 2026-12-22: 1.6 to 1.7 ms, 4.8 at worst, no late step); about 14 ms is left for an
+measured on 2026-12-22: 1.6 to 1.7 ms, 4.8 at worst, no late step; the three `life`,
+the same day: colonies 8.9 ms, the heaviest of all, mandala 7.7, machines 3.7, 17 at worst, no late step); about 14 ms is left for an
 effect: aim **under 12 ms**, for the margin. The **PSRAM's bandwidth** is the other limit: the DMA reads the
 framebuffers from PSRAM at every refresh, and at a 20 MHz HUB75 clock (96 refreshes a second) an effect that also
 works the PSRAM hard (the plasmas, bubbles) starved it: the LCD peripheral stopped and the panels stayed dark until
@@ -65,6 +66,7 @@ supersampled, would take 12 to 50 ms each at 192 x 64.
 | `std::sin`, `cos`, `exp`, `pow`, `atan2`, `log` | hundreds of cycles, and **not the same float** on the ESP32, the PC and WebAssembly | forbidden: the sine table, `kit::turn_of`, a table written out |
 | 64-bit division or modulo | a library call on a 32-bit CPU | once per frame, not per pixel |
 | a small helper in the inner loop, under `-Os` | a real function call | `hot.h` (below) |
+| `std::memcpy` of four bytes (the portable way to read a word) | a real call in ESP-IDF's builds, one instruction on the PC | `fx::load4`, `fx::store4` (below) |
 | `canvas.set(x, y, c)` per pixel | a call and a bounds check | write `canvas.data()` (below) |
 | per pixel, a loop over N objects | N x the pixel count | each object drawn only within its reach |
 | supersampling n x n | everything inside paid n^2 times | one sample per pixel: a 192 x 64 pixel is finer than the Zillominee's 2 x 2 samples per LED |
@@ -110,6 +112,10 @@ In order of what to try first. Most keep the pixels identical (an optimisation o
    pixel is what pays. The aquarium's rows above the sand go by blocks of 4 columns that share their colour and
    their caustics, with the sand's test left to the rows that have sand: 5.9 → 5.1 ms, the same pixels.
    (`__restrict` on the row pointer changed nothing there: the time was the work, not reloads.)
+   **Four bytes at once**: a board or a mask of one byte per cell is read by words, `fx::load4(p)` (`p` a multiple of
+   4), to skip four empty cells with one test, and two bytes are summed in one word (the halo of `life.cpp`). Not with
+   `std::memcpy`: it stays a function call in ESP-IDF's builds, invisible on the PC. The Game of Life's colonies on
+   Megazillo, in its loop: 15.3 -> 8.9 ms, a generation of 12 288 cells 4.5 -> 1.1 ms, by that change alone.
 8. **Stateless and hashed**: a particle's position as a function of the time and of a hash of its cycle
    (Megazillo's `cycles.h`, the Zillominee's `kit::hashf`) costs nothing to replay, and keeps the mirrors' short
    memory; a simulation stepped frame by frame costs its catch-up when it starts (the fire's first frame).
