@@ -65,6 +65,9 @@ EFFECT_ICONS = {
     "sunset_coucher": "mdi:weather-sunset-down",
     "sunset_ville": "mdi:city",
     "sunset_mer": "mdi:waves",
+    "briques": "mdi:wall",
+    "briques_duel": "mdi:table-tennis",
+    "briques_images": "mdi:puzzle",
 }
 
 

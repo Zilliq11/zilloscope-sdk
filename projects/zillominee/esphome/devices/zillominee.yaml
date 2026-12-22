@@ -197,3 +197,6 @@ zilloscope_effects:
   - sunset: { name: sunset_coucher, cycle: true }
   - sunset: { name: sunset_ville, background: city }
   - sunset: { name: sunset_mer, foreground: sea }
+  - bricks: { name: briques }  # a brick breaker that plays by itself
+  - bricks: { name: briques_duel, style: duel }  # two paddles, the wall between them
+  - bricks: { name: briques_images, style: pictures }  # the wall is a picture

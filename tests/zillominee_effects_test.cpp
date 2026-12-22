@@ -2,8 +2,8 @@
 // - fire against the original (display_effect.h, DisplayFireEffect), copied below as it was: the same frames at every
 //   step of the first minutes, through the two-hour swing and after days;
 // - matrix's origin style against the original (DisplayMatrixEffect), copied below: the same frames for hours;
-// - aquarium, sapin, snow, aliens, aurora, warp, sunset and the styles of matrix and plasma are stateless: a frame drawn
-//   alone, at any time, is the one drawn after all the frames before it.
+// - aquarium, sapin, snow, aliens, aurora, warp, sunset and the styles of matrix, plasma and bricks are stateless: a
+//   frame drawn alone, at any time, is the one drawn after all the frames before it.
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
@@ -14,6 +14,7 @@
 #include "../projects/zillominee/esphome/components/zillominee_effects/aliens.h"
 #include "../projects/zillominee/esphome/components/zillominee_effects/aquarium.h"
 #include "../projects/zillominee/esphome/components/zillominee_effects/aurora.h"
+#include "../projects/zillominee/esphome/components/zillominee_effects/bricks.h"
 #include "../projects/zillominee/esphome/components/zillominee_effects/fire.h"
 #include "../projects/zillominee/esphome/components/zillominee_effects/kit.h"
 #include "../projects/zillominee/esphome/components/zillominee_effects/matrix.h"
@@ -289,6 +290,13 @@ int main() {
   stateless("sunset cycle city sea", [] {
     return zillominee::SunsetEffect({{"cycle", "true"}, {"background", "city"}, {"foreground", "sea"}});
   });
+
+  stateless("bricks", [] { return zillominee::BricksEffect({}); }, 35);
+  stateless("bricks duel", [] { return zillominee::BricksEffect({{"style", "duel"}}); }, 35);
+  stateless("bricks pictures", [] { return zillominee::BricksEffect({{"style", "pictures"}}); }, 35);
+  stateless("bricks pictures speed 4", [] {
+    return zillominee::BricksEffect({{"style", "pictures"}, {"speed", "4"}});
+  }, 35);
 
   // matrix's origin style: the original's colour for every LED, its timer being millis() * 15 / 10.
   {
