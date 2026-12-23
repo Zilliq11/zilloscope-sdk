@@ -231,3 +231,6 @@ zilloscope_effects:
   - bombers: { name: bombers }           # four players who lay bombs in a maze: one wins, four arenas in turn
   - bombers: { name: bombers_dark, style: dark }        # the same rounds in the dark: lamps, fuses and flames
   - screensavers: { name: screensavers }  # six screen savers of the nineties, in turn: pipes, flying sets, a maze...
+  - marble_run: { name: marble_run }     # a machine that marbles go through: a loop, bars that ring, a wheel, a bowl
+  - marble_run: { name: marble_run_neon, neon: true }   # the same in lines of light, a trail behind each marble
+  - marble_run: { name: marble_run_close_up, style: close_up }  # twice as large, following a marble, then another

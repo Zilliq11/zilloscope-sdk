@@ -92,6 +92,9 @@ EFFECT_ICONS = {
     "bombers": "mdi:bomb",
     "bombers_dark": "mdi:flashlight",
     "screensavers": "mdi:television-classic",
+    "marble_run": "mdi:ferris-wheel",
+    "marble_run_neon": "mdi:led-strip-variant",
+    "marble_run_close_up": "mdi:magnify-plus-outline",
 }
 
 

@@ -172,6 +172,16 @@ _effect("screensavers", cv.Schema({
 }).add_extra(_a_saver_left), sources=["screensaver.h"] + [
     f"screensavers_{saver}{end}" for saver in _SAVERS for end in (".cpp", ".h")])
 
+# marble_run: a machine that marbles go through, one every 1.3 s: a lift, a loop, a see-saw, then a zigzag and bars that
+# ring, or a jump and a big wheel or a bowl. style: workshop (the whole machine, in wood and steel, the default) or
+# close_up (twice as large, a toy in the open air: the display follows a marble, then another). neon (lines of light in
+# the dark, a trail behind each marble, in both styles; off by default). speed: pace of the whole scene, 1 = as designed.
+_effect("marble_run", cv.Schema({
+    cv.Optional("style"): cv.one_of("workshop", "close_up", lower=True),
+    cv.Optional("neon"): cv.boolean,
+    cv.Optional("speed"): registry.SPEED,
+}))
+
 # sweep: a bar of light sweeping across the display and back.
 # speed: pace of the sweep, 1 = one way and back in 4 s.
 _effect("sweep", cv.Schema({cv.Optional("speed"): registry.SPEED}))
