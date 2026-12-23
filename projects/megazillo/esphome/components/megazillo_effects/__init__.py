@@ -95,6 +95,17 @@ _effect("plumber", cv.Schema({
     cv.Optional("speed"): registry.SPEED,
 }))
 
+# meteors: a ship in a field of rocks, that plays by itself, a new wave every 45 s. style: arcade (bare lines of light,
+# the default), neon (coloured tubes over a grid that every blast bends), relief (rocks in relief, a planet behind) or
+# deep (the same, the screen following the ship through a larger world, with a radar). ships: 1 (the default) or 2, each
+# with its score. hud (the scores and the ships left, on by default). speed: pace of the whole scene, 1 = as designed.
+_effect("meteors", cv.Schema({
+    cv.Optional("style"): cv.one_of("arcade", "neon", "relief", "deep", lower=True),
+    cv.Optional("ships"): cv.int_range(1, 2),
+    cv.Optional("hud"): cv.boolean,
+    cv.Optional("speed"): registry.SPEED,
+}))
+
 # sweep: a bar of light sweeping across the display and back.
 # speed: pace of the sweep, 1 = one way and back in 4 s.
 _effect("sweep", cv.Schema({cv.Optional("speed"): registry.SPEED}))

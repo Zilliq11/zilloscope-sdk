@@ -215,3 +215,7 @@ zilloscope_effects:
   - life: { name: life_mandala, style: mandala }        # a kaleidoscope: seeds with two mirrors
   - life: { name: life_machines, style: machines }      # its famous patterns: guns, spaceships, pulsars
   - plumber: { name: plumber }            # a platform game that plays by itself, four worlds in turn
+  - meteors: { name: meteors }            # a ship in a field of rocks, that plays by itself: bare lines of light
+  - meteors: { name: meteors_neon, style: neon }        # coloured tubes over a grid that every blast bends
+  - meteors: { name: meteors_relief, style: relief }    # rocks in relief, a planet behind
+  - meteors: { name: meteors_deep, style: deep }        # the screen follows the ship, with a radar
