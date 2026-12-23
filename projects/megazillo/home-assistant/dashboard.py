@@ -91,6 +91,7 @@ EFFECT_ICONS = {
     "train_metro": "mdi:city-variant",
     "bombers": "mdi:bomb",
     "bombers_dark": "mdi:flashlight",
+    "screensavers": "mdi:television-classic",
 }
 
 

@@ -655,11 +655,12 @@ def effects_of(namespace, sizes, component):
     """A project's effects, one pair of files each: the type <name> has its <name>.cpp and <name>.h and its registration
     function <namespace>::register_<name>, so that the device compiles only the effects its YAML names (with
     FILTER_SOURCE_FILES = source_filter(component)), the simulator all of them (its test bench). Returns the function
-    each effect of the component's __init__.py calls: effect(name, schema, extensions=None)."""
+    each effect of the component's __init__.py calls: effect(name, schema, extensions=None, sources=()); sources: the
+    other files of an effect written in several, left out with it."""
 
-    def effect(name, schema, extensions=None):
+    def effect(name, schema, extensions=None, sources=()):
         register_effect(name, f"{namespace}::register_{name}", sizes=sizes, schema=schema,
-                        sources=(f"{name}.cpp", f"{name}.h"), component=component, extensions=extensions)
+                        sources=(f"{name}.cpp", f"{name}.h", *sources), component=component, extensions=extensions)
 
     return effect
 

@@ -135,6 +135,26 @@ class TypeChoice(Registered):
         self.assertEqual(expression, 'zilloscope::Params{{"a", "1"}, {"b", "say \\042hi\\042"}}')
 
 
+class EffectFiles(Registered):
+    """effects_of() and source_filter(): the files of the effects a device's YAML does not use are left out."""
+
+    def unused(self, *used):
+        chosen = mock.Mock(registers=[f"unittest::register_{name(effect)}" for effect in used])
+        with mock.patch.object(registry, "configuration", return_value=chosen):
+            return registry.source_filter("unittest")()
+
+    def test_files(self):
+        effect = registry.effects_of("unittest", registry.exactly(35, 25), "unittest")
+        effect(name("plain"), cv.Schema({}))
+        effect(name("parts"), cv.Schema({}), sources=["part.h", "part_one.cpp", "shared.cpp"])
+        effect(name("other"), cv.Schema({}), sources=("shared.cpp",))
+        plain, parts, other = ([f"{name(effect)}.cpp", f"{name(effect)}.h"] for effect in ("plain", "parts", "other"))
+        self.assertEqual(self.unused("plain", "parts", "other"), [])
+        self.assertEqual(self.unused("parts"), sorted(plain + other))  # with shared.cpp, that it uses
+        self.assertEqual(self.unused("other"), sorted(plain + parts + ["part.h", "part_one.cpp"]))
+        self.assertEqual(self.unused("plain"), sorted(parts + other + ["part.h", "part_one.cpp", "shared.cpp"]))
+
+
 class Extensions(Registered):
     """Extensions: their declaration, the dependencies between them, the capabilities' options; the effects, views and
     mode platforms that use them (required or optional), the options that need one, and the check against those a
