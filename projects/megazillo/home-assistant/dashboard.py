@@ -110,6 +110,7 @@ EFFECT_ICONS = {
     "speedster": "mdi:rabbit",
     "speedster_course": "mdi:rabbit-variant",
     "speedster_pipe": "mdi:pipe",
+    "blocks": "mdi:toy-brick",
 }
 
 

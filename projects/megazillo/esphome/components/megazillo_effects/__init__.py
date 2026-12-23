@@ -239,6 +239,18 @@ _effect("speedster", cv.Schema({
     cv.Optional("speed"): registry.SPEED,
 }), sources=["speedster_run.cpp", "speedster_run.h", "speedster_pipe.cpp", "speedster_pipe.h", "speedster_art.h"])
 
+# blocks: two animals who play falling blocks against each other by themselves, a game every 44 s: the lines that one
+# clears go to the other as grey lines from below. blocks: the look of the blocks, random (another one each game, the
+# default), gems, neon, candy or wood. scene: the scenery, random (another one each game, the default) or one of the same
+# four; the two are drawn apart. speed: pace of the whole scene, 1 = as designed.
+_BLOCKS = ("random", "gems", "neon", "candy", "wood")
+_effect("blocks", cv.Schema({
+    cv.Optional("blocks"): cv.one_of(*_BLOCKS, lower=True),
+    cv.Optional("scene"): cv.one_of(*_BLOCKS, lower=True),
+    cv.Optional("speed"): registry.SPEED,
+}), sources=["blocks_game.cpp", "blocks_game.h", "blocks_scenery.cpp", "blocks_scenery.h", "blocks_art.h",
+             "blocks_draws.h"])
+
 # sweep: a bar of light sweeping across the display and back.
 # speed: pace of the sweep, 1 = one way and back in 4 s.
 _effect("sweep", cv.Schema({cv.Optional("speed"): registry.SPEED}))

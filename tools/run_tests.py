@@ -21,6 +21,8 @@ grand prix always ends first, a frame drawn alone the same as the one played); t
 won in time, nobody inside a brick, a mirror that joins late shows the same); the rounds of its light bikes (one
 winner, in time, nobody through a wall, each colour as often); the runs of its speedster (the gate reached in time,
 never under the ground nor stuck, every ring of the pipe and no bomb, a frame drawn alone the same as the one played);
+the games of its blocks (one winner, in time, no piece over another, a full line always goes, the grey lines sent are
+the ones received, each side as often, a frame drawn alone the same as the one played);
 the core's contracts (tests/contracts_test.cpp: the text of a value by a format,
 tests/format/vectors.txt), natively and built to WebAssembly in build/wasm/ (Emscripten, run by Node); the pixel witnesses and the late mirror of each project (--record-witness rewrites the
 witnesses after a deliberate change). Then the add-on's Rust tests (cargo test in addon/: the relay, its web channel
