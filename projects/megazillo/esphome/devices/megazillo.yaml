@@ -252,3 +252,5 @@ zilloscope_effects:
   - blocks: { name: blocks }             # two animals play falling blocks against each other, another look each game
   - demons: { name: demons }             # a soldier alone against demons, through his eyes, in four places in turn
   - tiny_racers: { name: tiny_racers }   # four tiny racers seen from above, on a table, in a bath, over a garden
+  - muncher: { name: muncher }           # a hungry hero in a maze, hunted by four pursuers, in four worlds in turn
+  - muncher: { name: muncher_retro, style: retro }               # the same levels, thin lines on black

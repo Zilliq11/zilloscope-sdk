@@ -113,6 +113,8 @@ EFFECT_ICONS = {
     "blocks": "mdi:toy-brick",
     "demons": "mdi:emoticon-devil",
     "tiny_racers": "mdi:go-kart",
+    "muncher": "mdi:cookie",
+    "muncher_retro": "mdi:cookie-outline",
 }
 
 
