@@ -112,6 +112,7 @@ EFFECT_ICONS = {
     "speedster_pipe": "mdi:pipe",
     "blocks": "mdi:toy-brick",
     "demons": "mdi:emoticon-devil",
+    "tiny_racers": "mdi:go-kart",
 }
 
 

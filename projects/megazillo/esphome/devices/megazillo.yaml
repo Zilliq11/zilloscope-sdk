@@ -251,3 +251,4 @@ zilloscope_effects:
   - speedster: { name: speedster_pipe, style: pipe }             # from behind in a pipe: rings to take, bombs to avoid
   - blocks: { name: blocks }             # two animals play falling blocks against each other, another look each game
   - demons: { name: demons }             # a soldier alone against demons, through his eyes, in four places in turn
+  - tiny_racers: { name: tiny_racers }   # four tiny racers seen from above, on a table, in a bath, over a garden

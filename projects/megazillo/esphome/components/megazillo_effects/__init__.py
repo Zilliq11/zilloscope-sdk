@@ -263,6 +263,17 @@ _effect("demons", cv.Schema({
 }), sources=["demons_level.cpp", "demons_level.h", "demons_game.cpp", "demons_game.h", "demons_stones.cpp",
              "demons_stones.h", "demons_view.cpp", "demons_view.h", "demons_art.h", "demons_draws.h"])
 
+# tiny_racers: four tiny racers at home and around it, seen from above, who play by themselves, a race every 45 s: cars,
+# boats and planes. The picture follows the first one; whoever is left behind is out; three points win. place: tour (all
+# of them in turn, the default), breakfast, desk, workbench, billiards, bath, pond, bedroom or garden. hud (the points
+# of the four, on by default). speed: pace of the whole scene, 1 = as designed.
+_effect("tiny_racers", cv.Schema({
+    cv.Optional("place"): _tour("breakfast", "desk", "workbench", "billiards", "bath", "pond", "bedroom", "garden"),
+    cv.Optional("hud"): cv.boolean,
+    cv.Optional("speed"): registry.SPEED,
+}), sources=["tiny_racers_race.cpp", "tiny_racers_race.h", "tiny_racers_places.cpp", "tiny_racers_places.h",
+             "tiny_racers_art.h", "tiny_racers_draws.h"])
+
 # sweep: a bar of light sweeping across the display and back.
 # speed: pace of the sweep, 1 = one way and back in 4 s.
 _effect("sweep", cv.Schema({cv.Optional("speed"): registry.SPEED}))
