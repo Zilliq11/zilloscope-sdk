@@ -80,6 +80,8 @@ EFFECT_ICONS = {
     "meteors_neon": "mdi:grid-large",
     "meteors_relief": "mdi:meteor",
     "meteors_deep": "mdi:radar",
+    "shooter": "mdi:rocket",
+    "shooter_shadows": "mdi:weather-sunset-up",
 }
 
 

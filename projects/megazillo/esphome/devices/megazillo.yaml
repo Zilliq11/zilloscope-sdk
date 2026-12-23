@@ -219,3 +219,5 @@ zilloscope_effects:
   - meteors: { name: meteors_neon, style: neon }        # coloured tubes over a grid that every blast bends
   - meteors: { name: meteors_relief, style: relief }    # rocks in relief, a planet behind
   - meteors: { name: meteors_deep, style: deep }        # the screen follows the ship, with a radar
+  - shooter: { name: shooter }            # a shooter that plays by itself: waves, a boss, four worlds in turn
+  - shooter: { name: shooter_shadows, style: shadows }  # the same game as dark shapes against a bright sky

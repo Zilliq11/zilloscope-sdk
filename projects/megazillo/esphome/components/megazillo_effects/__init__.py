@@ -106,6 +106,16 @@ _effect("meteors", cv.Schema({
     cv.Optional("speed"): registry.SPEED,
 }))
 
+# shooter: a side-scrolling shooter that plays by itself, a raid every 48 s, four worlds in turn (a belt of rocks, a hive,
+# the clouds, a foundry), each with its boss. style: console (shaded sprites in painted worlds, the default) or shadows
+# (the same game as dark shapes against a bright sky). hud (the score, the charge and the boss's strength, on by
+# default). speed: pace of the whole scene, 1 = as designed.
+_effect("shooter", cv.Schema({
+    cv.Optional("style"): cv.one_of("console", "shadows", lower=True),
+    cv.Optional("hud"): cv.boolean,
+    cv.Optional("speed"): registry.SPEED,
+}))
+
 # sweep: a bar of light sweeping across the display and back.
 # speed: pace of the sweep, 1 = one way and back in 4 s.
 _effect("sweep", cv.Schema({cv.Optional("speed"): registry.SPEED}))
