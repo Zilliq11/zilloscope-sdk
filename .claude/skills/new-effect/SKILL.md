@@ -76,10 +76,15 @@ witness).
 | Zillominee: `zillominee_effects/kit.h` (namespace `zillominee::kit`) | time as angles: `turn`, `kUnits` / `units`, `wrapf` (the core's, `fx.h`, taken by `using`), `sine`, `cosine`, `wave`, `wrapi`, `turn_of(x, y)` (an arctangent in turns); `hash(x, y)`, `hashf(x, y)` in [0, 1); float colours: `Color`, `rgb`, `mix`, `hsvf`; `Frame` over a member `std::vector<float>` (`put`, `set`, `mix`, `add`, `out(canvas)` rounds once); `Key` and `sprite(frame, rows, keys, x, y, left)` | the Zillominee's stateless style: soft blends in floats, supersampled scenes, hashes in place of random draws |
 | `components/zilloscope_fx/life.h`, `life_patterns.h`, `brick_game.h` | the Game of Life (board, light and halo of its cells, palettes, famous patterns); the brick breaker's rules | the `life` and `bricks` of both projects |
 | Megazillo: `megazillo_effects/palette.h` (namespace `megazillo`) | `kLegacy[7][3]` (the legacy multicolour line) | Megazillo's legacy colours |
+| Megazillo: `megazillo_effects/drawing.h` | a drawing as rows of letters, one per pixel, `.` transparent (`drawing(rows)`), the colours of its letters (`Ink`, `make_inks`, `change_inks` for a variant), `DRAWING_CHECK(rows, inks)` which stops the build at uneven rows or at a letter without a colour | pixel art in a header of its own, `<type>_art.h`, changed by hand without touching the code |
+| Megazillo: `megazillo_effects/pen.h` | `Pen` on the canvas's bytes, clipped at the edges: `put`, `add`, `span`, `rect`, `veil`, `disc`, `glow` (negative: a shadow), `ring`, `letters` (each letter of a drawing), `text` (3 x 5: digits, capitals, `! + : / %`), `text_width`; `rows_of_disc`, `light`, `blend` for loops of one's own | the scenes of pixel art: integers in the inner loops, light in 256ths |
+| Megazillo: `megazillo_effects/tour.h`, `_tour(...)` in `__init__.py` | `place_of(params, option, places)`: the place that the option names, or `kTour` | an effect with several places or themes: an option `tour` (the default, each in turn) or one of them |
+| Megazillo: `megazillo_effects/stones.h` | `StonePatterns<n>`: textures of 32 x 32, a byte per pixel, painted a few rows a step | walls, floors and ceilings seen from inside (`demons`, `dungeon`) |
 | `components/zilloscope_fx/cycles.h` (namespace `zilloscope::fx`; Megazillo's `cycles.h` takes its names) | `hash32(seed, a, b, c)`, `rng_of(seed, a, b, c)`, `cycle_at(now, period, offset)` → `{index, at}`, `unit(seed, a, b)` (a draw in [0, 1)) | effects with particles or events: one seed taken in `start`, every draw from a hash of that seed and of a cycle or a step |
 
 - Look at how the project's existing effects use them before inventing a helper (for instance `sunset.cpp`,
-  `plasma.cpp` and `aquarium.cpp` for `kit.h`; `bubbles.cpp`, `matrix.cpp` and `fire.cpp` for `cycles.h`).
+  `plasma.cpp` and `aquarium.cpp` for `kit.h`; `bubbles.cpp`, `matrix.cpp` and `fire.cpp` for `cycles.h`;
+  `shooter.cpp` and `train.cpp` for `pen.h` and `drawing.h`).
 - A helper wanted by **two projects** belongs in the core's kit (`components/zilloscope_fx/`): C++17 without any
   platform dependency, nothing specific to a resolution, with a native test. Never copy one project's kit into
   another. A helper of one project stays in that project's kit (a shared file like `kit.h` is never filtered out of
