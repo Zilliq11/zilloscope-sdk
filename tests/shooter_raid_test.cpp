@@ -95,6 +95,12 @@ int main() {
   check(most.foes < 32 && most.shots < 40 && most.balls < 34, "a raid holds all that comes");
   for (const int count : worlds)
     check(count > int(kRaids) / 5, "every world in turn");
+  for (int world = 0; world < ShooterRaid::kWorlds; world++)  // one world for good, but not one raid
+    for (uint32_t number = 0; number < 8; number++) {
+      raid.begin(5, number, world);
+      const Played played = play(raid);
+      check(played.fault.empty() && raid.world() == world, "a raid in the world to stay in");
+    }
   // A raid depends on nothing but the seed and the number, whatever was played before in the same object.
   raid.begin(5, 2);
   again.begin(5, 2);

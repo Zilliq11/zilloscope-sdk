@@ -337,11 +337,11 @@ void Level::castle_end_() {
   end_x = x_ + 4 * kT;
 }
 
-void Level::plan(uint32_t effect_seed, uint32_t level) {
+void Level::plan(uint32_t effect_seed, uint32_t level, int stay) {
   index = level;
   seed = hash32(effect_seed, level, 7);
   rng_ = rng_of(effect_seed, level);
-  world = World(level % 4);
+  world = World(stay != kTour ? stay : int(level % 4));
   segments.clear();
   pits.clear();
   blocks.clear();
@@ -378,7 +378,7 @@ void Level::plan(uint32_t effect_seed, uint32_t level) {
       continue;
     }
     if (!left)
-      for (const char *a = kAdventures[level % 4]; *a; a++)
+      for (const char *a = kAdventures[int(world)]; *a; a++)
         bag[left++] = *a;
     int k = int(rng_.below(uint32_t(left)));
     if (bag[k] == last && left > 1)
@@ -1129,7 +1129,9 @@ void draw_card(Canvas &canvas, uint32_t index, const Rgb *palette) {
 
 // ======================= the effect =======================
 
-PlumberEffect::PlumberEffect(const Params &params) : hud_(param_bool(params, "hud", true)), pace_(params) {}
+PlumberEffect::PlumberEffect(const Params &params)
+    : stay_(place_of(params, "world", {"day", "cave", "forest", "castle"})), hud_(param_bool(params, "hud", true)),
+      pace_(params) {}
 
 void PlumberEffect::start(Canvas &, Rng &rng) {
   seed_ = rng.next();
@@ -1152,7 +1154,7 @@ void PlumberEffect::start(Canvas &, Rng &rng) {
 void PlumberEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) {
   const CycleAt now = cycle_at(pace_.at(elapsed_ms), Level::kMs, 0);
   if (!planned_ || level_.index != now.index) {
-    level_.plan(seed_, now.index);
+    level_.plan(seed_, now.index, stay_);
     planned_ = true;
   }
   const float t = float(now.at) / 1000;

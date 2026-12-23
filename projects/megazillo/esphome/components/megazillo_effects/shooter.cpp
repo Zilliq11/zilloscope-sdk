@@ -57,10 +57,10 @@ const Nature &nature_of(Kind kind) { return kNatures[int(kind)]; }
 
 // ======================= a raid =======================
 
-void Raid::begin(uint32_t seed, uint32_t number) {
+void Raid::begin(uint32_t seed, uint32_t number, int world) {
   rng_ = rng_of(seed, number, 11);
   number_ = number;
-  world_ = int((number + hash32(seed, 5) % 4) % 4);
+  world_ = world != kTour ? world : int((number + hash32(seed, 5) % 4) % 4);
   at_ = 0;
   raise_(floor_, 2);
   raise_(roof_, roofed() ? 1 : -99);
@@ -750,7 +750,8 @@ void set_sky(Rgb *sky, const std::vector<uint8_t> &gradient) {
 }  // namespace
 
 ShooterEffect::ShooterEffect(const Params &params)
-    : shadows_style_(param_text(params, "style", "console") == "shadows"), hud_(param_bool(params, "hud", true)),
+    : shadows_style_(param_text(params, "style", "console") == "shadows"),
+      stay_(place_of(params, "world", {"belt", "hive", "clouds", "foundry"})), hud_(param_bool(params, "hud", true)),
       pace_(params) {}
 
 void ShooterEffect::start(Canvas &, Rng &rng) {
@@ -775,7 +776,7 @@ void ShooterEffect::start(Canvas &, Rng &rng) {
 
 void ShooterEffect::begin_(uint32_t number) {
   begun_ = true;
-  raid_.begin(seed_, number);
+  raid_.begin(seed_, number, stay_);
   back_sun_ = -1;
   const int world = raid_.world();
   if (!shadows_style_) {

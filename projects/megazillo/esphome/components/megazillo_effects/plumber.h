@@ -6,6 +6,7 @@
 #include "../zilloscope/params.h"
 #include "../zilloscope/registry.h"
 #include "../zilloscope_fx/fx.h"
+#include "tour.h"
 
 namespace megazillo {
 
@@ -88,7 +89,7 @@ class PlumberLevel {
     float x, t;
   };
 
-  void plan(uint32_t seed, uint32_t index);
+  void plan(uint32_t seed, uint32_t index, int stay = kTour);  // stay: the world to stay in, if any
   Place at(float t) const;
   bool tall(float t) const { return t >= tall_at; }
   int hero_height(bool grown) const;  // when he hits a block
@@ -156,7 +157,8 @@ class PlumberLevel {
 // A platform game that plays by itself, in the manner of the 16-bit consoles: a hero runs through levels drawn from
 // the seed, a new one every 48 s, in four worlds in turn (day, cave, forest, castle). A mushroom makes him grow, a
 // star lets him run through everything; a gate ends a level, a boss on a bridge the castle.
-// Options: hud (the coins and the time, on by default); speed.
+// Options: world (tour, the four in turn, the default, or the one to stay in); hud (the coins and the time, on by
+// default); speed.
 class PlumberEffect : public zilloscope::Effect {
  public:
   explicit PlumberEffect(const zilloscope::Params &params);
@@ -167,6 +169,7 @@ class PlumberEffect : public zilloscope::Effect {
  private:
   static constexpr int kKeys = 128;
 
+  int stay_;  // in this world, or kTour
   bool hud_;
   zilloscope::fx::Pace pace_;  // the speed option, in thousandths
   uint32_t seed_{0};

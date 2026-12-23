@@ -6,6 +6,7 @@
 #include "../zilloscope/params.h"
 #include "../zilloscope/registry.h"
 #include "../zilloscope_fx/fx.h"
+#include "tour.h"
 
 namespace megazillo {
 
@@ -83,7 +84,7 @@ class ShooterRaid {
     float x, y;
   };
 
-  void begin(uint32_t seed, uint32_t number);
+  void begin(uint32_t seed, uint32_t number, int world = kTour);  // world: the one to stay in, if any
   void step();
 
   int at() const { return at_; }  // steps played
@@ -168,7 +169,8 @@ class ShooterRaid {
 // A side-scrolling shooter that plays by itself, a raid every 48 s, in four worlds in turn: a belt of rocks, a hive, the
 // clouds, a foundry, each with its boss. The drawings are in shooter_art.h and shooter_bosses.h.
 // Options: style console (shaded sprites in painted worlds, the default) or shadows (the same game as dark shapes
-// against a bright sky); hud (the score, the charge and the boss's strength, on by default); speed.
+// against a bright sky); world (tour, the four in turn, the default, or the one to stay in: belt, hive, clouds, foundry);
+// hud (the score, the charge and the boss's strength, on by default); speed.
 class ShooterEffect : public zilloscope::Effect {
  public:
   explicit ShooterEffect(const zilloscope::Params &params);
@@ -209,6 +211,7 @@ class ShooterEffect : public zilloscope::Effect {
   void overlay_(Pen &pen, zilloscope::Rgb ink) const;
 
   bool shadows_style_;
+  int stay_;  // in this world, or kTour
   bool hud_;
   zilloscope::fx::Pace pace_;  // the speed option, in thousandths
   uint32_t seed_{0}, scenery_{0};

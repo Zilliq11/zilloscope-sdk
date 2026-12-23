@@ -87,6 +87,13 @@ int main() {
     if (!wrong.empty() && failures++ < 10)
       std::printf("FAIL seed %u level %u: %s\n", unsigned(i * 7919 + 1), unsigned(i % 16), wrong.c_str());
   }
+  for (int world = 0; world < 4; world++)  // one world for good, but not one level
+    for (uint32_t i = 0; i < 250; i++) {
+      level.plan(i * 7919 + 1, i % 16, world);
+      const std::string wrong = int(level.world) == world ? fault(level) : "not the world to stay in";
+      if (!wrong.empty() && failures++ < 10)
+        std::printf("FAIL seed %u level %u, world %d: %s\n", unsigned(i * 7919 + 1), unsigned(i % 16), world, wrong.c_str());
+    }
   // A plan depends on nothing but the seed and the number, whatever was planned before in the same object.
   level.plan(5, 2);
   again.plan(5, 2);
