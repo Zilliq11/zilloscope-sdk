@@ -34,6 +34,7 @@ const firmware = {
   webPending: (): WebMessage[] => [],
 } as unknown as Firmware;
 
+const opened: WebSocket[] = [];
 let server: Server;
 let base = '';
 before(async () => {
@@ -45,7 +46,10 @@ before(async () => {
   await new Promise((resolve) => server.listening ? resolve(null) : server.once('listening', resolve));
   base = `127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
-after(() => new Promise((resolve) => server.close(resolve)));
+after(() => {
+  for (const ws of opened) ws.terminate();  // left open by a test that failed, the server would never close
+  return new Promise((resolve) => server.close(resolve));
+});
 
 const post = (body: BodyInit | undefined, type?: string) => fetch(`http://${base}/zilloscope/message`, {
   method: 'POST', body, headers: type ? { 'content-type': type } : {},
@@ -75,31 +79,37 @@ test('the page, the info and nothing else', async () => {
 
 function open(): Promise<{ ws: WebSocket; messages: number[][] }> {
   const ws = new WebSocket(`ws://${base}/ws`);
+  opened.push(ws);
   const messages: number[][] = [];
   ws.on('message', (data: Buffer) => messages.push([...data]));
   return new Promise((resolve, reject) => { ws.once('open', () => resolve({ ws, messages })); ws.once('error', reject); });
 }
-const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
+/* Waits for what the other end does in its own time, longer on a busy machine. */
+async function until(done: () => boolean, what: string): Promise<void> {
+  for (const end = Date.now() + 10_000; !done();) {
+    assert.ok(Date.now() < end, what);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+}
 
 test('the WebSocket: binary messages to the channel, its broadcast to the others; text ignored; too long: TOO_LONG, closed', async () => {
   const a = await open(), b = await open();
   received.length = 0;
   a.ws.send(Uint8Array.of(2, 5, 0));
   a.ws.send('text');
-  await settle();
-  assert.equal(received.length, 1, 'the text frame is not the channel\'s');
+  await until(() => b.messages.length > 0, 'the broadcast to the other client');
   const [sender] = received[0];
   assert.deepEqual(b.messages, [[2, 5, 0]]);
   assert.deepEqual(a.messages, [], 'not sent back to the sender');
   const shut = new Promise((resolve) => a.ws.once('close', resolve));
   a.ws.send(new Uint8Array(MAX_MESSAGE + 1).fill(9));
   await shut;
-  await settle();
+  await until(() => closed.includes(sender), 'the channel told of the closed client');
+  assert.equal(received.length, 2, 'the text frame, sent between the two, is not the channel\'s');
   const [, tooLong] = received[1];
   assert.equal(tooLong.length, 3 + MAX_MESSAGE, 'what the device reads of it: protocol, type 0, request 0, then zeros');
   assert.deepEqual(tooLong.slice(0, 3), [2, 0, 0]);
   assert.ok(tooLong.slice(3).every((v) => v === 0));
-  assert.ok(closed.includes(sender), 'the channel told of the closed client');
   b.ws.close();
 });
 
