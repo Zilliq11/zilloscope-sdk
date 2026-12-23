@@ -107,6 +107,9 @@ EFFECT_ICONS = {
     "lightbikes": "mdi:motorbike-electric",
     "lightbikes_arena": "mdi:stadium-variant",
     "lightbikes_behind": "mdi:road-variant",
+    "speedster": "mdi:rabbit",
+    "speedster_course": "mdi:rabbit-variant",
+    "speedster_pipe": "mdi:pipe",
 }
 
 

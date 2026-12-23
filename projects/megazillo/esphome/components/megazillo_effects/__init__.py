@@ -227,6 +227,18 @@ _effect("lightbikes", cv.Schema({
     cv.Optional("speed"): registry.SPEED,
 }), sources=["lightbikes_round.cpp", "lightbikes_round.h", "lightbikes_art.h", "lightbikes_draws.h"])
 
+# speedster: a hare who runs very fast, another run every 45 s, in four zones in turn: hills, loops, springs, machines
+# to bounce on, rings to take, then the gate. style: run (a large hare, the camera goes round the loops with it, the
+# default), course (a small one, whole loops on the display) or pipe (seen from behind in a pipe, rings to take and
+# bombs to avoid). zone: tour (the four in turn, the default) or the one to stay in. hud (the rings and the time), on by
+# default: false removes them, the title cards stay. speed: pace of the whole scene, 1 = as designed.
+_effect("speedster", cv.Schema({
+    cv.Optional("style"): cv.one_of("run", "course", "pipe", lower=True),
+    cv.Optional("zone"): _tour("meadow", "canyon", "neon", "glacier"),
+    cv.Optional("hud"): cv.boolean,
+    cv.Optional("speed"): registry.SPEED,
+}), sources=["speedster_run.cpp", "speedster_run.h", "speedster_pipe.cpp", "speedster_pipe.h", "speedster_art.h"])
+
 # sweep: a bar of light sweeping across the display and back.
 # speed: pace of the sweep, 1 = one way and back in 4 s.
 _effect("sweep", cv.Schema({cv.Optional("speed"): registry.SPEED}))

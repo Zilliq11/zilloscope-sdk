@@ -246,3 +246,6 @@ zilloscope_effects:
   - lightbikes: { name: lightbikes }     # four riders who leave walls of light, the last one wins: the arena from above
   - lightbikes: { name: lightbikes_arena, style: arena }         # the whole arena in perspective, from the stands
   - lightbikes: { name: lightbikes_behind, style: behind }       # the camera rides behind one of the four
+  - speedster: { name: speedster }       # a hare who runs very fast: hills, loops, springs, rings, in four zones in turn
+  - speedster: { name: speedster_course, style: course }         # smaller, whole loops on the display
+  - speedster: { name: speedster_pipe, style: pipe }             # from behind in a pipe: rings to take, bombs to avoid
