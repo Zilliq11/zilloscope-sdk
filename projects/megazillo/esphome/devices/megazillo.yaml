@@ -258,3 +258,4 @@ zilloscope_effects:
   - artillery: { name: artillery }       # two teams of moles shoot at each other on an island that the blasts dig
   - artillery: { name: artillery_close_up, close_up: true }      # twice as large, the picture goes with the shots
   - crossing: { name: crossing }         # animals cross roads, rails and rivers by themselves, in four places in turn
+  - dungeon: { name: dungeon }           # four adventurers in a maze, through their eyes: torches, a door, two monsters

@@ -163,46 +163,7 @@ Rgb stone(int place, int pattern, int x, int y) {
 
 }  // namespace
 
-void Stones::begin(int place) {
-  place_ = place;
-  painted_ = tones_ = first_ = 0;
-}
-
-// The number of a colour of the pattern that is painted: one that is the same or nearly, else a new one, else the
-// nearest.
-uint8_t Stones::tone_of_(Rgb color) {
-  constexpr int kNearly = 5;  // the three differences, together
-  int best = first_, least = 1 << 20;
-  for (int i = first_; i < tones_ && least > 0; i++) {
-    const uint32_t known = colors_[i];
-    const int off = std::abs(int(known & 255) - color.r) + std::abs(int(known >> 8 & 255) - color.g) +
-                    std::abs(int(known >> 16) - color.b);
-    if (off < least) {
-      least = off;
-      best = i;
-    }
-  }
-  if (least > kNearly && tones_ < kTones) {
-    best = tones_++;
-    colors_[best] = uint32_t(color.r) | uint32_t(color.g) << 8 | uint32_t(color.b) << 16;
-  }
-  return uint8_t(best);
-}
-
-void Stones::paint(int rows) {
-  for (; rows > 0 && painted_ < kRows; rows--, painted_++) {
-    const int pattern = painted_ / kSide, y = painted_ % kSide;
-    if (y == 0) {
-      first_ = tones_;
-      brightest_[pattern] = 0;
-    }
-    for (int x = 0; x < kSide; x++) {
-      const Rgb color = stone(place_, pattern, x, y);
-      texels_[pattern][y * kSide + x] = tone_of_(color);
-      brightest_[pattern] = std::max({brightest_[pattern], color.r, color.g, color.b});
-    }
-  }
-}
+void Stones::paint(int rows) { paint_rows_(rows, stone); }
 
 }  // namespace demons
 }  // namespace megazillo

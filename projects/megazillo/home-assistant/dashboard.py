@@ -119,6 +119,7 @@ EFFECT_ICONS = {
     "artillery": "mdi:bullseye-arrow",
     "artillery_close_up": "mdi:bullseye",
     "crossing": "mdi:duck",
+    "dungeon": "mdi:treasure-chest",
 }
 
 

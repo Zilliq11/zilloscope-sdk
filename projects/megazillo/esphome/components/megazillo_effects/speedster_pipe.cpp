@@ -337,7 +337,7 @@ void Pipe::words_(Pen &pen, bool hud) const {
     pen.veil(76, 1, 40, 9, kDark, 128);
     draw_ring(pen, 81, 5, 3, at_);
     std::snprintf(text, sizeof(text), "%d/%d", taken, kAll);
-    write_label(pen, text, 87, 3, kWhite);
+    pen.text(text, 87, 3, kWhite);
   }
   if (const char *say = taken == kAll ? "PERFECT!" : at_ < 50 ? "GET THE RINGS" : nullptr) {
     pen.veil(0, 16, kWidth, 15, kDark, 128);

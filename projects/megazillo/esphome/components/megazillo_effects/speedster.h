@@ -31,8 +31,6 @@ void draw_ring(Pen &pen, float x, float y, int r, int at);
 // table (256 a turn). part: 256 for its whole colours.
 void draw_turned(Pen &pen, const Drawing &what, float x, float y, float foot_x, float foot_y, float turn,
                  const Inks &inks, int part = 256);
-// The pen's letters, and ':' and '/'.
-void write_label(Pen &pen, const char *text, int x, int y, zilloscope::Rgb color);
 // The colours of the drawings.
 const Inks &drawing_inks();
 

@@ -158,20 +158,6 @@ void draw_turned(Pen &pen, const Drawing &what, float x, float y, float foot_x, 
   }
 }
 
-void write_label(Pen &pen, const char *text, int x, int y, Rgb color) {
-  pen.text(text, x, y, color);
-  for (; *text; text++, x += 4) {
-    if (*text == ':') {
-      pen.put(x + 1, y + 1, color);
-      pen.put(x + 1, y + 3, color);
-    } else if (*text == '/') {
-      constexpr int kSlash[] = {2, 2, 1, 0, 0};
-      for (int j = 0; j < 5; j++)
-        pen.put(x + kSlash[j], y + j, color);
-    }
-  }
-}
-
 }  // namespace speedster
 
 // ======================= the effect =======================
@@ -722,11 +708,11 @@ void SpeedsterEffect::board_(const View &view) const {
   view.pen.veil(1, 1, 30, 9, kDark, 115);
   draw_ring(view.pen, 6, 5, 3, view.at);
   std::snprintf(text, sizeof(text), "%d", taken);
-  write_label(view.pen, text, 12, 3, kWhite);
+  view.pen.text(text, 12, 3, kWhite);
   const int seconds = std::min(view.at, view.run.gate_at()) * int(kStepMs) / 1000;
   view.pen.veil(166, 1, 25, 9, kDark, 115);
   std::snprintf(text, sizeof(text), "%d:%02d", seconds / 60 % 10, seconds % 60);
-  write_label(view.pen, text, 172, 3, kWhite);
+  view.pen.text(text, 172, 3, kWhite);
 }
 
 // The title of the run, its end, and the slanted bars between two runs.

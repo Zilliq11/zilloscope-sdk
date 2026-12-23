@@ -42,19 +42,9 @@ void show(Pen &pen, const Drawing &what, int x, int y, const Inks &inks) {
   pen.letters(what, x, y, false, [&inks](uint8_t *q, uint8_t key, int, int) { Pen::write(q, inks.of[key]); });
 }
 
-// The pen's letters, and '/', ':' and '%'.
-void write_text(Pen &pen, const char *text, int x, int y, Rgb c, int scale) {
-  pen.text(text, x, y, c, scale);
-  for (; *text; text++, x += 4 * scale) {
-    const int cells = *text == '/' ? 011244 : *text == ':' ? 002020 : *text == '%' ? 051245 : 0;
-    for (int i = 0; i < 15; i++)
-      if (cells >> (14 - i) & 1)
-        pen.rect(x + i % 3 * scale, y + i / 3 * scale, scale, scale, c);
-  }
-}
 void write_large(Pen &pen, const char *text, int x, int y, Rgb c) {
-  write_text(pen, text, x + 1, y + 1, kUnderText, 2);
-  write_text(pen, text, x, y, c, 2);
+  pen.text(text, x + 1, y + 1, kUnderText, 2);
+  pen.text(text, x, y, c, 2);
 }
 
 }  // namespace
@@ -186,7 +176,7 @@ void DemonsEffect::draw_bar_(Pen &pen) {
   std::snprintf(text, sizeof(text), "%d", game_.shield());
   write_large(pen, text, 124, 52, kShieldGreen);
   std::snprintf(text, sizeof(text), "%d/%d", game_.kills(), game_.foe_count());
-  write_text(pen, text, 154, 58, kCount, 1);
+  pen.text(text, 154, 58, kCount);
   draw_face_(pen, 89, 51);
 }
 
@@ -263,7 +253,7 @@ void DemonsEffect::draw_score_(Pen &pen, int place, int since) const {
   const char *const lines[3][2] = {{"KILLS", kills}, {"ITEMS", items}, {"TIME", time}};
   for (int i = 0; i < 3 && since > kFirst + i * kEach; i++) {
     pen.text(lines[i][0], 62, 24 + i * 13, kScore, 2);
-    write_text(pen, lines[i][1], 118, 24 + i * 13, kScoreCount, 2);
+    pen.text(lines[i][1], 118, 24 + i * 13, kScoreCount, 2);
   }
 }
 

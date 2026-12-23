@@ -333,6 +333,18 @@ _effect("crossing", cv.Schema({
     cv.Optional("speed"): registry.SPEED,
 }), sources=["crossing_round.cpp", "crossing_round.h", "crossing_draws.h", "crossing_art.h"])
 
+# dungeon: four adventurers in a dungeon, seen through their eyes, who play by themselves, another level every 45 s, in
+# four places in turn: corridors with torches, gold, a door that goes up, a chest, two monsters to fight blow by blow,
+# then the stairs. place: tour (the four in turn, the default) or the one to stay in. hud (the four faces and their
+# life, the map that fills in, the line of text), on by default: false leaves the view, with the name of the place and
+# what flies in a fight. speed: pace of the whole scene, 1 = as designed.
+_effect("dungeon", cv.Schema({
+    cv.Optional("place"): _tour("crypt", "sewers", "temple", "forge"),
+    cv.Optional("hud"): cv.boolean,
+    cv.Optional("speed"): registry.SPEED,
+}), sources=["dungeon_plan.cpp", "dungeon_plan.h", "dungeon_stones.cpp", "dungeon_stones.h", "dungeon_view.cpp",
+             "dungeon_view.h", "dungeon_art.h"])
+
 # sweep: a bar of light sweeping across the display and back.
 # speed: pace of the sweep, 1 = one way and back in 4 s.
 _effect("sweep", cv.Schema({cv.Optional("speed"): registry.SPEED}))
