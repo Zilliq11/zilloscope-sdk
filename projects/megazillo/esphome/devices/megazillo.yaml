@@ -240,3 +240,6 @@ zilloscope_effects:
   - racer: { name: racer }               # a road race that plays by itself: the coast, the desert, the city, the Alps
   - racer: { name: racer_motorbike, vehicle: motorbike }  # the same road on a motorbike that leans in the bends
   - racer: { name: racer_formula, vehicle: formula }      # the grand prix: lights, seven cars to overtake, the finish
+  - gold_runner: { name: gold_runner }   # ladders, bricks to dig, guards to trap: it takes all the gold, in four worlds
+  - gold_runner: { name: gold_runner_close_up, close_up: true }  # twice as large, the picture goes with the runner
+  - gold_runner: { name: gold_runner_retro, style: retro }       # flat colours on black, a line of score

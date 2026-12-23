@@ -204,6 +204,20 @@ _effect("racer", cv.Schema({
     cv.Optional("speed"): registry.SPEED,
 }))
 
+# gold_runner: a runner who takes all the gold of a level by himself: ladders, bars, bricks to dig, guards who fall in
+# the holes, then a ladder leads out. style: modern (a painted world for each level, the default) or retro (flat colours
+# on black, a line of score). close_up: twice as large, the picture goes with the runner (off by default: the whole
+# level). world: tour (all in turn, the default) or the one to stay in. hud, on by default: false removes the gold
+# counter and the small name of the level, or the line of score of retro; the large words of modern, at the start and at
+# the end of a level, stay. speed: pace of the whole scene, 1 = as designed.
+_effect("gold_runner", cv.Schema({
+    cv.Optional("style"): cv.one_of("modern", "retro", lower=True),
+    cv.Optional("close_up"): cv.boolean,
+    cv.Optional("world"): _tour("mine", "temple", "ice", "castle"),
+    cv.Optional("hud"): cv.boolean,
+    cv.Optional("speed"): registry.SPEED,
+}), sources=["gold_runner_game.cpp", "gold_runner_game.h", "gold_runner_art.h", "gold_runner_levels.h"])
+
 # sweep: a bar of light sweeping across the display and back.
 # speed: pace of the sweep, 1 = one way and back in 4 s.
 _effect("sweep", cv.Schema({cv.Optional("speed"): registry.SPEED}))

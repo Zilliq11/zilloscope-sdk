@@ -17,7 +17,8 @@ landscape, a frame drawn alone the same as the one played); the rounds of its bo
 as often); its screen savers (each one drawn alone the same as played, their turn, the corner, the way out of the maze);
 its marble run (no marble leaves its way nor touches another); its fireworks (a frame drawn alone the same as the one
 played, no step with too many sparks, every kind of shell); the stages of its racer (no vehicle ever touches ours, the
-grand prix always ends first, a frame drawn alone the same as the one played); the core's contracts (tests/contracts_test.cpp: the text of a value by a format,
+grand prix always ends first, a frame drawn alone the same as the one played); the games of its gold runner (every one
+won in time, nobody inside a brick, a mirror that joins late shows the same); the core's contracts (tests/contracts_test.cpp: the text of a value by a format,
 tests/format/vectors.txt), natively and built to WebAssembly in build/wasm/ (Emscripten, run by Node); the pixel witnesses and the late mirror of each project (--record-witness rewrites the
 witnesses after a deliberate change). Then the add-on's Rust tests (cargo test in addon/: the relay, its web channel
 client against the same shared messages, the messages it exchanges with the cards and its gallery's list
