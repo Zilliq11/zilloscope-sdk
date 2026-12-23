@@ -154,8 +154,9 @@ void Game::begin(int level, uint32_t seed) {
   eye_y_ = aim_y_(spot);
 }
 
-// What can be done from a cell, as things are.
-uint16_t Game::look_(int place) const {
+// What can be done from a cell, as things are. Kept out of the loops of refresh_: when it is inlined there, GCC 13 at
+// -O3 plays other games, which nobody wins (its pass on the variables of loops: right with -fno-ivopts).
+__attribute__((noinline)) uint16_t Game::look_(int place) const {
   const char here = tile_[place], below = tile_[place + kStride];
   int ways = 0;
   if (!solid(tile_[place - 1]))
