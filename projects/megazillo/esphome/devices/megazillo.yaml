@@ -234,3 +234,6 @@ zilloscope_effects:
   - marble_run: { name: marble_run }     # a machine that marbles go through: a loop, bars that ring, a wheel, a bowl
   - marble_run: { name: marble_run_neon, neon: true }   # the same in lines of light, a trail behind each marble
   - marble_run: { name: marble_run_close_up, style: close_up }  # twice as large, following a marble, then another
+  - fireworks: { name: fireworks }       # over a town and its river: fourteen kinds of shells, another show every 45 s
+  - fireworks: { name: fireworks_new_year, new_year: true }  # a countdown and wishes made of sparks open the show
+  - fireworks: { name: fireworks_close_up, close_up: true }  # no town, shells almost twice as large

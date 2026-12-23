@@ -182,6 +182,16 @@ _effect("marble_run", cv.Schema({
     cv.Optional("speed"): registry.SPEED,
 }))
 
+# fireworks: fireworks over a town and the river that mirrors them, another show every 45 s: shells one by one, in pairs,
+# over fountains, a volley, golden willows. new_year (a countdown and wishes made of sparks open each show, the clock of
+# the tower reaches midnight; off by default), close_up (no town, shells almost twice as large; off by default); they
+# combine freely. speed: pace of the whole scene, 1 = as designed.
+_effect("fireworks", cv.Schema({
+    cv.Optional("new_year"): cv.boolean,
+    cv.Optional("close_up"): cv.boolean,
+    cv.Optional("speed"): registry.SPEED,
+}))
+
 # sweep: a bar of light sweeping across the display and back.
 # speed: pace of the sweep, 1 = one way and back in 4 s.
 _effect("sweep", cv.Schema({cv.Optional("speed"): registry.SPEED}))
