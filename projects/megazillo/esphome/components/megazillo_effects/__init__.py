@@ -192,6 +192,18 @@ _effect("fireworks", cv.Schema({
     cv.Optional("speed"): registry.SPEED,
 }))
 
+# racer: a road race seen from behind, that plays by itself, a new stage every 45 s: bends, hills, traffic to overtake.
+# vehicle: car (an open car, the default), motorbike (it leans in the bends) or formula (the grand prix: the lights,
+# seven cars to overtake, the finish). style: tour (the four places in turn, with a tunnel between two of them, the
+# default) or the one to stay in; no effect with formula, which has a circuit of its own. hud (the time or the position,
+# the speed, the name of the stage, on by default). speed: pace of the whole scene, 1 = as designed.
+_effect("racer", cv.Schema({
+    cv.Optional("vehicle"): cv.one_of("car", "motorbike", "formula", lower=True),
+    cv.Optional("style"): _tour("coast", "desert", "city", "alps"),
+    cv.Optional("hud"): cv.boolean,
+    cv.Optional("speed"): registry.SPEED,
+}))
+
 # sweep: a bar of light sweeping across the display and back.
 # speed: pace of the sweep, 1 = one way and back in 4 s.
 _effect("sweep", cv.Schema({cv.Optional("speed"): registry.SPEED}))

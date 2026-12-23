@@ -237,3 +237,6 @@ zilloscope_effects:
   - fireworks: { name: fireworks }       # over a town and its river: fourteen kinds of shells, another show every 45 s
   - fireworks: { name: fireworks_new_year, new_year: true }  # a countdown and wishes made of sparks open the show
   - fireworks: { name: fireworks_close_up, close_up: true }  # no town, shells almost twice as large
+  - racer: { name: racer }               # a road race that plays by itself: the coast, the desert, the city, the Alps
+  - racer: { name: racer_motorbike, vehicle: motorbike }  # the same road on a motorbike that leans in the bends
+  - racer: { name: racer_formula, vehicle: formula }      # the grand prix: lights, seven cars to overtake, the finish
