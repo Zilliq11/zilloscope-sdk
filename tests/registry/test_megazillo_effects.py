@@ -68,5 +68,26 @@ class Warp(unittest.TestCase):
         self.assertEqual(sorted(self.warp.sources), sorted(path.name for path in EFFECTS.glob("warp*")))
 
 
+class Crossing(unittest.TestCase):
+    def setUp(self):
+        self.crossing = registry.get(registry.KIND_EFFECT, "crossing")
+
+    def test_animals(self):
+        """A number or its text, as YAML gives both; the C++ reads the text."""
+        for value, read in ((6, "6"), ("6", "6"), (1, "1"), (10, "10"), ("random", "random"), ("Random", "random")):
+            with self.subTest(value=value):
+                self.assertEqual(self.crossing.schema({"animals": value}), {"animals": read})
+
+    def test_animals_out_of_range(self):
+        for value in (0, 11, "0", "11", -1, 2.5, "many", True, None):
+            with self.subTest(value=value):
+                message = f"^animals: {value} is not random nor a whole number from 1 to 10"
+                with self.assertRaisesRegex(cv.Invalid, message):
+                    self.crossing.schema({"animals": value})
+
+    def test_sources(self):
+        self.assertEqual(sorted(self.crossing.sources), sorted(path.name for path in EFFECTS.glob("crossing*")))
+
+
 if __name__ == "__main__":
     unittest.main()

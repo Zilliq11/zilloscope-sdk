@@ -311,6 +311,28 @@ _effect("artillery", cv.Schema({
     cv.Optional("speed"): registry.SPEED,
 }), sources=["artillery_battle.cpp", "artillery_battle.h", "artillery_draws.h", "artillery_art.h"])
 
+
+@registry.option_kind("choice", choices=["random", *(str(n) for n in range(1, 11))])
+def _animals(value):
+    """How many animals cross: a number or its text, as YAML gives both, or random; the C++ reads the text."""
+    text = str(value).lower()
+    if text not in _animals.zs_option["choices"]:
+        raise cv.Invalid(f"animals: {value} is not random nor a whole number from 1 to 10")
+    return text
+
+
+# crossing: animals who cross roads, rails and rivers by themselves, a round every 33 s; whoever is bumped flies off and
+# starts again. animals: how many cross, random (default: another number each round) or 1 to 10.
+# place: tour (default: country, city, jungle, winter in turn) or one of them to stay in.
+# hud: a dot for each animal, which takes its colour once it is home, true by default.
+# speed: pace of the whole scene, 1 = as designed.
+_effect("crossing", cv.Schema({
+    cv.Optional("animals"): _animals,
+    cv.Optional("place"): _tour("country", "city", "jungle", "winter"),
+    cv.Optional("hud"): cv.boolean,
+    cv.Optional("speed"): registry.SPEED,
+}), sources=["crossing_round.cpp", "crossing_round.h", "crossing_draws.h", "crossing_art.h"])
+
 # sweep: a bar of light sweeping across the display and back.
 # speed: pace of the sweep, 1 = one way and back in 4 s.
 _effect("sweep", cv.Schema({cv.Optional("speed"): registry.SPEED}))
