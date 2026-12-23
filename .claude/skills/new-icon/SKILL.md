@@ -23,8 +23,9 @@ tests check the rest, and what neither can check (the drawing itself) is in sect
   `github_stars`, not `youtube` or `star`.
 - **One module** draws them all: `tools/icons/<subject>.py`, with `SUBJECT` and `draw(size) -> kit.Drawing`. It
   only describes shapes and one colour; the kit does the colours, the motion and the file.
-- The GIFs are in git (with their module), and the firmware compiles them in: changing an icon changes the display's
-  fingerprint (recompile, then redeploy the card).
+- The GIFs are in git (with their module). A display whose YAML has the tiles mode compiles in the icons it lists:
+  changing one changes that display's fingerprint (recompile, then redeploy the card). A display without the tiles
+  mode compiles none.
 
 ## 2. The style
 

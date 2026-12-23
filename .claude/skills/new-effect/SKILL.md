@@ -162,8 +162,8 @@ The full sheet: `components/zilloscope_fx/PERFORMANCE.md` (read it first); this 
 missed a step; 14 ms missed 3 %, 24 ms all of them: the image stutters at about 13 frames per second). Megazillo's
 ESP32-S3 drives 12 288 pixels (1 µs per pixel is 12 ms a frame); in its real loop the panels' output takes 13.7 ms
 (HUB75 clock at 16 MHz), the core's tick about 3 ms besides the effect and the other components about 1.5 ms, which
-leaves about 14 ms: aim **under 12 ms** there (its 26 effects take 1.8 to 7.7 ms and none misses a step), and watch
-an effect that moves a lot of PSRAM on the panels (PERFORMANCE.md).
+leaves about 14 ms: aim **under 12 ms** there (the measured times are in PERFORMANCE.md), and watch an effect that
+moves a lot of PSRAM on the panels (same sheet).
 
 **First line of every effect source file**: `#include "../zilloscope_fx/hot.h"`, before any other include: the file
 is then compiled with `-O2` in ESPHome's `-Os` firmware (same pixels). Under `-Os` the small helpers of the inner
@@ -236,8 +236,9 @@ An optimisation must leave **every pixel witness identical** (`tests/witness_tes
      the YAML's when none is given) for N seconds (30 by default), reads the `effect timing` lines, prints a table
      (avg, max, steps late), and puts the previous mode back.
    - Then remove the option and flash the firmware **built from the last commit**: in a `git worktree` of `HEAD` when
-     the working tree has uncommitted changes (copy the device's `secrets.yaml` and `.env` into it, never print them),
-     so that the fingerprint the card checks matches the deployed card module.
+     the working tree has uncommitted changes (copy the device's `secrets.yaml` and `.env` into it, never print them,
+     and any ignored `*.local.h` of the project's components), so that the fingerprint the card checks matches the
+     deployed card module.
 
 ## 6. Tests, simulator, mirror
 
