@@ -12,7 +12,8 @@ operations (tests/paint/vectors.txt); the drawing kit (text decoding, alignment 
 generator, gradient); the brick breaker of the kit (every level cleared in time); its field of rocks (every wave clear
 in time, a ship that knows how to fly); its Game of Life
 (known patterns, colonies, light); the levels of Megazillo's platform game (every one can be won); the
-raids of its shooter (a pilot that knows how to fly, a boss that ends in time); the core's contracts (tests/contracts_test.cpp: the text of a value by a format,
+raids of its shooter (a pilot that knows how to fly, a boss that ends in time); its trains (any of them in any
+landscape, a frame drawn alone the same as the one played); the core's contracts (tests/contracts_test.cpp: the text of a value by a format,
 tests/format/vectors.txt), natively and built to WebAssembly in build/wasm/ (Emscripten, run by Node); the pixel witnesses and the late mirror of each project (--record-witness rewrites the
 witnesses after a deliberate change). Then the add-on's Rust tests (cargo test in addon/: the relay, its web channel
 client against the same shared messages, the messages it exchanges with the cards and its gallery's list

@@ -125,6 +125,19 @@ _effect("shooter", cv.Schema({
     cv.Optional("speed"): registry.SPEED,
 }))
 
+# train: trains seen from outside, each in a land of its own; the camera slides along the cars and comes back. style:
+# tour (each train in turn, 40 s each, the default), steam, bullet, freight, night, frontier or metro. landscape: own
+# (the train's, the default), country, bay, plains, north, desert or city. light: cycle (a day in 4 minutes, the
+# default), morning, day, evening or night; the city's is always the night's. weather (petals, snow, rain and storms, on
+# by default). speed: pace of the whole scene, 1 = as designed.
+_effect("train", cv.Schema({
+    cv.Optional("style"): _tour("steam", "bullet", "freight", "night", "frontier", "metro"),
+    cv.Optional("landscape"): cv.one_of("own", "country", "bay", "plains", "north", "desert", "city", lower=True),
+    cv.Optional("light"): cv.one_of("cycle", "morning", "day", "evening", "night", lower=True),
+    cv.Optional("weather"): cv.boolean,
+    cv.Optional("speed"): registry.SPEED,
+}))
+
 # sweep: a bar of light sweeping across the display and back.
 # speed: pace of the sweep, 1 = one way and back in 4 s.
 _effect("sweep", cv.Schema({cv.Optional("speed"): registry.SPEED}))

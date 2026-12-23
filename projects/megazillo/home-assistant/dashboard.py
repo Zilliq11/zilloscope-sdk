@@ -82,6 +82,13 @@ EFFECT_ICONS = {
     "meteors_deep": "mdi:radar",
     "shooter": "mdi:rocket",
     "shooter_shadows": "mdi:weather-sunset-up",
+    "train": "mdi:train",
+    "train_steam": "mdi:smoke",
+    "train_bullet": "mdi:train-variant",
+    "train_freight": "mdi:train-car-container",
+    "train_night": "mdi:weather-night",
+    "train_frontier": "mdi:cactus",
+    "train_metro": "mdi:city-variant",
 }
 
 

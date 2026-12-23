@@ -221,3 +221,10 @@ zilloscope_effects:
   - meteors: { name: meteors_deep, style: deep }        # the screen follows the ship, with a radar
   - shooter: { name: shooter }            # a shooter that plays by itself: waves, a boss, four worlds in turn
   - shooter: { name: shooter_shadows, style: shadows }  # the same game as dark shapes against a bright sky
+  - train: { name: train }                # six trains seen from outside, in turn, each in a land of its own
+  - train: { name: train_steam, style: steam }          # fields, a village, the sea, a forest
+  - train: { name: train_bullet, style: bullet }        # high speed: rice fields and tea by a volcano
+  - train: { name: train_freight, style: freight }      # two diesels on the great plains, a storm now and then
+  - train: { name: train_night, style: night }          # an express in the snow, under northern lights
+  - train: { name: train_frontier, style: frontier }    # wooden coaches in a red desert
+  - train: { name: train_metro, style: metro }          # an elevated line in a city at night
