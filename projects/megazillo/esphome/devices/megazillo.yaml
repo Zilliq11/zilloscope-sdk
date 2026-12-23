@@ -243,3 +243,6 @@ zilloscope_effects:
   - gold_runner: { name: gold_runner }   # ladders, bricks to dig, guards to trap: it takes all the gold, in four worlds
   - gold_runner: { name: gold_runner_close_up, close_up: true }  # twice as large, the picture goes with the runner
   - gold_runner: { name: gold_runner_retro, style: retro }       # flat colours on black, a line of score
+  - lightbikes: { name: lightbikes }     # four riders who leave walls of light, the last one wins: the arena from above
+  - lightbikes: { name: lightbikes_arena, style: arena }         # the whole arena in perspective, from the stands
+  - lightbikes: { name: lightbikes_behind, style: behind }       # the camera rides behind one of the four

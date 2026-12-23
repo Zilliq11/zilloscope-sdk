@@ -104,6 +104,9 @@ EFFECT_ICONS = {
     "gold_runner": "mdi:gold",
     "gold_runner_close_up": "mdi:run-fast",
     "gold_runner_retro": "mdi:controller-classic",
+    "lightbikes": "mdi:motorbike-electric",
+    "lightbikes_arena": "mdi:stadium-variant",
+    "lightbikes_behind": "mdi:road-variant",
 }
 
 
