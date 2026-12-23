@@ -31,6 +31,8 @@ the levels of its muncher (every maze whole, without a dead end, the same on bot
 life left, nobody through a wall, whoever is caught comes home, a frame drawn alone the same as the one played);
 its warp (the usual jump as it was, the ludicrous one never backwards, whole tartans, a frame drawn alone the same as
 the one played);
+the battles of its artillery (one winner, in time, each team as often, nobody inside the ground nor in the air, the
+points only go down, no shell without an end, a frame drawn alone the same as the one played);
 the core's contracts (tests/contracts_test.cpp: the text of a value by a format,
 tests/format/vectors.txt), natively and built to WebAssembly in build/wasm/ (Emscripten, run by Node); the pixel witnesses and the late mirror of each project (--record-witness rewrites the
 witnesses after a deliberate change). Then the add-on's Rust tests (cargo test in addon/: the relay, its web channel

@@ -300,6 +300,17 @@ _effect("muncher", cv.Schema({
 }), sources=["muncher_level.cpp", "muncher_level.h", "muncher_scenery.cpp", "muncher_scenery.h", "muncher_art.h",
              "muncher_draws.h"])
 
+# artillery: two teams of three moles who shoot at each other by themselves on an island that the blasts dig, a battle
+# every 55 s. close_up: twice as large, the picture goes with the mole and its shot (off by default: the whole island).
+# place: tour (default: meadow, canyon, snow, moon in turn) or one of them to stay in; the moon pulls less.
+# hud: the points and the wind, true by default. speed: pace of the whole scene, 1 = as designed.
+_effect("artillery", cv.Schema({
+    cv.Optional("close_up"): cv.boolean,
+    cv.Optional("place"): _tour("meadow", "canyon", "snow", "moon"),
+    cv.Optional("hud"): cv.boolean,
+    cv.Optional("speed"): registry.SPEED,
+}), sources=["artillery_battle.cpp", "artillery_battle.h", "artillery_draws.h", "artillery_art.h"])
+
 # sweep: a bar of light sweeping across the display and back.
 # speed: pace of the sweep, 1 = one way and back in 4 s.
 _effect("sweep", cv.Schema({cv.Optional("speed"): registry.SPEED}))

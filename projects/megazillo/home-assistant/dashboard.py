@@ -116,6 +116,8 @@ EFFECT_ICONS = {
     "tiny_racers": "mdi:go-kart",
     "muncher": "mdi:cookie",
     "muncher_retro": "mdi:cookie-outline",
+    "artillery": "mdi:bullseye-arrow",
+    "artillery_close_up": "mdi:bullseye",
 }
 
 
