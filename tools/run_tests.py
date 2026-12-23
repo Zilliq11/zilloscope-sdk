@@ -29,6 +29,8 @@ the races of its tiny racers (one winner, in time, nobody off the road nor out o
 lying on a road, each driver as often, a frame drawn alone the same as the one played);
 the levels of its muncher (every maze whole, without a dead end, the same on both sides, every crumb eaten in time with a
 life left, nobody through a wall, whoever is caught comes home, a frame drawn alone the same as the one played);
+its warp (the usual jump as it was, the ludicrous one never backwards, whole tartans, a frame drawn alone the same as
+the one played);
 the core's contracts (tests/contracts_test.cpp: the text of a value by a format,
 tests/format/vectors.txt), natively and built to WebAssembly in build/wasm/ (Emscripten, run by Node); the pixel witnesses and the late mirror of each project (--record-witness rewrites the
 witnesses after a deliberate change). Then the add-on's Rust tests (cargo test in addon/: the relay, its web channel

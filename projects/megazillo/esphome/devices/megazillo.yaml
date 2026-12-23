@@ -197,6 +197,7 @@ zilloscope_effects:
   - warp: { name: hyperspace, hud: false }
   - warp: { name: warp_tunnel, hud: false, tunnel: true }
   - warp: { name: warp_rainbow, hud: false, colors: true }
+  - warp: { name: warp_ludicrous, ludicrous: tour }    # faster and faster, until the stars weave a tartan
   - sunset: { name: sunset }
   - sunset: { name: sunset_cycle, cycle: true }
   - sunset: { name: sunset_city, background: city }

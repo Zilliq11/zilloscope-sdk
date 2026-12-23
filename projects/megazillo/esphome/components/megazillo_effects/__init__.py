@@ -40,13 +40,26 @@ _effect("matrix", cv.Schema({
     cv.Optional("speed"): registry.SPEED,
 }))
 # warp: hud (the HUD, on by default), tunnel (rings rushing past during the jump), colors (rainbow streaks during the
-# jump); they combine freely. speed: pace of the whole scene, 1 = as designed.
+# jump); they combine freely. ludicrous: another jump, through light speed, ridiculous speed and ludicrous speed until
+# the stars weave a tartan, then the brakes: tour (another tartan at each jump) or the one to keep; without it, the
+# usual jump. Its tunnel and its colours are the tartan's: neither tunnel: true nor colors: true with it. hud is then
+# the names of the speeds, the warp factor and its gauge. speed: pace of the whole scene, 1 = as designed.
+def _ludicrous_alone(options):
+    others = [other for other in ("tunnel", "colors") if options.get(other)]
+    if "ludicrous" in options and others:
+        raise cv.Invalid(f"warp: {' and '.join(others)} cannot go with ludicrous, whose jump has a tunnel and colours "
+                         f"of its own (the tartan's): remove {'them' if len(others) > 1 else 'it'}, or remove ludicrous")
+    return options
+
+
 _effect("warp", cv.Schema({
     cv.Optional("hud"): cv.boolean,
     cv.Optional("tunnel"): cv.boolean,
     cv.Optional("colors"): cv.boolean,
+    cv.Optional("ludicrous"): _tour("red", "green", "blue", "gold"),
     cv.Optional("speed"): registry.SPEED,
-}))
+}).add_extra(_ludicrous_alone), sources=["warp_stars.h", "warp_ludicrous.cpp", "warp_ludicrous.h",
+                                         "warp_ludicrous_art.h"])
 # sunset: cycle (the sun sets and rises over 90 s), background (mountains or city), foreground (grid or sea); they
 # combine freely. speed: pace of the whole scene, 1 = as designed.
 _effect("sunset", cv.Schema({

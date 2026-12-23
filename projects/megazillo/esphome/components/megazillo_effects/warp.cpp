@@ -5,6 +5,8 @@
 #include <cmath>
 #include <cstdio>
 
+#include "tour.h"
+
 namespace megazillo {
 
 using namespace zilloscope;
@@ -46,7 +48,7 @@ double flown_in_cycle(uint32_t c) {
 // Depth flown since the effect's start.
 double flown(uint64_t now_ms) { return now_ms / 14000 * flown_in_cycle(14000) + flown_in_cycle(now_ms % 14000); }
 
-constexpr int kCX = 96, kCY = 32, kFocal = 40;
+constexpr int kStars = 220, kStarsAlone = 260;  // with the HUD, without it
 constexpr float kOval = 3;        // the tunnel's rings: 3 times as wide as tall, like the screen and the starfield
 constexpr int kDistanceSteps = 16;  // per pixel
 constexpr int kRings = 8;
@@ -57,17 +59,16 @@ WarpEffect::WarpEffect(const Params &params)
     : pace_(params),
       hud_(param_bool(params, "hud", true)),
       tunnel_on_(param_bool(params, "tunnel", false)),
-      colors_(param_bool(params, "colors", false)),
-      stars_(hud_ ? 220 : kMaxStars) {}
+      colors_(param_bool(params, "colors", false)) {
+  if (!param_text(params, "ludicrous").empty())
+    ludicrous_ = std::make_unique<LudicrousJump>(place_of(params, "ludicrous", {"red", "green", "blue", "gold"}), hud_);
+}
 
 void WarpEffect::start(Canvas &canvas, Rng &rng) {
-  seed_ = rng.next();
-  for (int i = 0; i < stars_; i++) {
-    // As stars spread evenly over x in [-2.4, 2.4] and y in [-0.8, 0.8]: the larger of |x| / 2.4 and |y| / 0.8.
-    Rng star = rng_of(seed_, i);
-    exit_[i] = std::min(0.95f, std::max(0.03f, std::sqrt(fx::rangef(star, 0, 1))));  // a flight of 0.05 at least
-    offset_[i] = fx::rangef(star, 0, 1);
-  }
+  const uint32_t seed = rng.next();
+  stars_.begin(seed, ludicrous_ != nullptr ? LudicrousJump::kStars : hud_ ? kStars : kStarsAlone);
+  if (ludicrous_ != nullptr)
+    ludicrous_->start(seed);
   if (tunnel_on_) {
     // The oval distance of each pixel's centre to the screen's centre, by |dx| and |dy| (pixel centres are k + 0.5
     // away from it)
@@ -94,7 +95,7 @@ void WarpEffect::tunnel_(Canvas &canvas, uint64_t now, double depth, float jump)
   const float spin = float(now % 6283) / 1000 * (256 / 6.2831853f);  // a radian per second, in table steps
   for (int k = 0; k < kRings; k++) {
     const double q = std::fmod(depth * 1.4 + k / 8.0, 1.0);
-    const float z = float(1 - q * 0.95), radius = 0.7f * kFocal / z, strength = (1.05f - z) * jump * 0.8f;
+    const float z = float(1 - q * 0.95), radius = 0.7f * WarpStars::kFocal / z, strength = (1.05f - z) * jump * 0.8f;
     const Rgb color = hsv(uint8_t(fx::round_js((0.6f + 0.12f * fx::wave(float(k) * (256 / 6.2831853f) + spin)) * 256)),
                           204, 255);
     const int from = std::max(0, int((radius - 1.7f) * kDistanceSteps));
@@ -121,58 +122,32 @@ void WarpEffect::tunnel_(Canvas &canvas, uint64_t now, double depth, float jump)
 
 void WarpEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) {
   const uint64_t now_ms = pace_.at(elapsed_ms);
-  fx::Fb fb(canvas);
-  const int W = fb.width(), H = fb.height();
-  const float sp = speed_at(now_ms), jump = (sp - kCruise) / (kJump - kCruise);
-  fb.fill(0);
-  if (jump > 0.05f) {
-    const int b = int(14 * jump);
-    uint8_t *p = fb.data();
-    for (int i = 0; i < fb.size(); i += 3) {
-      p[i + 1] = uint8_t(b >> 2);
-      p[i + 2] = uint8_t(b);
-    }
+  if (ludicrous_ != nullptr) {
+    ludicrous_->render(canvas, now_ms, stars_);
+    return;
   }
-  const float CX = kCX, CY = kCY, F = kFocal;
+  fx::Fb fb(canvas);
+  const float sp = speed_at(now_ms), jump = (sp - kCruise) / (kJump - kCruise);
+  WarpStars::draw_sky(fb, jump);
   const double depth = flown(now_ms);
   if (tunnel_on_ && jump > 0.02f)
     tunnel_(canvas, now_ms, depth, jump);
   const float hue_turn = float(now_ms % 20000) / 20000;  // colors: the rainbow turns once in 20 s
-  for (int i = 0; i < stars_; i++) {
-    // Its flight: from depth 1 down to exit_ (where it leaves the screen), then again.
-    const double span = 1.0 - exit_[i], travelled = depth + offset_[i] * span;
+  for (int i = 0; i < stars_.count(); i++) {
+    // Its flight: from depth 1 down to its exit (where it leaves the screen), then again.
+    const double span = 1.0 - stars_.exit(i), travelled = depth + stars_.offset(i) * span;
     const uint32_t flight = uint32_t(travelled / span);
     const float z = float(1.0 - (travelled - double(flight) * span));
-    // A direction of this flight: a point of the screen's edge, seen at depth exit_
-    Rng rng = rng_of(seed_, i, flight);
-    const float edge = fx::rangef(rng, 0, 8), along = std::fmod(edge, 2.0f) - 1;
-    const int side = std::min(3, int(edge / 2));
-    const float ex = side == 0 ? -1 : side == 1 ? 1 : along, ey = side < 2 ? along : side == 2 ? -1 : 1;
-    const float x = ex * exit_[i] * 2.4f, y = ey * exit_[i] * 0.8f;
-    const int tint = fx::below(rng, 3);
-    const float hx = CX + x / z * F, hy = CY + y / z * F;
-    if (z <= 0.02f || hx < -1 || hx > W || hy < -1 || hy > H)
-      continue;
-    float bri = (1.05f - z) * 255;
-    if (bri > 255)
-      bri = 255;
-    float r = tint == 2 ? bri : bri * 0.82f, g = bri * 0.9f, b = tint == 1 ? bri : bri * 0.85f;
-    if (colors_ && jump > 0) {  // the colour of its direction: the point of the edge it leaves the screen by
-      const Rgb c = hsv(uint8_t(int(fx::floor((edge / 8 + hue_turn) * 256)) & 255), 230, uint8_t(bri));
-      r += (float(c.r) - r) * jump, g += (float(c.g) - g) * jump, b += (float(c.b) - b) * jump;
-    }
-    const float tz = std::min(1.0f, z + sp * 0.06f);
-    if (tz - z > 0.004f) {
-      const float tx = CX + x / tz * F, ty = CY + y / tz * F;
-      fb.line(tx, ty, hx, hy, int(r * 0.5f), int(g * 0.5f), int(b * 0.55f), fx::Blend::ADD);
-    }
-    const int ri = int(r), gi = int(g), bi = int(b);
-    fb.add(hx, hy, ri, gi, bi);
-    if (z < 0.25f) {
-      fb.add(hx + 1, hy, ri, gi, bi);
-      fb.add(hx, hy + 1, ri, gi, bi);
-      fb.add(hx + 1, hy + 1, ri, gi, bi);
-    }
+    stars_.draw(fb, i, {flight, z}, WarpStars::kCenterX, WarpStars::kCenterY, sp * WarpStars::kTail,
+                [&](float edge, float bri, WarpStars::Light &light) {
+                  if (!colors_ || !(jump > 0))
+                    return;
+                  // the colour of its direction: the point of the edge it leaves the screen by
+                  const Rgb c = hsv(uint8_t(int(fx::floor((edge / 8 + hue_turn) * 256)) & 255), 230, uint8_t(bri));
+                  light.r += (float(c.r) - light.r) * jump;
+                  light.g += (float(c.g) - light.g) * jump;
+                  light.b += (float(c.b) - light.b) * jump;
+                });
   }
   if (!hud_)
     return;
