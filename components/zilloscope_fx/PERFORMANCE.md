@@ -28,7 +28,10 @@ reading 0.64 ms, 30 times a second), and ESPHome's sleep of 16 ms after each pas
 hold 30 frames a second without a late step, the heaviest (aquarium, full) at 7.7 ms (the three `bricks`, added and
 measured on 2026-12-22: 1.6 to 1.7 ms, 4.8 at worst, no late step; the three `life`,
 the same day: colonies 8.9 ms, the heaviest of all, mandala 7.7, machines 3.7, 17 at worst, no late step; `plumber`, sprites and plain
-rectangles over a scenery redrawn whole, 4.1, 8.1 at worst, no late step); about 14 ms is left for an
+rectangles over a scenery redrawn whole, 4.1, 8.1 at worst, no late step; the four `meteors`, on 2026-12-23, over a
+whole wave: 2.0 in bare lines, 4.1 with the neon grid, 3.5 in relief and in the larger world, 6.0 at worst, no late
+step; the grid took four times as long on the PC while it went through `Fb::line`, which plots each pixel from floats:
+`for_line` on the canvas's bytes, and its wires at rest written as straight runs, draw the same pixels); about 14 ms is left for an
 effect: aim **under 12 ms**, for the margin. The **PSRAM's bandwidth** is the other limit: the DMA reads the
 framebuffers from PSRAM at every refresh, and at a 20 MHz HUB75 clock (96 refreshes a second) an effect that also
 works the PSRAM hard (the plasmas, bubbles) starved it: the LCD peripheral stopped and the panels stayed dark until
