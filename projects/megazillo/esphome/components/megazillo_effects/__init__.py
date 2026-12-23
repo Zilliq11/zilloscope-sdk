@@ -251,6 +251,18 @@ _effect("blocks", cv.Schema({
 }), sources=["blocks_game.cpp", "blocks_game.h", "blocks_scenery.cpp", "blocks_scenery.h", "blocks_art.h",
              "blocks_draws.h"])
 
+# demons: a soldier alone against demons, seen through his eyes, who plays by himself, another map every 45 s, in four
+# places in turn: rooms of all heights, courtyards under the sky, pools, three weapons, a horned lord, then the gate.
+# place: tour (the four in turn, the default) or the one to stay in. hud (the bar under the view: shells, life, his
+# face, armour, demons killed), on by default: false gives the whole height to the view, with the weapon alone; the name
+# of the place and the score at the end stay. speed: pace of the whole scene, 1 = as designed.
+_effect("demons", cv.Schema({
+    cv.Optional("place"): _tour("base", "citadel", "foundry", "inferno"),
+    cv.Optional("hud"): cv.boolean,
+    cv.Optional("speed"): registry.SPEED,
+}), sources=["demons_level.cpp", "demons_level.h", "demons_game.cpp", "demons_game.h", "demons_stones.cpp",
+             "demons_stones.h", "demons_view.cpp", "demons_view.h", "demons_art.h", "demons_draws.h"])
+
 # sweep: a bar of light sweeping across the display and back.
 # speed: pace of the sweep, 1 = one way and back in 4 s.
 _effect("sweep", cv.Schema({cv.Optional("speed"): registry.SPEED}))

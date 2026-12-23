@@ -250,3 +250,4 @@ zilloscope_effects:
   - speedster: { name: speedster_course, style: course }         # smaller, whole loops on the display
   - speedster: { name: speedster_pipe, style: pipe }             # from behind in a pipe: rings to take, bombs to avoid
   - blocks: { name: blocks }             # two animals play falling blocks against each other, another look each game
+  - demons: { name: demons }             # a soldier alone against demons, through his eyes, in four places in turn

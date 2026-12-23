@@ -111,6 +111,7 @@ EFFECT_ICONS = {
     "speedster_course": "mdi:rabbit-variant",
     "speedster_pipe": "mdi:pipe",
     "blocks": "mdi:toy-brick",
+    "demons": "mdi:emoticon-devil",
 }
 
 
