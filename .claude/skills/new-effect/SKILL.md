@@ -255,14 +255,22 @@ An optimisation must leave **every pixel witness identical** (`tests/witness_tes
 
 ## 7. Illustrations and documentation
 
-- **Megazillo's pixels changed** (a new or changed Megazillo effect, or a core change that moves them): an entry
-  `effects/<name>: { effect_type: <type>, options: {...} }` in the documentation's `illustrations/megazillo.yaml` for
-  a new effect, then `npm run illustrate -- megazillo` in `web/` (through `python3 tools/toolchain.py run`), after
-  `tools/build_wasm.py`.
-- **The documentation**, in the separate repository `zilloscope-docs` (`../zilloscope-docs`, or `ZS_DOCS` of
-  `.env`), **in both languages** (`CLAUDE.md`, "Documentation"): the pages that list the project's effects and their
-  options (search an existing effect's name under `user/` and `fr/user/`: the project's page, `user/customize/effects`);
-  a page not written yet is updated through its description in `.vitepress/toc.ts` (English and French). Then
-  `npm test` there.
+The documentation is in the separate repository `zilloscope-docs` (`../zilloscope-docs`, or `ZS_DOCS` of `.env`;
+`CLAUDE.md`, "Documentation"). An effect is described on **its project's pages only**, the same way for every project;
+the other pages link to them, and give no number nor list of effects.
+
+- **The images** (`<p>`: the project, Megazillo or the Zillominee; a new or changed effect, or a core change that moves
+  its pixels): for a new effect, an entry `effects/<name>: { effect: <name in the YAML> }` (`-` for `_` in the key) in
+  `illustrations/<p>.yaml`; then `npm run illustrate -- <p>` in `web/` (through `python3 tools/toolchain.py run`),
+  after `tools/build_wasm.py`; one row per image in `illustrations/MAP.md`.
+- **The effects page**, `user/projects/<p>-effects.md` and its twin `fr/user/projects/<p>-effects.md`:
+  - one block per effect, in the section of its type (`##`, a plain title: "Fire"; a new one goes last, before "Type
+    options"): `` **`<name>`** (`<option>: <value>`, ...): what it shows. `` then its image. A type with several effects
+    first says in a paragraph what they share, and names the type;
+  - the number of effects and of types, at the top;
+  - "Type options" ("Les options des types"), in alphabetical order: a row for a new type, or the new option in its
+    row, with its values and its default (the schema in `<p>_effects/__init__.py`).
+- **The grid of the project's page** (`user/projects/<p>.md`) shows six effects: a new one only in place of another.
+- `npm test` there.
 - The mock-up round and the choice in `projects/<p>/docs/mockups.md` (out of git).
 - Commit only when the user asks, or as their own instructions say.
