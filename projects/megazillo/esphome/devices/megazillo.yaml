@@ -228,3 +228,5 @@ zilloscope_effects:
   - train: { name: train_night, style: night }          # an express in the snow, under northern lights
   - train: { name: train_frontier, style: frontier }    # wooden coaches in a red desert
   - train: { name: train_metro, style: metro }          # an elevated line in a city at night
+  - bombers: { name: bombers }           # four players who lay bombs in a maze: one wins, four arenas in turn
+  - bombers: { name: bombers_dark, style: dark }        # the same rounds in the dark: lamps, fuses and flames

@@ -49,6 +49,7 @@ inline constexpr uint16_t kDigits[10] = {075557, 026227, 071747, 071317, 055711,
 inline constexpr uint16_t kLetters[26] = {025755, 065656, 034443, 065556, 074647, 074644, 034553, 055755, 072227,
                                           011152, 055655, 044447, 057755, 065555, 025552, 065644, 025563, 065655,
                                           034216, 072222, 055557, 055552, 055775, 055255, 055222, 071247};
+inline constexpr uint16_t kMark = 022202;  // '!'
 
 }  // namespace pen
 
@@ -202,13 +203,13 @@ class Pen {
     }
   }
 
-  // Digits and capitals of 3 x 5 pixels, 4 apart, each pixel a square of `scale`; anything else is a blank.
+  // Digits, capitals and '!' of 3 x 5 pixels, 4 apart, each pixel a square of `scale`; anything else is a blank.
   void text(const char *str, int x, int y, Rgb c, int scale = 1) {
     for (; *str; str++, x += 4 * scale) {
-      const bool digit = *str >= '0' && *str <= '9';
-      if (!digit && (*str < 'A' || *str > 'Z'))
+      const bool digit = *str >= '0' && *str <= '9', mark = *str == '!';
+      if (!digit && !mark && (*str < 'A' || *str > 'Z'))
         continue;
-      const int cells = digit ? pen::kDigits[*str - '0'] : pen::kLetters[*str - 'A'];
+      const int cells = mark ? pen::kMark : digit ? pen::kDigits[*str - '0'] : pen::kLetters[*str - 'A'];
       for (int i = 0; i < 15; i++)
         if (cells >> (14 - i) & 1)
           rect(x + i % 3 * scale, y + i / 3 * scale, scale, scale, c);

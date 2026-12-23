@@ -89,6 +89,8 @@ EFFECT_ICONS = {
     "train_night": "mdi:weather-night",
     "train_frontier": "mdi:cactus",
     "train_metro": "mdi:city-variant",
+    "bombers": "mdi:bomb",
+    "bombers_dark": "mdi:flashlight",
 }
 
 
