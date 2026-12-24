@@ -53,7 +53,9 @@ constexpr Parts kParts = make_parts();
 void Shoal::begin(const School &school, uint32_t seed, uint32_t number, bool day, const Season &season) {
   school_ = school;
   day_ = day;
-  season_ = &season;
+  black_ = under_water(Rgb(), season);
+  shade_ = under_water(kUnderShade, season);
+  eye_ = under_water(kEye, season);
   Rng plates = rng_of(seed, number, 51);
   for (Place &meal : meals_) {
     meal.x = float(plates.range(62, 130));
@@ -75,6 +77,18 @@ void Shoal::begin(const School &school, uint32_t seed, uint32_t number, bool day
     carp.v = fx::rangef(rng, 0.8f, 1.25f);
     carp.turn = float(i) * 256 / float(school.count);
     carp.reach = school.ring * (i & 1 ? 1.5f : 1.0f);
+    const auto sunk = [&](Rgb c) {
+      const Rgb under = under_water(c, season);
+      return Ink{uint32_t(under.r - black_.r) | uint32_t(under.b - black_.b) << 16, uint32_t(under.g - black_.g)};
+    };
+    const Coat &coat = *carp.coat;
+    carp.inks[0] = sunk(coat.base);
+    carp.inks[1] = sunk(coat.patches[0].color);
+    carp.inks[2] = sunk(coat.patches[1].color);
+    carp.inks[3] = sunk(coat.crown);
+    const Rgb fin = pen::mixed(coat.base, Rgb(255, 255, 255), 0.25f);
+    carp.rays[0] = under_water(fin, season);
+    carp.rays[1] = under_water(pen::scaled(fin, 0.81f), season);
   }
 }
 
@@ -128,11 +142,11 @@ Place Shoal::way_(const Carp &carp, float t) const {
 
 // Its back lies on the way that it has come by: places at equal distances from the nose, then it sways, more and more
 // toward the tail.
-void Shoal::take_bones_(const Carp &carp, float t) {
+void Swim::take_bones_(const Shoal &shoal, const Carp &carp, float t) {
   constexpr int kPlaces = 2 * (kBones - 1) + 1;  // two for a bone
   Place back[kPlaces];
   const float apart = carp.length / (kPlaces - 1);
-  Place from = way_(carp, t);
+  Place from = shoal.way_(carp, t);
   back[0] = from;
   int count = 1;
   float gone = 0, next = apart;
@@ -140,7 +154,7 @@ void Shoal::take_bones_(const Carp &carp, float t) {
   if (float(at) >= t)
     at -= kStride;
   for (int i = 0; i < kLongest && count < kPlaces; i++, at -= kStride) {
-    const Place to = way_(carp, float(at));
+    const Place to = shoal.way_(carp, float(at));
     const float dx = to.x - from.x, dy = to.y - from.y, far = std::sqrt(dx * dx + dy * dy);
     if (gone + far >= next) {
       const float inverse = 1 / far;
@@ -155,7 +169,7 @@ void Shoal::take_bones_(const Carp &carp, float t) {
   for (; count < kPlaces; count++)
     back[count] = from;
 
-  const float beat = t * 5 * school_.pace + carp.a * 3;
+  const float beat = t * 5 * shoal.school_.pace + carp.a * 3;
   for (int i = 0; i < kBones; i++) {
     const Place &a = back[std::max(0, 2 * i - 3)], &b = back[std::min(kPlaces - 1, 2 * i + 3)];
     const float dx = b.x - a.x, dy = b.y - a.y, square = dx * dx + dy * dy;
@@ -169,14 +183,57 @@ void Shoal::take_bones_(const Carp &carp, float t) {
     bone.y = back[2 * i].y + bone.side_y * sway;
     bone.half = kGirth[i] * carp.length * kFat;
   }
+
+  // What is around them all. The tail goes the furthest from a bone: 0.24 of the length, and 0.235 to the side
+  float left = bones_[0].x, right = left, top = bones_[0].y, bottom = top;
+  for (const Bone &bone : bones_) {
+    left = std::min(left, bone.x);
+    right = std::max(right, bone.x);
+    top = std::min(top, bone.y);
+    bottom = std::max(bottom, bone.y);
+  }
+  const float reach = carp.length * 0.48f + 1;
+  left_ = pen::floor(left - reach);
+  top_ = pen::floor(top - reach);
+  rows_ = pen::floor(bottom + reach) + 1 - top_;
+  fits_ = rows_ <= kRows && pen::floor(right + reach) < left_ + kColumns;  // so are all of them
 }
 
-// Between two bones, as many ribs as the longer of its two sides asks for: more on the outside of a bend.
-void Shoal::take_ribs_(const Carp &carp) {
+// ======================= the pixels, each one once =======================
+
+// Points at equal steps from (x, y), in 65536ths of a pixel. Keeps the pixels that they fall in and that are not taken
+// yet, each one with the number of points that were left, down to 1, in the place of its tone. Returns the first of them;
+// the last one is before fresh_end_. The tones come after, in a loop of their own: two points in three are not kept.
+inline uint32_t *Swim::take_row_(int x, int y, int points, int step_x, int step_y) {
+  uint32_t *fresh = fresh_end_;
+  if (fresh + points > fresh_ + kMostOfACarp)
+    return fresh;
+  x -= left_ * kOne;
+  y -= top_ * kOne;
+  uint32_t *const taken = taken_;
+  for (int left = points; left > 0; left--, x += step_x, y += step_y) {
+    const uint32_t column = uint32_t(x) >> 16, row = uint32_t(y) >> 16;
+    uint32_t &word = taken[row * kTakenWords + (column >> 5)];
+    const uint32_t others = word;
+    // Expected: else the chip's compiler makes ready what is kept before it knows that it is
+    if (__builtin_expect(others >> (column & 31) & 1, 1))
+      continue;
+    word = others | 1u << (column & 31);
+    *fresh++ = row << 16 | uint32_t(left) << 7 | column;
+  }
+  uint32_t *const first = fresh_end_;
+  fresh_end_ = fresh;
+  return first;
+}
+
+// Rows of points across the body, from the nose, less than a pixel apart, and rows less than a pixel apart too: between
+// two bones, as many as the longer of its two sides asks for, more on the outside of a bend. A pixel takes the first
+// point that falls in it.
+void Swim::take_body_(const Shoal &shoal, const Carp &carp) {
   static_assert(kAlong == 4 * (kBones - 1) + 1, "a place of the coat every quarter of a bone");
   const auto square = [](float x, float y) { return x * x + y * y; };
   const float scale = carp.length / (100 * 1.7f);  // rows of scales, 1.7 pixels each, for a place of the coat
-  rib_count_ = 0;
+  const int ridge = pen::round(128 * shoal.school_.size);
   for (int i = 0; i + 1 < kBones; i++) {
     const Bone &a = bones_[i], &b = bones_[i + 1];
     const float dx = b.x - a.x, dy = b.y - a.y;
@@ -186,82 +243,38 @@ void Shoal::take_ribs_(const Carp &carp) {
     int ribs = 1;
     while (ribs < 8 && float(ribs * ribs) * (0.66f * 0.66f) < longest)
       ribs++;
-    for (int j = 0; j < ribs && rib_count_ < kMostRibs; j++) {
+    for (int j = 0; j < ribs; j++) {
       const float k = float(j) * kParts.of[ribs], width = a.half + half * k;
       const float nx = a.side_x + side_x * k, ny = a.side_y + side_y * k;
       const float along = (float(i) + k) * 4, row = along * scale;
       const int points = std::min(kMostPoints, int(2 * width * kPointsAPixel) + 2);
       const float apart = 2 * width * kParts.of[points - 1];
-      Rib &rib = ribs_[rib_count_++];
-      rib.x = fixed(a.x + dx * k + nx * width + 0.5f);
-      rib.y = fixed(a.y + dy * k + ny * width + 0.5f);
-      rib.dx = fixed(-nx * apart);
-      rib.dy = fixed(-ny * apart);
-      rib.step = fixed(2 * kParts.of[points - 1]);
-      rib.slant = int16_t(part(0.14f) * (nx + ny));
-      rib.half = int16_t(width * 256);
-      rib.points = uint8_t(points);
-      rib.along = uint8_t(along + 0.5f);
-      const int scales = int(row);
-      rib.scales = carp.coat->scaled && along > 20 && row - float(scales) < 0.36f ? int8_t(scales & 1) : int8_t(-1);
-      rib.ridge = along > 36 && along < 62;
+      const int step = fixed(2 * kParts.of[points - 1]), first = kOne - points * step;  // across, from 1 to -1
+      const int slant = int(part(0.14f) * (nx + ny));     // how much more light the right side has
+      const int wide = int(width * 256);
+      const uint8_t *skin = carp.skin + int(along + 0.5f) * kAcross;
+      const int line = int(row);
+      const bool scales = carp.coat->scaled && along > 20 && row - float(line) < 0.36f;  // every other row is shifted
+      const int shift = (line & 1) * 128;
+      const bool back = along > 36 && along < 62;  // the fin on it
+      uint32_t *pixel = take_row_(fixed(a.x + dx * k + nx * width + 0.5f), fixed(a.y + dy * k + ny * width + 0.5f), points,
+                                  fixed(-nx * apart), fixed(-ny * apart));
+      for (uint32_t *const end = fresh_end_; pixel < end; pixel++) {
+        const int left = int(*pixel >> 7 & 511);
+        const int e = (first + left * step) >> 8, off = e * wide >> 8;  // 256: at the edge; a pixel from the middle
+        int light = part(1.06f) - (e * e * part(0.42f) >> 16) - (e * slant >> 8);
+        if (scales && std::abs((((off * 160 >> 8) + shift) & 255) - 128) > 31)
+          light = light * part(0.74f) >> 8;
+        if (back && std::abs(off) < ridge)
+          light = light * part(0.7f) >> 8;
+        *pixel += (tone(skin[(e + 256 + 16) >> 5], uint32_t(light) >> 1) - uint32_t(left)) << 7;
+      }
     }
   }
 }
 
-// ======================= the pixels, each one once =======================
-
-// Calls ink(k) for the points of a row that fall in a pixel which is not taken yet, and keeps what it gives there: the
-// ink and the light. From (x, y), in 65536ths of a pixel, by equal steps.
-template<typename Ink>
-inline int Shoal::take_row_(int count, int x, int y, int points, int step_x, int step_y, const Ink &ink) {
-  constexpr uint32_t kAcross = kWidth + 2 * kAroundX, kDown = kHeight + 2 * kAroundY;
-  x += kAroundX * kOne;
-  y += kAroundY * kOne;
-  const int last_x = x + (points - 1) * step_x, last_y = y + (points - 1) * step_y;
-  // Between two points that are in there, all of them are
-  const auto out = [](int across, int down) {
-    return uint32_t(across >> 16) >= kAcross || uint32_t(down >> 16) >= kDown;
-  };
-  const bool cut = out(x, y) || out(last_x, last_y);
-  if (count + points > kMostPixels)
-    return count;
-  for (int k = 0; k < points; k++, x += step_x, y += step_y) {
-    if (cut && out(x, y))
-      continue;
-    const uint32_t column = uint32_t(x) >> 16, row = uint32_t(y) >> 16, bit = 1u << (column & 31);
-    uint32_t &word = taken_[row * kTakenWords + (column >> 5)];
-    if (word & bit)
-      continue;
-    word |= bit;
-    pixels_[count++] = pixel_of(column, row, 0, 0) | ink(k);
-  }
-  return count;
-}
-
-// From the nose: a pixel takes the first point that falls in it.
-void Shoal::take_body_(const Carp &carp) {
-  const int ridge = pen::round(128 * school_.size);
-  std::memset(taken_, 0, sizeof(taken_));
-  int count = 0;
-  for (int i = 0; i < rib_count_; i++) {
-    const Rib rib = ribs_[i];
-    const uint8_t *skin = carp.skin + rib.along * kAcross;
-    count = take_row_(count, rib.x, rib.y, rib.points, rib.dx, rib.dy, [&](int k) {
-      const int e = (kOne - k * rib.step) >> 8, off = e * rib.half >> 8;  // 256: at the edge; a pixel from the middle
-      int light = part(1.06f) - (e * e * part(0.42f) >> 16) - (e * rib.slant >> 8);
-      if (rib.scales >= 0 && std::abs((((off * 160 >> 8) + rib.scales * 128) & 255) - 128) > 31)
-        light = light * part(0.74f) >> 8;
-      if (rib.ridge && std::abs(off) < ridge)
-        light = light * part(0.7f) >> 8;
-      return pixel_of(0, 0, skin[(e + 256 + 16) >> 5], uint32_t(light) >> 1);
-    });
-  }
-  pixel_count_ = count;
-}
-
 // The fins and the tail, where the body is not.
-void Shoal::take_fins_(const Carp &carp, float t) {
+void Swim::take_fins_(const Shoal &shoal, const Carp &carp, float t) {
   constexpr float kApart = 0.66f;
   const float length = carp.length;
   // A row of points along (dx, dy), `wide` on each side of its middle; hole: nothing so near the middle; rays: how many
@@ -271,9 +284,12 @@ void Shoal::take_fins_(const Carp &carp, float t) {
     const int px = fixed(x - dx * wide + 0.5f), py = fixed(y - dy * wide + 0.5f), ray = fixed(90 - wide * rays);
     const int points = int(2 * wide / kApart) + 1;
     const auto some = [&](int from, int count) {
-      pixel_count_ = take_row_(pixel_count_, px + from * step_x, py + from * step_y, count, step_x, step_y, [&](int k) {
-        return pixel_of(0, 0, fin + (~(ray + (from + k) * step) >> 16 & 1), 0);
-      });
+      const int last = ray + (from + count) * step;
+      uint32_t *pixel = take_row_(px + from * step_x, py + from * step_y, count, step_x, step_y);
+      for (; pixel < fresh_end_; pixel++) {
+        const int left = int(*pixel >> 7 & 511);
+        *pixel += (uint32_t(fin) + (~uint32_t(last - left * step) >> 16 & 1) - uint32_t(left)) << 7;
+      }
     };
     const int side = hole > 0 ? int((wide - hole) / kApart) + 1 : points;  // points on each side of the hole
     if (2 * side >= points) {
@@ -304,7 +320,7 @@ void Shoal::take_fins_(const Carp &carp, float t) {
   const float dx = end.x - before.x, dy = end.y - before.y, square = dx * dx + dy * dy;
   const float inverse = square > 0 ? 1 / std::sqrt(square) : 0.0f, tx = dx * inverse, ty = dy * inverse;
   const float tail = length * 0.24f, split = tail * 0.62f;
-  const float bend = fx::wave(t * 5 * school_.pace + carp.a * 3 - 215) * 0.45f / tail;
+  const float bend = fx::wave(t * 5 * shoal.school_.pace + carp.a * 3 - 215) * 0.45f / tail;
   for (float far = 0; far < tail; far += kApart) {
     const float swing = bend * far * far;
     row(end.x + tx * far + end.side_x * swing, end.y + ty * far + end.side_y * swing, end.side_x, end.side_y,
@@ -312,74 +328,135 @@ void Shoal::take_fins_(const Carp &carp, float t) {
   }
 }
 
+// The pixels of the carp that is taken, with those of the others: row after row.
+void Swim::sort_(int index) {
+  Shown &shown = shown_[index];
+  uint16_t *const from = shown.from;
+  shown.left = int16_t(left_);
+  shown.top = int16_t(top_);
+  shown.rows = int16_t(rows_);
+  const uint32_t *const end = std::min(fresh_end_, fresh_ + (kMostPixels - count_));
+  // Each row is counted two places further, then its place is the one before: it ends up as the start of the next one
+  std::memset(from, 0, size_t(rows_ + 2) * sizeof(from[0]));
+  for (const uint32_t *pixel = fresh_; pixel < end; pixel++)
+    from[(*pixel >> 16) + 2]++;
+  uint32_t at = uint32_t(count_);
+  for (int row = 0; row < rows_ + 2; row++) {
+    at += from[row];
+    from[row] = uint16_t(at);
+  }
+  for (const uint32_t *pixel = fresh_; pixel < end; pixel++)
+    pixels_[from[(*pixel >> 16) + 1]++] = uint16_t(*pixel);
+  count_ = int(at);
+}
+
+void Swim::take(const Shoal &shoal, float t) {
+  static_assert(tone(kInks - 1, kDarkest + kLights - 1) < 512 && kColumns <= 128, "9 bits for the tone, 7 for the column");
+  shoal_ = &shoal;
+  count_ = 0;
+  for (int i = 0; i < shoal.count(); i++) {
+    const Carp &carp = shoal.carps_[i];
+    take_bones_(shoal, carp, t);
+    fresh_end_ = fresh_;
+    if (fits_) {
+      std::memset(taken_, 0, size_t(rows_ * kTakenWords) * sizeof(taken_[0]));
+      take_body_(shoal, carp);
+      take_fins_(shoal, carp, t);
+    } else {
+      rows_ = 0;
+    }
+    sort_(i);
+    const Bone &a = bones_[1], &b = bones_[2];
+    const float half = 0.69f * kFat * carp.length, corner = shoal.school_.size * 0.3f;
+    for (int eye = 0; eye < 2; eye++) {
+      const float side = eye ? -1.0f : 1.0f;
+      shown_[i].eyes[eye][0] = int16_t(pen::round((a.x + b.x) / 2 + a.side_x * half * side - corner));
+      shown_[i].eyes[eye][1] = int16_t(pen::round((a.y + b.y) / 2 + a.side_y * half * side - corner));
+    }
+  }
+}
+
 // ======================= a carp =======================
 
 // On the bed, and on the carps that are deeper. By whole pixels from the carp: it moves with it, and with the sun.
-void Shoal::draw_shade_(Pen &pen, const Shade &shade) const {
+void Swim::draw_shade_(Band &pen, int index, const Shade &shade) const {
   const int dark = pen::round(shade.depth * 0.34f * 256);
   if (dark <= 0)
     return;
-  const int away_x = pen::round(shade.x * school_.size) - kAroundX, away_y = pen::round(shade.y * school_.size) - kAroundY;
-  const Rgb color = under_water(kUnderShade, *season_);
-  for (int i = 0; i < pixel_count_; i++) {
-    const uint32_t pixel = pixels_[i];
-    if (uint8_t *q = pen.at(int(pixel & 255) + away_x, int(pixel >> 8 & 255) + away_y))
-      Pen::blend(q, color, dark);
-  }
-}
-
-void Shoal::draw_carp_(Pen &pen, const Carp &carp, const Waves &waves) const {
-  const Coat &coat = *carp.coat;
-  // What is left of a colour under water, and the water over it
-  const Rgb black = under_water(Rgb(), *season_);
-  const auto sunk = [&](Rgb c) {
-    const Rgb under = under_water(c, *season_);
-    return Rgb(uint8_t(under.r - black.r), uint8_t(under.g - black.g), uint8_t(under.b - black.b));
-  };
-  const Rgb inks[kInks] = {sunk(coat.base), sunk(coat.patches[0].color), sunk(coat.patches[1].color),
-                           sunk(coat.crown)};
-  const Rgb fin = pen::mixed(coat.base, Rgb(255, 255, 255), 0.25f);
-  const Rgb rays[2] = {under_water(fin, *season_), under_water(pen::scaled(fin, 0.81f), *season_)};
-  constexpr int kCovers[3] = {part(0.8f), part(0.82f), part(0.92f)};  // of the front fins, the rear ones, the tail
-  for (int i = 0; i < pixel_count_; i++) {
-    const uint32_t pixel = pixels_[i], ink = pixel >> 16 & 255;
-    const int x = int(pixel & 255) - kAroundX, y = int(pixel >> 8 & 255) - kAroundY;
-    uint8_t *q = pen.at(x, y);
-    if (!q)
-      continue;
-    const uint8_t *over = waves.light(x, y);
-    if (ink < uint32_t(kInks)) {
-      const Rgb c = inks[ink];
-      const int k = int(pixel >> 24);
-      q[0] = uint8_t(std::min(255, (c.r * k >> 7) + black.r + over[0]));
-      q[1] = uint8_t(std::min(255, (c.g * k >> 7) + black.g + over[1]));
-      q[2] = uint8_t(std::min(255, (c.b * k >> 7) + black.b + over[2]));
-    } else {
-      const Rgb c = rays[ink & 1];
-      const int cover = kCovers[(ink - uint32_t(kInks)) >> 1];
-      q[0] = uint8_t(std::min(255, q[0] + ((c.r + over[0] - q[0]) * cover >> 8)));
-      q[1] = uint8_t(std::min(255, q[1] + ((c.g + over[1] - q[1]) * cover >> 8)));
-      q[2] = uint8_t(std::min(255, q[2] + ((c.b + over[2] - q[2]) * cover >> 8)));
+  const Shown &shown = shown_[index];
+  const float size = shoal_->school_.size;
+  const int left = shown.left + pen::round(shade.x * size), down = pen::round(shade.y * size);
+  const int keep = 256 - dark;
+  const Rgb color = shoal_->shade_;
+  const int red = color.r * dark, green = color.g * dark, blue = color.b * dark;
+  const int top = shown.top + down, bottom = std::min(top + shown.rows, pen.bottom());
+  for (int y = std::max(top, pen.top()); y < bottom; y++) {
+    const uint16_t *const from = shown.from + (y - top), *const end = pixels_ + from[1];
+    uint8_t *const line = pen.row(y);
+    for (const uint16_t *pixel = pixels_ + from[0]; pixel < end; pixel++) {
+      const int x = left + (*pixel & 127);
+      if (uint32_t(x) >= uint32_t(kWidth))
+        continue;
+      uint8_t *q = line + x * 3;
+      q[0] = uint8_t((q[0] * keep + red) >> 8);
+      q[1] = uint8_t((q[1] * keep + green) >> 8);
+      q[2] = uint8_t((q[2] * keep + blue) >> 8);
     }
   }
-  // The eyes
-  const Bone &a = bones_[1], &b = bones_[2];
-  const float half = 0.69f * kFat * carp.length, corner = school_.size * 0.3f;
-  const Rgb eye = under_water(kEye, *season_);
-  for (const float side : {1.0f, -1.0f})
-    pen.put(pen::round((a.x + b.x) / 2 + a.side_x * half * side - corner),
-            pen::round((a.y + b.y) / 2 + a.side_y * half * side - corner), eye);
 }
 
-void Shoal::draw(Pen &pen, float t, const Shade &shade, const Waves &waves) {
-  for (int i = 0; i < school_.count; i++) {
-    const Carp &carp = carps_[i];
-    take_bones_(carp, t);
-    take_ribs_(carp);
-    take_body_(carp);
-    take_fins_(carp, t);
-    draw_shade_(pen, shade);
-    draw_carp_(pen, carp, waves);
+void Swim::draw_carp_(Band &pen, int index, const Waves &waves) const {
+  const Shown &shown = shown_[index];
+  const Carp &carp = shoal_->carps_[index];
+  const Rgb black = shoal_->black_;
+  const uint32_t water = black.r | black.g << 8 | black.b << 16;  // over the body
+  constexpr int kCovers[kFins / 2] = {part(0.8f), part(0.82f), part(0.92f)};  // of the front fins, the rear ones, the tail
+  const int bottom = std::min(shown.top + shown.rows, pen.bottom());
+  for (int y = std::max(int(shown.top), pen.top()); y < bottom; y++) {
+    const uint16_t *const from = shown.from + (y - shown.top), *const end = pixels_ + from[1];
+    const uint16_t *at = pixels_ + from[0];
+    if (at == end)
+      continue;
+    const Waves::Row light = waves.row(y);
+    uint8_t *const line = pen.row(y);
+    static_assert(kLights == 128, "the ink is in the highest two bits");
+    // The body first, then the fins: a row keeps the order they were taken in
+    for (; at < end && *at >> 7 >= kFins; at++) {
+      const uint32_t pixel = *at;
+      const int x = shown.left + int(pixel & 127);
+      if (uint32_t(x) >= uint32_t(kWidth))
+        continue;
+      // Red and blue go together, 16 bits each: no more than 255 x 143 / 128 + 255
+      constexpr uint32_t kBoth = 0x01ff01ff;
+      const Ink &ink = carp.inks[pixel >> 14];
+      const uint32_t k = (pixel >> 7) % kLights + kDarkest, over = light.at(x) + water;
+      const uint32_t both = (ink.red_blue * k >> 7 & kBoth) + (over & 0xff00ff);
+      uint8_t *q = line + x * 3;
+      q[0] = uint8_t(std::min(255u, unsigned(both & 0xffff)));
+      q[1] = uint8_t(std::min(255u, unsigned((ink.green * k >> 7) + (over >> 8 & 255))));
+      q[2] = uint8_t(std::min(255u, unsigned(both >> 16)));
+    }
+    for (; at < end; at++) {
+      const int x = shown.left + int(*at & 127), tone = *at >> 7;
+      if (uint32_t(x) >= uint32_t(kWidth))
+        continue;
+      const uint32_t over = light.at(x);
+      const Rgb c = carp.rays[tone & 1];
+      const int cover = kCovers[tone >> 1];
+      uint8_t *q = line + x * 3;
+      q[0] = uint8_t(std::min(255, q[0] + ((c.r + int(over & 255) - q[0]) * cover >> 8)));
+      q[1] = uint8_t(std::min(255, q[1] + ((c.g + int(over >> 8 & 255) - q[1]) * cover >> 8)));
+      q[2] = uint8_t(std::min(255, q[2] + ((c.b + int(over >> 16) - q[2]) * cover >> 8)));
+    }
+  }
+  for (const auto &eye : shown.eyes)
+    pen.put(eye[0], eye[1], shoal_->eye_);
+}
+
+void Swim::draw(Band &pen, const Shade &shade, const Waves &waves) const {
+  for (int i = 0; i < shoal_->count(); i++) {
+    draw_shade_(pen, i, shade);
+    draw_carp_(pen, i, waves);
   }
 }
 

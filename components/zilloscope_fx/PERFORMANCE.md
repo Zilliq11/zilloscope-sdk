@@ -79,9 +79,11 @@ first 10 s left out (they hold the first frame, which builds the tables). No ste
 | muncher | 4.9 ms |  | 6.3 ms |  | screensavers | 2.2 ms |  | 3.2 ms |
 | artillery | 4.5 ms |  | 6.8 ms |  | bombers | 1.8 ms |  | 4.5 ms |
 
-`koi` is over the budget: its night in summer missed 50 steps out of 2 683, and is to be made lighter. `orrery` missed 20
-out of 5 146, all in one passage of its journey (14.8 ms over 10 s). The first frame of `koi` and of `orrery` in low orbit
-takes 78 and 124 ms: their tables are built then.
+`koi` was over the budget: its night in summer missed 50 steps out of 2 683. It has been made lighter since (items 10 and
+13 below, and the loops of the first stage), to measure again. An estimate, from the instructions counted and these times:
+10.5 ms on a summer night, 11.4 under its shower, 8 by day. `orrery` missed 20 out of 5 146, all in one passage of its journey (14.8 ms over 10 s).
+The first frame of `koi` and of `orrery` in low orbit takes 78 and 124 ms: their tables are built then (`koi` now spreads
+this over its first three steps).
 
 A port from a smaller display is **redrawn for its size**, not scaled: the Zillominee's effects, in floats and often
 supersampled, would take 12 to 50 ms each at 192 x 64.
@@ -156,9 +158,10 @@ In order of what to try first. Most keep the pixels identical (an optimisation o
    the steps above usually give as much. The lava lamp: 14.6 ms -> 5.9 ms on a 2 x 2 grid, 5.8 ms at full
    resolution with steps 3 to 5 and 7.
 10. **A body that turns** (Megazillo's `koi`: a carp, 26 bones along its way): rows of points across it, 0.66
-   pixel apart at most so that no pixel is missed. That is more than two points a pixel: a mask of bits keeps the first
-   one, and the pixels found go in a list, a word each, which serves for the shadow, then for the body. The ways of eight
-   such bodies are worked out again at every frame, from points at fixed times: nothing to keep, nothing to replay.
+   pixel apart at most so that no pixel is missed. That is more than two points a pixel: a mask of bits, in a box around
+   the body, keeps the first one, and the pixels found go in a list, which serves for the shadow, then for the body. What
+   a pixel looks like is worked out in a second loop, for those that are kept. The ways of eight such bodies are worked
+   out again at every frame, from points at fixed times: nothing to keep, nothing to replay.
 11. **A globe that turns** (Megazillo's `orrery`): no root, no arcsine and no division per pixel. Three tables of a
    sphere, made in `start()`: the arcsine, the inverse of a parallel's radius, the height by squared distance; a pixel
    of a disc of any size gives with them its latitude, its longitude and its light. When only the ground moves (its low
@@ -166,7 +169,15 @@ In order of what to try first. Most keep the pixels identical (an optimisation o
 12. **A map too long to paint in one frame** is painted ahead: a byte a pixel, an index into a palette, in PSRAM. Each
    step has a budget of work, not of rows (a row of a world with six levels of noise costs more than a row of a bare
    one), and the maps go in the order in which the scene needs them. A native test counts the maps that come late: none.
-   What starts in the middle, a mirror that joins, paints at once what it needs: its first frame is the dear one.
+   What starts in the middle, a mirror that joins, paints at once what it needs: its first frame is the dear one. The
+   display always starts at the beginning: `koi` spreads its first painting over the steps where nothing is seen yet.
+13. **Many layers over the whole display: band after band** (Megazillo's `koi`). The canvas is in PSRAM, behind a data
+   cache of 32 KB, in lines of 32 bytes; at 192 x 64 a frame takes 36 KB. A layer over the whole display pushes the one
+   before it out of the cache, and each layer reads and writes all of the PSRAM again. All the layers of 16 rows, then
+   those of the next 16: what a band reads and writes stays in the cache (`koi_band.h`: the same pen, that keeps to its
+   rows). What does not depend on the band is worked out once, before them. The tables that are read all along a frame go
+   in blocks of less than 16 KB, which `new` takes from the internal memory. The PSRAM lines of a frame of `koi`, by a
+   model of the cache: 5,300 to 10,200 before, by the hour, 3,900 now at any hour.
 
 ### Worked example: Megazillo's lava lamp
 
@@ -224,7 +235,15 @@ types (the bench firmware catches the others: it builds the effects for the chip
    and `xtensa-esp32s3-elf-objdump -d -C`, in the ESP-IDF that ESPHome installs) and count the instructions of a turn.
    Those of the PC flatter the loops of tables: x86 reads a table inside an addition, the ESP32 works out the address,
    then reads, then adds. The bed of `koi`, whose light comes from tables: 90 instructions for 4 pixels on the PC, 121
-   on the chip.
+   on the chip. What reading its loops taught, at identical pixels:
+   - the chip has about 14 registers for a loop. One that needs more reads and writes the stack at every turn: two loops
+     in a row, with a small buffer on the stack between them, are cheaper than one (the bed and its light: 99);
+   - the compiler works ahead: what follows an `if` is computed before the test, whether it is needed or not.
+     `__builtin_expect` for the way that skips it, or a loop of its own for what is kept (the points of the carps);
+   - an unaligned word is two aligned ones and a funnel shift: `n ? a >> n | b << (32 - n) : a`, `n` from 0 to 31, is
+     three instructions (`fx::load4` wants a multiple of 4);
+   - two small numbers in a word are multiplied, or added, at once: red and blue 16 bits apart, two angles of 16 bits;
+   - what is the same on both sides of a middle (a halo, a ring) is worked out once for two pixels.
 
 2. **On a board of the display's chip** (a bare ESP32 DevKit for the Zillominee; for Megazillo an ESP32-S3, its own
    board before it is in service), by USB:

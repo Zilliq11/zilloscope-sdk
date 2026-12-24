@@ -45,16 +45,22 @@ class Shoal {
   // The coat of a carp, before it is drawn: some of its rows at a time.
   static constexpr int kCoatPieces = kMostCarps * 17;
   void paint_coat(int piece);
-  void draw(Pen &pen, float t, const Shade &shade, const Waves &waves);
 
   int count() const { return school_.count; }
   Place nose(int carp, float t) const { return way_(carps_[carp], t); }
   Place meal(float t) const { return meals_[t < kRound ? 0 : 1]; }
   // How much the carps are at their meal, 0 to 1.
   float at_meal(float t) const;
+  // The colour of a shadow under water.
+  Rgb shade() const { return shade_; }
 
  private:
+  friend class Swim;
   static constexpr int kAlong = 101, kAcross = 17;  // places of a coat
+  static constexpr int kInks = 4;                   // the base, two colours of patches, the crown
+  struct Ink {
+    uint32_t red_blue, green;  // red_blue: 16 bits each
+  };
   struct Carp {
     const Coat *coat;
     uint32_t pattern;
@@ -62,58 +68,75 @@ class Shoal {
     float a, b, c;      // its phases
     float u, v;         // its pace along and across the pond
     float turn, reach;  // its place around the meal
+    Ink inks[kInks];    // under water, without the colour of the water itself
+    Rgb rays[2];        // of its fins, light and dark
     uint8_t skin[kAlong * kAcross];  // the ink of each place, from the nose; across, from its left side
   };
-  static constexpr int kInks = 4;  // the base, two colours of patches, the crown
+  Place way_(const Carp &carp, float t) const;
+
+  School school_{};
+  bool day_{false};
+  Rgb black_, shade_, eye_;  // under water
+  Place meals_[2];
+  Carp carps_[kMostCarps];
+};
+
+// The carps of a round at a time: worked out once a frame, then drawn band after band. Read and written all along a
+// frame: less than 16 KB, for a place in the fast memory of the display (koi.h).
+class Swim {
+ public:
+  void take(const Shoal &shoal, float t);
+  void draw(Band &pen, const Shade &shade, const Waves &waves) const;
+
+ private:
+  using Carp = Shoal::Carp;
+  using Ink = Shoal::Ink;
+  static constexpr int kInks = Shoal::kInks, kAlong = Shoal::kAlong, kAcross = Shoal::kAcross;
 
   // The bones: where the middle of the body is, which way its side is (to its left), half its width.
   static constexpr int kBones = 26;
   struct Bone {
     float x, y, side_x, side_y, half;
   };
-  // A row of points across the body, less than a pixel apart, and rows less than a pixel apart too.
-  struct Rib {
-    int32_t x, y, dx, dy;  // from the left edge, in 65536ths of a pixel
-    int32_t step;          // across, from 1 to -1, in 65536ths
-    int16_t slant;         // how much more light the right side has
-    int16_t half;          // of the width, in 256ths of a pixel
-    uint8_t points, along;  // along: its place on the coat
-    int8_t scales;         // -1: no scale drawn here; else the half scale that they are shifted by
-    bool ridge;            // the back fin
-  };
-  static constexpr int kMostRibs = 160;
-  // The pixels of a carp, each one once whatever the points that fall in it, and some around the display: a carp that
-  // is out of it may throw its shadow inside. A word each: x and y, from the corner of what is around the display; the
-  // ink of the coat, or of a fin; the light on the body, in 128ths.
-  static constexpr int kAroundX = 16, kAroundY = 12, kMostPixels = 1024;
-  static constexpr uint32_t pixel_of(uint32_t x, uint32_t y, uint32_t ink, uint32_t light) {
-    return x | y << 8 | ink << 16 | light << 24;
-  }
-  enum Fin : uint8_t { FRONT = kInks, REAR = kInks + 2, TAIL = kInks + 4 };  // then the same, for its dark rays
 
-  Place way_(const Carp &carp, float t) const;
-  void take_bones_(const Carp &carp, float t);
-  void take_ribs_(const Carp &carp);
-  template<typename Ink> int take_row_(int count, int x, int y, int points, int step_x, int step_y, const Ink &ink);
-  void take_body_(const Carp &carp);
-  void take_fins_(const Carp &carp, float t);
-  void draw_shade_(Pen &pen, const Shade &shade) const;
-  void draw_carp_(Pen &pen, const Carp &carp, const Waves &waves) const;
+  // The pixels of a carp, each one once whatever the points that fall in it, in a box around it: also those that are
+  // out of the display, their shadow may be inside. First in the order of the points, a word each: from the top, the row
+  // and, in the lower half, the tone and the column. Then those of all the carps, row after row, that lower half only.
+  // The longest carp is 46 pixels long and its box 94 pixels wide at most.
+  static constexpr int kColumns = 128, kRows = 96;
+  static constexpr int kMostOfACarp = 704, kMostPixels = 4096;
+  // A tone: the ink of the coat and the light on it, or a ray of a fin in the place of the darkest lights.
+  static constexpr int kLights = 128, kDarkest = 16;  // that light, in 128ths
+  static constexpr uint32_t tone(uint32_t ink, uint32_t light) { return ink * kLights + light - kDarkest; }
+  enum Fin : uint8_t { FRONT = 0, REAR = 2, TAIL = 4 };  // and the same + 1, for its dark rays
+  static constexpr int kFins = 6;
 
-  School school_{};
-  bool day_{false};
-  const Season *season_{nullptr};
-  Place meals_[2];
-  Carp carps_[kMostCarps];
+  void take_bones_(const Shoal &shoal, const Carp &carp, float t);
+  uint32_t *take_row_(int x, int y, int points, int step_x, int step_y);
+  void take_body_(const Shoal &shoal, const Carp &carp);
+  void take_fins_(const Shoal &shoal, const Carp &carp, float t);
+  void sort_(int index);
+  void draw_shade_(Band &pen, int index, const Shade &shade) const;
+  void draw_carp_(Band &pen, int index, const Waves &waves) const;
 
-  // Of the carp that is drawn.
+  const Shoal *shoal_{nullptr};
+  // The carp that is taken
   Bone bones_[kBones];
-  Rib ribs_[kMostRibs];
-  int rib_count_{0};
-  static constexpr int kTakenWords = (kWidth + 2 * kAroundX) / 32 + 1;  // of a row: a bit for each pixel
-  uint32_t taken_[(kHeight + 2 * kAroundY) * kTakenWords];
-  uint32_t pixels_[kMostPixels];
-  int pixel_count_{0};
+  int left_, top_, rows_;  // its box
+  bool fits_;              // the box is no larger than the largest one
+  static constexpr int kTakenWords = kColumns / 32;  // of a row: a bit for each pixel
+  uint32_t taken_[kRows * kTakenWords];
+  uint32_t fresh_[kMostOfACarp];
+  uint32_t *fresh_end_;
+
+  struct Shown {
+    int16_t left, top, rows;   // its box on the display
+    uint16_t from[kRows + 2];  // where each of its rows starts in pixels_, and the end of the last one
+    int16_t eyes[2][2];
+  };
+  Shown shown_[kMostCarps];
+  int count_{0};  // pixels of all of them
+  uint16_t pixels_[kMostPixels];
 };
 
 }  // namespace koi

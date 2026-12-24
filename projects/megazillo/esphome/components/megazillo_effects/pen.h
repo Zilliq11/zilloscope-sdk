@@ -17,9 +17,16 @@ namespace pen {
 
 using zilloscope::Rgb;
 
-inline int ceil(float v) { return -int(zilloscope::fx::floor(-v)); }
-inline int floor(float v) { return int(zilloscope::fx::floor(v)); }
-inline int round(float v) { return zilloscope::fx::round_js(v); }
+// Of a number that an int holds. No branch, for the drawings that round at each row: int() goes toward zero.
+inline int ceil(float v) {
+  const int whole = int(v);
+  return whole + int(float(whole) < v);
+}
+inline int floor(float v) {
+  const int whole = int(v);
+  return whole - int(float(whole) > v);
+}
+inline int round(float v) { return floor(v + 0.5f); }
 inline uint8_t byte(int v) { return uint8_t(v < 0 ? 0 : v > 255 ? 255 : v); }
 
 inline Rgb scaled(Rgb c, float k) {
@@ -140,12 +147,14 @@ class Pen {
     }
   }
 
-  // Calls draw(y, left, right) for each row of a disc on the display: its columns, both included.
-  template<typename Draw> static void rows_of_disc(float cx, float cy, float r, const Draw &draw) {
+  // Calls draw(y, left, right) for each row of a disc on the display: its columns, both included. first, end: only the
+  // rows from the one to the other, which is left out.
+  template<typename Draw>
+  static void rows_of_disc(float cx, float cy, float r, const Draw &draw, int first = 0, int end = kHeight) {
     if (!(r > 0))
       return;
-    const int bottom = std::min(kHeight - 1, pen::floor(cy + r));
-    for (int y = std::max(0, pen::ceil(cy - r)); y <= bottom; y++) {
+    const int bottom = std::min(end - 1, pen::floor(cy + r));
+    for (int y = std::max(first, pen::ceil(cy - r)); y <= bottom; y++) {
       const float dy = float(y) - cy, square = r * r - dy * dy;
       if (square < 0)
         continue;
@@ -159,15 +168,16 @@ class Pen {
     rows_of_disc(cx, cy, r, [&](int y, int left, int right) { span(left, right, y, c); });
   }
 
-  // A spot of light: the colour at its middle, nothing at r pixels from it. The colour may be negative: a shadow.
-  void glow(float cx, float cy, float r, int red, int green, int blue) {
+  // A spot of light: the colour at its middle, nothing at r pixels from it. The colour may be negative: a shadow. first,
+  // end: as rows_of_disc().
+  void glow(float cx, float cy, float r, int red, int green, int blue, int first = 0, int end = kHeight) {
     if (!(r > 0.1f))
       return;
     const int x16 = pen::round(cx * 16), y16 = pen::round(cy * 16);  // sixteenths of a pixel
     const int reach = int(r * r * 256);
     const uint32_t inverse = (1u << 31) / uint32_t(reach);
-    const int bottom = std::min(kHeight - 1, pen::floor(cy + r));
-    for (int y = std::max(0, pen::ceil(cy - r)); y <= bottom; y++) {
+    const int bottom = std::min(end - 1, pen::floor(cy + r));
+    for (int y = std::max(first, pen::ceil(cy - r)); y <= bottom; y++) {
       const int dy = y * 16 - y16, square = reach - dy * dy;
       if (square <= 0)
         continue;

@@ -439,7 +439,7 @@ _effect("koi", cv.Schema({
     cv.Optional("rain"): cv.boolean,
     cv.Optional("hud"): cv.boolean,
     cv.Optional("speed"): registry.SPEED,
-}), sources=["koi_water.cpp", "koi_water.h", "koi_fish.cpp", "koi_fish.h", "koi_light.cpp", "koi_light.h", "koi_art.h"])
+}), sources=["koi_band.h", "koi_water.cpp", "koi_water.h", "koi_fish.cpp", "koi_fish.h", "koi_light.cpp", "koi_light.h", "koi_art.h"])
 
 # orrery: the Solar System. style: journey (the default: from the whole system down to a body, its moons and three
 # figures, then back, 16.5 s each) or orbit (a probe around a world that fills the bottom of the display, from sunrise

@@ -14,8 +14,6 @@ namespace koi {
 
 using namespace zilloscope;
 
-static_assert(kWidth == Pen::kWidth && kHeight == Pen::kHeight, "the display of the pen");
-
 namespace {
 
 float unit_of(uint32_t hash) { return float(hash & 1023) * (1.0f / 1023); }
@@ -168,9 +166,9 @@ void paint_ice(uint8_t *ice, int piece) {
   }
 }
 
-void draw_ice(Pen &pen, const uint8_t *ice) {
+void draw_ice(Band &pen, const uint8_t *ice) {
   static_assert(kWidth % 4 == 0, "read by words");
-  for (int y = 0; y < kHeight; y++) {
+  for (int y = pen.top(); y < pen.bottom(); y++) {
     const uint8_t *from = ice + y * kWidth;
     uint8_t *q = pen.row(y);
     for (int x = 0; x < kWidth; x += 4, q += 12) {
@@ -203,10 +201,10 @@ void Waves::start() {
     wave_[i] = int16_t(fx::round_js(fx::wave(float(i) * 0.25f) * kOne));
   for (int i = 0; i <= 4 * kOne; i++) {
     const float over = 1 - std::fabs(float(i - 2 * kOne) / kOne) * kNarrow - kFloor;
-    level_[i] = over > 0 ? uint8_t(fx::round_js(over * over / kPeak * 255)) : uint8_t(0);
+    levels_[i] = over > 0 ? uint8_t(fx::round_js(over * over / kPeak * 255)) : uint8_t(0);
   }
   for (int i = 0; i < 256; i++) {
-    across_[i] = int8_t(3 * fx::round_js(kAcross * fx::isin(i)));
+    across_[i] = int16_t(3 * fx::round_js(kAcross * fx::isin(i)));
     down_[i] = int16_t(3 * kBedWidth * fx::round_js(kDown * fx::isin(i)));
   }
 }
@@ -214,54 +212,83 @@ void Waves::start() {
 void Waves::at(float t, float day) {
   // 0.25 by night. Rounded once, here: a level is a whole part of a channel at most.
   const float strength = kPeak * (0.25f + day) / 255;
-  for (int i = 0; i < 256; i++) {
-    const float k = float(i) * strength;
-    light_[i][0] = fx::channel(float(kWaveLight.r) * k);
-    light_[i][1] = fx::channel(float(kWaveLight.g) * k);
-    light_[i][2] = fx::channel(float(kWaveLight.b) * k);
-  }
+  if (strength != strength_)  // the same most of the time
+    for (int i = 0; i < 256; i++) {
+      const float k = float(i) * strength;
+      light_[i] = uint32_t(fx::channel(float(kWaveLight.r) * k)) | uint32_t(fx::channel(float(kWaveLight.g) * k)) << 8 |
+                  uint32_t(fx::channel(float(kWaveLight.b) * k)) << 16;
+    }
+  strength_ = strength;
+  const auto angles = [](float first, float second) { return uint32_t(angle(first)) | uint32_t(angle(second)) << 16; };
   for (int y = 0; y < kHeight; y++) {
     const float v = float(y);
-    row_across_[y] = angle(v * 9 + t * 2.3f);
-    row_down_[y] = angle(16 * fx::isin(y * 5));
-    row_a_[y] = angle(30 * fx::wave(v * 4.7f - t * 0.9f));
-    row_b_[y] = angle(v * 8.1f - t * 1.3f);
+    rows_[y] = angles(30 * fx::wave(v * 4.7f - t * 0.9f), v * 8.1f - t * 1.3f);
+    bend_rows_[y] = angles(v * 9 + t * 2.3f, 16 * fx::isin(y * 5));
   }
   for (int x = 0; x <= kWidth; x++) {
     const float u = float(x);
-    column_a_[x] = angle(u * 4.3f + t * 1.6f);
-    column_b_[x] = angle(34 * fx::wave(u * 2.9f + t * 0.7f));
+    columns_[x] = angles(u * 4.3f + t * 1.6f, 34 * fx::wave(u * 2.9f + t * 0.7f));
   }
   for (int i = 0; i < kWidth / 4; i++) {
     const float u = float(4 * i);
-    column_across_[i] = angle(20 * fx::wave(u * 3 + t));
-    column_down_[i] = angle(u * 7 - t * 1.9f);
+    bend_columns_[i] = angles(20 * fx::wave(u * 3 + t), u * 7 - t * 1.9f);
   }
 }
 
+// The lines of light along a row, ready to be added to it: three words for four pixels, as on the canvas. They are wide:
+// their level is worked out every two pixels, and it is the mean of them in between.
+// Two loops for a row, this one and the bed's: in a single one, the chip runs out of registers.
+void Waves::take_lines_(int y, uint32_t *lines) const {
+  const uint32_t row = rows_[y], row_second = row & kSecond;
+  const uint32_t *column = columns_, *const light = light_;
+  int here = level_(*column, row, row_second);
+  for (int i = 0; i < kWidth / 4; i++, lines += 3) {
+    const int middle = level_(column[2], row, row_second), next = level_(column[4], row, row_second), before = here;
+    column += 4;
+    here = next;
+    if (!(before | middle | next)) {  // in the dark, half of the time
+      lines[0] = lines[1] = lines[2] = 0;
+      continue;
+    }
+    const uint32_t l0 = light[before], l1 = light[(before + middle) >> 1], l2 = light[middle],
+                   l3 = light[(middle + next) >> 1];
+    lines[0] = l0 | l1 << 24;
+    lines[1] = l1 >> 8 | l2 << 16;
+    lines[2] = l2 >> 16 | l3 << 8;
+  }
+}
+
+namespace {
+
+// The word that starts `bits` after the start of the first of two that follow each other: 0 to 24.
+inline uint32_t join(uint32_t first, uint32_t second, uint32_t bits) {
+  bits &= 31;
+  return bits ? first >> bits | second << (32 - bits) : first;
+}
+
+}  // namespace
+
 // Four pixels side by side come from the same place of the bed: the waves bend it by whole pixels, over many of them. The
-// lines of light are wide: their level is worked out every two pixels, and it is the mean of them in between.
-void Waves::draw_bed(Pen &pen, const uint8_t *bed) const {
-  uint8_t *q = pen.row(0);
-  const auto lit = [&](int at, const uint8_t *p, int level) {
-    const uint8_t *over = light_[level];
-    q[at] = uint8_t(p[at] + over[0]);
-    q[at + 1] = uint8_t(p[at + 1] + over[1]);
-    q[at + 2] = uint8_t(p[at + 2] + over[2]);
-  };
-  for (int y = 0; y < kHeight; y++) {
+// bed is read by words, from any byte, and the light is added to four channels at once: no sum goes over 255.
+void Waves::draw_bed(Band &pen, const uint8_t *bed) const {
+  uint32_t lines[kWidth / 4 * 3];
+  uint8_t *q = pen.row(pen.top());
+  for (int y = pen.top(); y < pen.bottom(); y++) {
+    take_lines_(y, lines);
     const uint8_t *from = bed + ((y + 1) * kBedWidth + 1) * 3;
-    const uint32_t across = row_across_[y], down = row_down_[y], a = row_a_[y], b = row_b_[y];
-    int here = level_at_(a, b, 0);
-    for (int i = 0; i < kWidth / 4; i++, from += 12, q += 12) {
-      const uint8_t *p = from + across_[(across + column_across_[i]) >> 8 & 255] +
-                         down_[(down + column_down_[i]) >> 8 & 255];
-      const int middle = level_at_(a, b, 4 * i + 2), next = level_at_(a, b, 4 * i + 4);
-      lit(0, p, here);
-      lit(3, p, (here + middle) >> 1);
-      lit(6, p, middle);
-      lit(9, p, (middle + next) >> 1);
-      here = next;
+    const uint32_t *line = lines;
+    const uint32_t row = bend_rows_[y], row_second = row & kSecond;
+    const uint32_t *column = bend_columns_;
+    const int16_t *const to_side = across_, *const to_row = down_;
+    for (int i = 0; i < kWidth / 4; i++, from += 12, q += 12, line += 3) {
+      const uint32_t angles = *column++;
+      const uint8_t *p = from + to_side[(angles + row) >> 8 & 255] + to_row[(angles + row_second) >> 24];
+      const uint32_t past = uint32_t(reinterpret_cast<uintptr_t>(p)) & 3, bits = past * 8;
+      p -= past;
+      const uint32_t w0 = fx::load4(p), w1 = fx::load4(p + 4), w2 = fx::load4(p + 8), w3 = fx::load4(p + 12);
+      fx::store4(q, join(w0, w1, bits) + line[0]);
+      fx::store4(q + 4, join(w1, w2, bits) + line[1]);
+      fx::store4(q + 8, join(w2, w3, bits) + line[2]);
     }
   }
 }
