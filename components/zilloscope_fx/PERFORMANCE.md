@@ -6,7 +6,7 @@ output, the network), and an effect that takes too long makes the controller cat
 the image stutters. The mirrors do not notice (same pixels, late), the room does.
 
 The numbers below were measured on the Zillominee (ESP32 at 240 MHz, 35 x 25 WS2815) on 2026-12-03, and Megazillo's
-computation alone on its own board (ESP32-S3 at 240 MHz, 192 x 64) on 2026-12-06.
+computation alone on its own board (ESP32-S3 at 240 MHz, 192 x 64) on 2026-12-06; the later ones carry their date.
 
 ## The budget
 
@@ -55,6 +55,33 @@ below):
 | warp (no HUD) | 2.9 ms | 3.8 ms |  | aliens | 0.5 ms | 0.8 ms |
 
 The fire's max is its first frame: a stepped simulation that replays its last seconds when it starts.
+
+The 24 types added in December 2026 (and warp's `ludicrous`), **in the display's loop**, measured on 2026-12-24: the
+average over the whole run, the worst average of a 10 s window for the last ones measured, and the longest render, their
+first 10 s left out (they hold the first frame, which builds the tables). No step late, but for `koi` and `orrery`.
+
+| Effect | avg | worst 10 s | max |  | Effect | avg | worst 10 s | max |
+|---|---|---|---|---|---|---|---|---|
+| koi (night, summer) | 14.5 ms | 15.4 ms | 24.6 ms |  | crossing | 4.2 ms |  | 5.4 ms |
+| koi | 12.4 ms | 14.2 ms | 16.4 ms |  | shooter (shadows) | 4.1 ms |  | 6.7 ms |
+| speedster (pipe) | 9.2 ms |  | 13.4 ms |  | lightbikes | 3.9 ms |  | 5.4 ms |
+| orrery (low orbit) | 9.0 ms | 12.4 ms | 14.9 ms |  | racer | 3.1 to 3.8 ms |  | 5.2 ms |
+| lightbikes (arena) | 8.2 ms |  | 11.8 ms |  | warp (ludicrous) | 3.7 ms |  | 9.1 ms |
+| orrery | 7.8 ms | 14.8 ms | 17.2 ms |  | blocks | 3.6 ms |  | 6.9 ms |
+| tiny_racers | 7.0 ms |  | 12.4 ms |  | speedster (course) | 3.5 ms |  | 5.5 ms |
+| storm | 6.7 ms | 7.4 ms | 9.8 ms |  | marble_run | 2.2 to 3.4 ms |  | 4.0 ms |
+| lightbikes (behind) | 6.7 ms |  | 9.3 ms |  | fireworks | 2.9 to 3.4 ms |  | 5.9 ms |
+| bombers (dark) | 6.6 ms |  | 10.2 ms |  | gold_runner | 2.7 to 3.3 ms |  | 4.6 ms |
+| demo (PC) | 5.8 ms | 11.7 ms (the first 10 s) | 9.5 ms |  | vu_meter | 2.7 to 3.2 ms | 3.4 ms | 4.5 ms |
+| train | 4.7 to 5.7 ms |  | 6.5 ms |  | rescue | 2.9 ms | 4.6 ms | 6.1 ms |
+| dungeon | 5.3 ms |  | 6.5 ms |  | demo | 2.6 ms | 3.8 ms | 5.7 ms |
+| demons | 5.0 ms |  | 6.9 ms |  | shooter | 2.4 ms |  | 4.6 ms |
+| muncher | 4.9 ms |  | 6.3 ms |  | screensavers | 2.2 ms |  | 3.2 ms |
+| artillery | 4.5 ms |  | 6.8 ms |  | bombers | 1.8 ms |  | 4.5 ms |
+
+`koi` is over the budget: its night in summer missed 50 steps out of 2 683, and is to be made lighter. `orrery` missed 20
+out of 5 146, all in one passage of its journey (14.8 ms over 10 s). The first frame of `koi` and of `orrery` in low orbit
+takes 78 and 124 ms: their tables are built then.
 
 A port from a smaller display is **redrawn for its size**, not scaled: the Zillominee's effects, in floats and often
 supersampled, would take 12 to 50 ms each at 192 x 64.
