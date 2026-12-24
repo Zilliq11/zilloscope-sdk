@@ -345,6 +345,18 @@ _effect("dungeon", cv.Schema({
 }), sources=["dungeon_plan.cpp", "dungeon_plan.h", "dungeon_stones.cpp", "dungeon_stones.h", "dungeon_view.cpp",
              "dungeon_view.h", "dungeon_art.h"])
 
+# storm: a storm by night, a round every 40 s: rain, neon signs, lightning that lights up the clouds. place: tour (the
+# three in turn, the default), window (the city out of focus behind the glass, drops that hold it sharp and upside down),
+# street (signs, umbrellas and cars, all of it again on the wet road) or sea (a lighthouse, a boat in the waves). cat:
+# the cat of the window and its mug, on by default. speed: pace of the whole scene, 1 = as designed.
+_effect("storm", cv.Schema({
+    cv.Optional("place"): _tour("window", "street", "sea"),
+    cv.Optional("cat"): cv.boolean,
+    cv.Optional("speed"): registry.SPEED,
+}), sources=["storm_place.h", "storm_weather.cpp", "storm_weather.h", "storm_city.cpp", "storm_city.h",
+             "storm_window.cpp", "storm_window.h", "storm_street.cpp", "storm_street.h", "storm_sea.cpp", "storm_sea.h",
+             "storm_art.h"])
+
 # sweep: a bar of light sweeping across the display and back.
 # speed: pace of the sweep, 1 = one way and back in 4 s.
 _effect("sweep", cv.Schema({cv.Optional("speed"): registry.SPEED}))

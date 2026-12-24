@@ -38,6 +38,8 @@ the rounds of its crossing (every animal home in time, nobody under a vehicle no
 again, as many animals as asked, a frame drawn alone the same as the one played);
 the levels of its dungeon (a way to the stairs with its door, its chest and its two fights, in time, nobody through a
 wall nor a shut door, nobody dies, a frame drawn alone the same as the one played);
+its storm (lightning in every round, never more flashes than strikes, no two signs that say the same, the three places in
+turn, a frame drawn alone the same as the one played);
 the core's contracts (tests/contracts_test.cpp: the text of a value by a format,
 tests/format/vectors.txt), natively and built to WebAssembly in build/wasm/ (Emscripten, run by Node); the pixel witnesses and the late mirror of each project (--record-witness rewrites the
 witnesses after a deliberate change). Then the add-on's Rust tests (cargo test in addon/: the relay, its web channel

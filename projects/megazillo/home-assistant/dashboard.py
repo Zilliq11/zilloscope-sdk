@@ -120,6 +120,7 @@ EFFECT_ICONS = {
     "artillery_close_up": "mdi:bullseye",
     "crossing": "mdi:duck",
     "dungeon": "mdi:treasure-chest",
+    "storm": "mdi:weather-lightning-rainy",
 }
 
 

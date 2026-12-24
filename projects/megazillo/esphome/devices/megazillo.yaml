@@ -259,3 +259,4 @@ zilloscope_effects:
   - artillery: { name: artillery_close_up, close_up: true }      # twice as large, the picture goes with the shots
   - crossing: { name: crossing }         # animals cross roads, rails and rivers by themselves, in four places in turn
   - dungeon: { name: dungeon }           # four adventurers in a maze, through their eyes: torches, a door, two monsters
+  - storm: { name: storm }               # a storm by night: behind a window, in the street, at sea, in turn
