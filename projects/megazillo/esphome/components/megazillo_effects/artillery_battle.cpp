@@ -29,7 +29,6 @@ constexpr int kBombs = 5, kBombsApart = 7;                  // and what it drops
 constexpr int kTurned = 16, kPulls = 20, kFires = 38;       // steps of an aim
 constexpr float kCell = 1.0f / Battle::kFine;               // pixels
 
-float smooth(float t) { return fx::smoothstep(std::clamp(t, 0.0f, 1.0f)); }
 
 }  // namespace
 
@@ -111,7 +110,7 @@ void Battle::raise_land_(Rng &rng) {
     const auto fill = [&](int y) { land_[y][x >> 5] |= 1u << (x & 31); };
 
     const float u = float(x) * kCell;
-    float top = middle + 40 * smooth((std::fabs(u - 96) - 78) / 14);
+    float top = middle + 40 * fx::ease((std::fabs(u - 96) - 78) / 14);
     for (int i = 0; i < 3; i++)
       top += high[i] * fx::wave(u * often[i] * 1.333f + shift[i]);
     top = std::max(top, 17.0f);
@@ -535,7 +534,7 @@ void Battle::walk_(Unit &unit) {
 void Battle::aim_(Unit &unit) {
   const int since = this->since();
   if (shot_.weapon != Weapon::BOMBER)
-    unit.angle = from_ + (std::fabs(float(shot_.angle)) * 0.5f - from_) * smooth(float(since) / kTurned);
+    unit.angle = from_ + (std::fabs(float(shot_.angle)) * 0.5f - from_) * fx::ease(float(since) / kTurned);
   pull_ = std::clamp(float(since - kPulls) / float(kFires - kPulls), 0.0f, 1.0f) * float(shot_.force) * 0.01f;
   if (since <= kFires)
     return;

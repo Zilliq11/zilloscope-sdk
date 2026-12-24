@@ -19,11 +19,6 @@ struct Point {
   float x, y;
 };
 
-// A place that goes to and fro between 0 and n.
-float bounce(float v, float n) {
-  v = fx::wrapf(v, 2 * n);
-  return v < n ? v : 2 * n - v;
-}
 
 // A smooth line between two points of the display: along its longer side, each step shared by the two pixels it passes
 // between.
@@ -70,7 +65,7 @@ void LinesSaver::draw(Pen &pen, int at) {
       Point points[kCorners];
       for (int i = 0; i < kCorners; i++) {
         const Corner &corner = corners_[s][i];
-        points[i] = {bounce(corner.x + t * corner.vx, Pen::kWidth - 1), bounce(corner.y + t * corner.vy, Pen::kHeight - 1)};
+        points[i] = {fx::bounce(corner.x + t * corner.vx, Pen::kWidth - 1), fx::bounce(corner.y + t * corner.vy, Pen::kHeight - 1)};
       }
       const float hue = t / 900 + float(s) * 0.42f + float(echo) * 0.012f;
       const Rgb c = pen::scaled(hsv(uint8_t(pen::floor(hue * 256) & 255), 217, 255),

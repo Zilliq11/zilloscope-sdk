@@ -542,7 +542,7 @@ float half_width(int age) {
   return 4 * (age < 3 ? 0.6f + float(age) * 0.15f : 1.05f * std::sqrt(float(Round::kFlame - age) / float(Round::kFlame - 2)));
 }
 
-float rise(float t) { return fx::smoothstep(std::clamp(t, 0.0f, 1.0f)); }
+float rise(float t) { return fx::ease(t); }
 
 constexpr int kDark = Round::kStart + 10;  // the style dark: the light goes from then on
 

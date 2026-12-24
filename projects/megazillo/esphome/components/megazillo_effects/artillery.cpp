@@ -52,7 +52,6 @@ static_assert(1 + (kMostBurnt + 1) * kBurnt <= 256, "a byte for each pixel of th
 constexpr float kScorch = 1.6f;  // pixels around a hole that a blast burns
 
 constexpr int part(float k) { return int(k * 256); }  // of a colour, in 256ths
-float smooth(float t) { return fx::smoothstep(std::clamp(t, 0.0f, 1.0f)); }
 
 // A disc over what is there, k 256ths of it.
 void veil(Pen &pen, float x, float y, float r, Rgb c, int k) {
@@ -358,7 +357,7 @@ void ArtilleryEffect::draw_hills_(Pen &pen) const {
       float high;
       if (place_ == CANYON) {  // flat tops, steep sides
         const float swell = fx::wave(u * (hill ? 3.1f : 2.0f)), side = swell + 0.3f * fx::wave(u * 7);
-        high = side == 0 ? 0 : (side > 0 ? 7.0f : -7.0f) * smooth(std::fabs(swell) * 3);
+        high = side == 0 ? 0 : (side > 0 ? 7.0f : -7.0f) * fx::ease(std::fabs(swell) * 3);
       } else {
         high = (hill ? 5.0f : 7.0f) * fx::wave(u * (hill ? 2.7f : 1.9f) + 60) + 3 * fx::wave(u * 5.3f);
       }

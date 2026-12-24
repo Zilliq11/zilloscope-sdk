@@ -91,6 +91,26 @@ constexpr float kUnits = 40.743665f;  // sine table steps per radian
 inline int units(float radians) { return round_js(radians * kUnits); }
 // x - n * floor(x / n): a position in a looping world.
 inline float wrapf(float x, float n) { return x - n * floor(x / n); }
+// There and back between 0 and n: what bounces between two walls.
+inline float bounce(float v, float n) {
+  v = wrapf(v, 2 * n);
+  return v < n ? v : 2 * n - v;
+}
+// The direction of (x, y) in sine table steps, [0, 256): 0 along x, 64 along y. The quick arctangent, a polynomial of
+// two terms within a quarter of a step (0.36 degree), plain float operations: the same float everywhere, where
+// std::atan2 is not. 0 for the null vector.
+inline float turn_of(float x, float y) {
+  const float ax = std::fabs(x), ay = std::fabs(y), high = std::max(ax, ay), low = std::min(ax, ay);
+  if (high == 0)
+    return 0;
+  const float t = low / high;
+  float turn = 256 * t * (0.154763f - 0.030544f * t * t);
+  if (ay > ax)
+    turn = 64 - turn;
+  if (x < 0)
+    turn = 128 - turn;
+  return y < 0 ? 256 - turn : turn;
+}
 
 // Four bytes at once, at an address multiple of 4: one instruction on the ESP32. Not std::memcpy: ESP-IDF's stays a
 // real call there, even for four bytes.
@@ -113,6 +133,61 @@ inline float smoothstep(float t) { return t * t * (3 - 2 * t); }
 inline float smoothstep(float a, float b, float v) {
   const float t = std::clamp((v - a) / (b - a), 0.0f, 1.0f);
   return t * t * (3 - 2 * t);
+}
+// The smooth step of any t: 0 before 0, 1 after 1.
+inline float ease(float t) { return smoothstep(std::clamp(t, 0.0f, 1.0f)); }
+
+// e^-x for x >= 0, the same float everywhere, where std::exp is not: a table for the whole part, a polynomial for the
+// rest, within a quarter of a percent. 1 for a negative x, 0 from 8.
+inline float decay(float x) {
+  static constexpr float kWhole[] = {1.0f,        0.36787944f,  0.13533528f,  0.04978707f,
+                              0.01831564f, 0.006737947f, 0.002478752f, 0.000911882f};
+  if (!(x > 0))
+    return 1;
+  if (x >= 8)
+    return 0;
+  const int whole = int(x);
+  const float f = x - float(whole);
+  return kWhole[whole] * (1 - f * (1 - f * (0.5f - f * (0.16666667f - f * (0.04166667f - f * 0.008f)))));
+}
+
+// A colour in floats, 0 to 255 a channel, not rounded yet: what is mixed before it is drawn.
+struct Colorf {
+  float r, g, b;
+};
+// Hue (in turns, any), saturation and value (0 to 1) to a colour.
+inline Colorf hsvf(float h, float s, float v) {
+  h -= floor(h);
+  const float h6 = h * 6;
+  const int i = std::min(5, int(h6));
+  const float f = h6 - float(i), V = v * 255, p = V * (1 - s), q = V * (1 - f * s), t = V * (1 - (1 - f) * s);
+  switch (i) {
+    case 0: return {V, t, p};
+    case 1: return {q, V, p};
+    case 2: return {p, V, t};
+    case 3: return {p, q, V};
+    case 4: return {t, p, V};
+    default: return {V, p, q};
+  }
+}
+
+// A colour in one word, in the order of the canvas's bytes (red the lowest): a product then works out red and blue at
+// once, and a table of colours is read in one load.
+constexpr uint32_t word(Rgb c) { return uint32_t(c.r) | uint32_t(c.g) << 8 | uint32_t(c.b) << 16; }
+constexpr uint32_t word(int r, int g, int b) { return uint32_t(r) | uint32_t(g) << 8 | uint32_t(b) << 16; }
+constexpr Rgb color_of(uint32_t word) { return Rgb(uint8_t(word), uint8_t(word >> 8), uint8_t(word >> 16)); }
+// The three bytes of a pixel.
+inline void write(uint8_t *q, uint32_t word) {
+  q[0] = uint8_t(word);
+  q[1] = uint8_t(word >> 8);
+  q[2] = uint8_t(word >> 16);
+}
+// Between two such colours, k 256ths of the second (0 to 256). a * 256 + (b - a) * k is a * (256 - k) + b * k with
+// one product less: what a channel borrows from its neighbour in the difference is given back by the sum.
+inline uint32_t between(uint32_t a, uint32_t b, uint32_t k) {
+  const uint32_t red_blue = a & 0xFF00FF, green = a >> 8 & 255;
+  return ((red_blue * 256 + ((b & 0xFF00FF) - red_blue) * k) >> 8 & 0xFF00FF) |
+         ((green * 256 + ((b >> 8 & 255) - green) * k) & 0xFF00);
 }
 
 // Angle reached after `now` ms turning at `rate` thousandths of a table step per second, kept within one turn as whole

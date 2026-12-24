@@ -12,6 +12,7 @@
 #include "../components/zilloscope_fonts/font_hud_5.h"
 #include "../components/zilloscope_fonts/font_pixelmix_8.h"
 #include "../components/zilloscope_fonts/font_press_start_8.h"
+#include "../components/zilloscope_fx/cycles.h"
 #include "../components/zilloscope_fx/fx.h"
 #include "../components/zilloscope_fx/pen.h"
 #include "../components/zilloscope_gfx/angle.h"
@@ -557,7 +558,80 @@ void test_pen() {
         "pen: a colour scaled, bounded, and two mixed");
 }
 
+// The maths and the colours that the effects of several projects share (fx.h, cycles.h): the quick arctangent, the
+// way there and back, the bounded smooth step, e^-x, the hue in floats, the colours in a word, the hash of a place.
+void test_fx_shared() {
+  check(fx::turn_of(1, 0) == 0 && fx::turn_of(0, 1) == 64 && fx::turn_of(-1, 0) == 128 && fx::turn_of(0, -1) == 192 &&
+            fx::turn_of(0, 0) == 0 && fx::turn_of(3, 3) > 31.7f && fx::turn_of(3, 3) < 32.3f,
+        "turn_of: the axes, the diagonal, the null vector");
+  float worst = 0;
+  for (int a = 0; a < 3600; a++) {
+    const float angle = float(a) * 0.1f * 3.14159265f / 180, x = std::cos(angle) * 40, y = std::sin(angle) * 40;
+    const float turn = fx::turn_of(x, y);
+    float off = std::fabs(turn - float(a) * 256 / 3600);
+    off = std::min(off, 256 - off);
+    worst = std::max(worst, off);
+    if (!(turn >= 0 && turn <= 256))
+      worst = 1000;
+  }
+  check(worst < 0.27f, "turn_of: within a quarter of a table step all the way round: " + std::to_string(worst));
+
+  check(fx::bounce(0, 10) == 0 && fx::bounce(4, 10) == 4 && fx::bounce(10, 10) == 10 && fx::bounce(13, 10) == 7 &&
+            fx::bounce(20, 10) == 0 && fx::bounce(-3, 10) == 3 && fx::bounce(24, 10) == 4,
+        "bounce: there and back, before 0 too");
+  check(fx::ease(-2) == 0 && fx::ease(0) == 0 && fx::ease(0.5f) == 0.5f && fx::ease(1) == 1 && fx::ease(7) == 1 &&
+            fx::ease(0.25f) == fx::smoothstep(0.25f),
+        "ease: the smooth step, 0 before and 1 after");
+
+  check(fx::decay(0) == 1 && fx::decay(-3) == 1 && fx::decay(8) == 0 && fx::decay(100) == 0 &&
+            fx::decay(std::numeric_limits<float>::quiet_NaN()) == 1,
+        "decay: 1 up to 0, 0 from 8");
+  float furthest = 0, last = 1;
+  bool falls = true;
+  for (int i = 1; i < 800; i++) {
+    const float x = float(i) * 0.01f, got = fx::decay(x);
+    furthest = std::max(furthest, std::fabs(got - std::exp(-x)) / std::exp(-x));
+    falls = falls && got <= last;
+    last = got;
+  }
+  check(furthest < 0.0025f && falls, "decay: e^-x within a quarter of a percent, never rising: " + std::to_string(furthest));
+
+  const auto rounded = [](fx::Colorf c) { return Rgb(fx::channel(c.r), fx::channel(c.g), fx::channel(c.b)); };
+  check(rounded(fx::hsvf(0, 1, 1)) == Rgb(255, 0, 0) && rounded(fx::hsvf(1.0f / 3, 1, 1)) == Rgb(0, 255, 0) &&
+            rounded(fx::hsvf(2.0f / 3, 1, 1)) == Rgb(0, 0, 255) && rounded(fx::hsvf(0.5f, 1, 1)) == Rgb(0, 255, 255) &&
+            rounded(fx::hsvf(0.2f, 0, 0.5f)) == Rgb(128, 128, 128) && rounded(fx::hsvf(0.7f, 1, 0)) == Rgb(0, 0, 0) &&
+            rounded(fx::hsvf(-0.75f, 1, 1)) == rounded(fx::hsvf(0.25f, 1, 1)) &&
+            rounded(fx::hsvf(3.25f, 1, 1)) == rounded(fx::hsvf(0.25f, 1, 1)),
+        "hsvf: the six corners, grey, black, a hue of any turn");
+
+  static_assert(fx::word(Rgb(0x12, 0x34, 0x56)) == 0x563412 && fx::word(0x12, 0x34, 0x56) == 0x563412 &&
+                    fx::color_of(0x563412) == Rgb(0x12, 0x34, 0x56),
+                "word: red the lowest byte, as on the canvas");
+  uint8_t pixel[4] = {9, 9, 9, 9};
+  fx::write(pixel, 0x563412);
+  check(pixel[0] == 0x12 && pixel[1] == 0x34 && pixel[2] == 0x56 && pixel[3] == 9, "write: three bytes, no more");
+  bool mixed = true;
+  uint32_t state = 12345;
+  for (int i = 0; i < 200000; i++) {
+    state = state * 1664525u + 1013904223u;
+    const uint32_t a = state >> 8;
+    state = state * 1664525u + 1013904223u;
+    const uint32_t b = state >> 8, k = (state ^ uint32_t(i)) % 257;
+    const Rgb from = fx::color_of(a), to = fx::color_of(b);
+    const auto channel = [k](int x, int y) { return uint8_t((x * int(256 - k) + y * int(k)) >> 8); };
+    mixed = mixed &&
+            fx::between(a, b, k) == fx::word(Rgb(channel(from.r, to.r), channel(from.g, to.g), channel(from.b, to.b)));
+  }
+  check(mixed && fx::between(0x102030, 0xFFFFFF, 0) == 0x102030 && fx::between(0x102030, 0xFFFFFF, 256) == 0xFFFFFF,
+        "between: each channel k 256ths of the way, the ends at 0 and at 256");
+
+  check(fx::hash_xy(0, 0) == 0x0u && fx::hash_xy(1, 0) == 0x821471d6u && fx::hash_xy(0, 1) == 0xc4ada425u &&
+            fx::hash_xy(191, 63) == 0x99938c3au && fx::hash_xy(uint32_t(-1), uint32_t(-1)) == 0x2b94bbf1u,
+        "hash_xy: the reference values");
+}
+
 int main() {
+  test_fx_shared();
   test_pen();
   test_drawing();
   test_fx_helpers();

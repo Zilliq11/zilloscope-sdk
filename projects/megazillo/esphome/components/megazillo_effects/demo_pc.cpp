@@ -109,11 +109,6 @@ constexpr Sights make_sights() {
 constexpr Sights kSight = make_sights();
 
 // k 256ths of the way from a colour to another, two channels at a time.
-inline uint32_t between(uint32_t a, uint32_t b, uint32_t k) {
-  constexpr uint32_t kOuter = 0xFF00FF, kInner = 0x00FF00;
-  return (((a & kOuter) * (256 - k) + (b & kOuter) * k) >> 8 & kOuter) |
-         (((a & kInner) * (256 - k) + (b & kInner) * k) >> 8 & kInner);
-}
 
 // ======================= the knot =======================
 

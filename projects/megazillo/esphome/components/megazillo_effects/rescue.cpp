@@ -526,7 +526,7 @@ void RescueEffect::draw_trapdoor_(Pen &pen) const {
   const int x = Cave::kHatch - left_, y = -top_;
   pen.rect(x - kHalf, y, 2 * kHalf, 1, kFrame);
   pen.rect(x - kHalf, y + 1, 2 * kHalf, 1, kFrameDark);
-  const float open = 64 * fx::smoothstep(std::clamp(float(at_ - kOpens) / kOpening, 0.0f, 1.0f));
+  const float open = 64 * fx::ease(float(at_ - kOpens) / kOpening);
   const float across = fx::wave(64 - open), down = fx::wave(open);
   for (const int side : {-1, 1})
     for (int i = 0; i < kLong; i++) {

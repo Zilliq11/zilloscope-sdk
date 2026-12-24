@@ -18,6 +18,13 @@ inline uint32_t hash32(uint32_t seed, uint32_t a, uint32_t b = 0, uint32_t c = 0
   return mix32(mix32(mix32(seed ^ mix32(a + 0x9e3779b9u)) ^ (b * 0x85ebca6bu + 1)) ^ (c * 0xc2b2ae35u + 2));
 }
 
+// A hash of a place (a pixel, a cell), without a seed: the grain of a ground, of a texture.
+inline uint32_t hash_xy(uint32_t x, uint32_t y) {
+  uint32_t h = x * 374761393u + y * 668265263u;
+  h = (h ^ (h >> 13)) * 1274126177u;
+  return h ^ (h >> 16);
+}
+
 // A draw in [0, 1) from the seed and two numbers (a particle, what is drawn for it).
 inline float unit(uint32_t seed, uint32_t a, uint32_t b) { return float(hash32(seed, a, b) >> 8) / 16777216.0f; }
 

@@ -21,7 +21,7 @@ inline float steps_in(uint64_t now_ms, uint32_t period) {
 }
 
 // The smooth step of t, bounded to [0, 1].
-inline float ease(float t) { return zilloscope::fx::smoothstep(t < 0 ? 0.0f : t > 1 ? 1.0f : t); }
+using zilloscope::fx::ease;  // the smooth step, 0 before 0 and 1 after 1
 inline float sine(float angle) { return zilloscope::fx::wave(angle); }  // 256 a turn
 inline float cosine(float angle) { return zilloscope::fx::wave(angle + 64); }
 

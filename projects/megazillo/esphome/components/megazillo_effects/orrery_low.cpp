@@ -123,8 +123,8 @@ void LowOrbit::light_(const BodyArt &art) {
     const Rgb glow = pen::scaled(evening, (k + 0.12f) * red);
     shine.glow[0] = glow.r, shine.glow[1] = glow.g, shine.glow[2] = glow.b;
     shine.night = uint8_t(std::max(1 - k / 0.35f, 0.0f) * 255);
-    shine.rim = pack(pen::scaled(art.air, std::clamp(q + 0.3f, 0.0f, 1.0f)));
-    shine.halo = pack(pen::scaled(art.air, std::clamp(q + 0.5f, 0.0f, 1.0f)));
+    shine.rim = word(pen::scaled(art.air, std::clamp(q + 0.3f, 0.0f, 1.0f)));
+    shine.halo = word(pen::scaled(art.air, std::clamp(q + 0.5f, 0.0f, 1.0f)));
   }
 }
 
@@ -247,7 +247,7 @@ void LowOrbit::draw_rings_(Pen &pen, const Moment &now) const {
   uint8_t dense[kWide];
   for (int i = 0; i < kWide; i++) {
     const float f = float(i) / kWide;
-    color[i] = pack(pen::scaled(Rgb(240, 216, 172), (0.72f + 0.26f * sine(f * 640 + 30)) * (0.3f + 0.7f * now.up)));
+    color[i] = word(pen::scaled(Rgb(240, 216, 172), (0.72f + 0.26f * sine(f * 640 + 30)) * (0.3f + 0.7f * now.up)));
     dense[i] = uint8_t((f > 0.42f && f < 0.5f ? 0.08f : 0.85f * std::min(1.0f, (1 - f) * 5)) * 255);
   }
   int below[kWidth];
@@ -260,7 +260,7 @@ void LowOrbit::draw_rings_(Pen &pen, const Moment &now) const {
     for (int x = 0; x < kWidth; x++, o += 3) {
       const int at = below[x] + y * 16;
       if (uint32_t(at) < uint32_t(kWide))
-        Pen::blend(o, unpack(color[at]), dense[at]);
+        Pen::blend(o, color_of(color[at]), dense[at]);
     }
   }
 }

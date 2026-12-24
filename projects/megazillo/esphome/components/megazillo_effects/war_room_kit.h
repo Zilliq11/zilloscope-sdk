@@ -10,18 +10,7 @@
 namespace megazillo {
 namespace war_room {
 
-// e^-x for x >= 0, the same float everywhere: a table for the whole part, a polynomial for the rest.
-inline float decay(float x) {
-  static constexpr float kWhole[] = {1.0f,          0.36787944f,   0.13533528f,   0.04978707f,
-                                     0.01831564f,   0.006737947f,  0.002478752f,  0.000911882f};
-  if (!(x > 0))
-    return 1;
-  if (x >= 8)
-    return 0;
-  const int whole = int(x);
-  const float f = x - float(whole);
-  return kWhole[whole] * (1 - f * (1 - f * (0.5f - f * (0.16666667f - f * (0.04166667f - f * 0.008f)))));
-}
+using zilloscope::fx::decay;  // e^-x for x >= 0, the same float everywhere
 // From 0 to 1, at first quickly.
 inline float ease(float t, float tau) { return 1 - decay(t / tau); }
 

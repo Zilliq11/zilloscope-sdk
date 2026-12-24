@@ -69,19 +69,8 @@ void Style::prepare(int chapter, int before) {
 // ======================= colours =======================
 
 Rgb hue(float h, float s, float v) {
-  h = fx::wrapf(h, 1) * 6;
-  const int part = std::min(5, int(h));
-  const float f = h - float(part), most = v * 255;
-  const uint8_t top = fx::channel(most), low = fx::channel(most * (1 - s));
-  const uint8_t falls = fx::channel(most * (1 - f * s)), rises = fx::channel(most * (1 - (1 - f) * s));
-  switch (part) {
-    case 0: return {top, rises, low};
-    case 1: return {falls, top, low};
-    case 2: return {low, top, rises};
-    case 3: return {low, falls, top};
-    case 4: return {rises, low, top};
-    default: return {top, low, falls};
-  }
+  const fx::Colorf c = fx::hsvf(h, s, v);
+  return {fx::channel(c.r), fx::channel(c.g), fx::channel(c.b)};
 }
 
 void fill_shade(Pen &pen, const Shade &shade, int top, int bottom) {

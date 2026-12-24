@@ -740,7 +740,7 @@ void Painter::paint_sun(int y, uint8_t *fire, uint8_t *boil) {
 void Painter::take_sun_tones(uint32_t *tones) {
   for (int i = 0; i < kSunTones; i++) {
     const float light = float(std::clamp(i - kFireBase, 0, 255) - kFire) / kFire;
-    tones[i] = pack(light < 0 ? pen::mixed(kSunFire.dark, kSunSpot, std::min(-light, 1.0f))
+    tones[i] = word(light < 0 ? pen::mixed(kSunFire.dark, kSunSpot, std::min(-light, 1.0f))
                               : mixed(kSunFire, std::min(light, 1.0f)));
   }
 }
@@ -804,13 +804,13 @@ void Painter::take_tones(Body body, bool fine, uint32_t *tones) {
       default:
         break;
     }
-    tones[i] = pack(c);
+    tones[i] = word(c);
   }
   if (body != JUPITER)
     return;
   uint8_t level[257];
   take_band_levels(fine, level);
-  const auto veiled = [&](Rgb c, float veil) { return pack(pen::mixed(c, Rgb(255, 250, 236), veil)); };
+  const auto veiled = [&](Rgb c, float veil) { return word(pen::mixed(c, Rgb(255, 250, 236), veil)); };
   for (int i = 0, k = 0; i < kBandLevels; i++) {
     while (k < 256 && level[k] < 4 * i)  // the first place of this level
       k++;
@@ -818,9 +818,9 @@ void Painter::take_tones(Body body, bool fine, uint32_t *tones) {
       tones[i * kBandVeils + veil] = veiled(band_at(kJupiterBands, float(k) / 256), 0.25f * up(veil, kBandVeils));
   }
   for (int i = 0; i < kSpotLevels; i++)
-    tones[kSpotTones + i] = pack(mixed(kJupiterSpot, up(i, kSpotLevels)));
+    tones[kSpotTones + i] = word(mixed(kJupiterSpot, up(i, kSpotLevels)));
   for (int i = 0; i < kEdgeLevels; i++)
-    tones[kEdgeTones + i] = pack(pen::mixed(
+    tones[kEdgeTones + i] = word(pen::mixed(
         kJupiterSpotEdge, band_at(kJupiterBands, kEdgeFrom + (kEdgeTo - kEdgeFrom) * up(i, kEdgeLevels)), 0.3f));
 }
 
@@ -859,7 +859,7 @@ PIXEL_LOOP write_colors(uint8_t *row, int x, const uint32_t *colors, int count) 
   uint8_t *o = row + x * 3;
   const uint32_t *end = colors + count;
   for (; colors != end && (x & 3); x++, o += 3)
-    Pen::write(o, unpack(*colors++));
+    Pen::write(o, color_of(*colors++));
   for (const uint32_t *fours = colors + ((end - colors) & ~3); colors != fours; colors += 4, o += 12) {
     const uint32_t b = colors[1], c = colors[2];
     fx::store4(o, colors[0] | b << 24);
@@ -867,7 +867,7 @@ PIXEL_LOOP write_colors(uint8_t *row, int x, const uint32_t *colors, int count) 
     fx::store4(o + 8, c >> 16 | colors[3] << 8);
   }
   for (; colors != end; o += 3)
-    Pen::write(o, unpack(*colors++));
+    Pen::write(o, color_of(*colors++));
 }
 
 // Where each pixel looks on the small map of a globe that leans: where its row begins << 16 | the longitude, 65536 a
@@ -966,7 +966,7 @@ PIXEL_LOOP read_sun(const int *lons, int count, const int *grains, int a, const 
 
 // Redder near its edge.
 PIXEL_LOOP redden(const Strip &strip, const uint8_t *ember, uint32_t *colors) {
-  constexpr uint32_t kRed = pack(kSunEdge);
+  constexpr uint32_t kRed = word(kSunEdge);
   const int square = strip.y * strip.y, step = strip.step;
   int across = strip.x16;
   for (uint32_t *end = colors + strip.count; colors != end; colors++, across += step) {
@@ -997,7 +997,7 @@ void draw_disc(Pen &pen, uint32_t *colors, const Span *hidden, float cx, float c
         for (; x < end; x++, o += 3, c++) {
           const float off = float(x) - cx, cover = r + 0.5f - std::sqrt(off * off + dy * dy);
           if (cover > 0)
-            Pen::blend(o, unpack(*c), int(std::min(cover, 1.0f) * 256));
+            Pen::blend(o, color_of(*c), int(std::min(cover, 1.0f) * 256));
         }
       };
       edge(std::min(int(solid.left), to + 1));
@@ -1071,7 +1071,7 @@ void Globes::start() {
   for (int i = 0; i <= 256; i++) {
     const float q = float(i) / 256, wide = 1 - q, near = std::max(1 - q / 0.4356f, 0.0f);
     const float one = 0.8f * wide * wide, two = 0.5f * near * near;
-    look_->glow[i] = pack(Rgb(fx::channel(255 * one + 255 * two), fx::channel(130 * one + 200 * two),
+    look_->glow[i] = word(Rgb(fx::channel(255 * one + 255 * two), fx::channel(130 * one + 200 * two),
                               fx::channel(30 * one + 90 * two)));
   }
   const Ring &ring = kBodies[SATURN].ring;
@@ -1081,7 +1081,7 @@ void Globes::start() {
     const bool gap = f > 0.6f && f < 0.68f;  // a dark division
     const float tone = std::clamp(f * 1.4f, 0.0f, 1.0f) * (f < 0.6f ? 1 : 0.72f);
     const float stripe = 0.84f + 0.14f * sine(f * 700);
-    look_->rings[i] = pack(pen::scaled(mixed(kSaturnRings, tone), stripe));
+    look_->rings[i] = word(pen::scaled(mixed(kSaturnRings, tone), stripe));
     look_->dense[i] = uint8_t((gap ? 0.1f : f < 0.16f ? 0.35f : f > 0.95f ? 0.4f : 0.92f) * 255);
   }
 }
@@ -1154,7 +1154,7 @@ void Globes::draw(Pen &pen, float cx, float cy, float r, Body body, float spin, 
   const int sl12 = int(sl * 4096), cl12 = int(cl * 4096);
   const Lamp lamp = {int(light.x * 4096), int(light.y * 4096), int(light.z * 4096), sphere.height, look.bright};
   const bool air = has_air(art);
-  const uint32_t air_color = pack(art.air), tint = pack(art.tint);
+  const uint32_t air_color = word(art.air), tint = word(art.tint);
 
   // The air around it, on the side of the light
   if (air && r > 6) {
@@ -1268,7 +1268,7 @@ void Globes::draw_ring(Pen &pen, float cx, float cy, float r, Body body, const L
         continue;
       }
       const int at = std::min(int(q / most * 256), 255);
-      Pen::blend(o, unpack(between(0, look_->rings[at], dark)), look_->dense[at]);
+      Pen::blend(o, color_of(between(0, look_->rings[at], dark)), look_->dense[at]);
     }
   }
 }
@@ -1355,7 +1355,7 @@ void Globes::draw_sun(Pen &pen, float cx, float cy, float r, uint64_t now_ms, co
   const Sphere &sphere = *sphere_;
   uint32_t *colors = row_->colors;
   int *lons = row_->lons, *grains = row_->grains, *bubbles = row_->bubbles;
-  const uint32_t middle = pack(Rgb(255, 255, 230)), edge = pack(Rgb(255, 200, 90));  // from afar: only light
+  const uint32_t middle = word(Rgb(255, 255, 230)), edge = word(Rgb(255, 200, 90));  // from afar: only light
   const auto from_afar = [&](const Strip &strip, int i) {
     return between(middle, edge, uint32_t(far_of((strip.x16 + i * strip.step) >> 4, strip.y)) >> 4);
   };

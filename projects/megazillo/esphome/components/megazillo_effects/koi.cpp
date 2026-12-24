@@ -154,18 +154,6 @@ void draw_ring(Band &pen, int x, int y, float radius, float strength) {
 }
 
 // Direction of (x, y) on the sine table, 0 to 256: an arctangent by a polynomial, within a quarter of a step.
-float turn_of(float x, float y) {
-  const float ax = std::fabs(x), ay = std::fabs(y), high = std::max(ax, ay), low = std::min(ax, ay);
-  if (high == 0)
-    return 0;
-  const float t = low / high;
-  float turn = 256 * t * (0.154763f - 0.030544f * t * t);
-  if (ay > ax)
-    turn = 64 - turn;
-  if (x < 0)
-    turn = 128 - turn;
-  return y < 0 ? 256 - turn : turn;
-}
 
 // The parts of a pad, in its square: a sixteenth of the square is left on each side for the points that fall on its edge.
 enum PadPart : uint8_t { NOTCH, LEAF, VEIN, EDGE };
@@ -349,7 +337,7 @@ void KoiEffect::paint_pad_() {
     for (int i = 0; i < kPadSize; i++) {
       constexpr float kMiddle = (kPadSize - 1) / 2.0f, kRadius = kPadSize * 7 / 16.0f;
       const float x = (float(i) - kMiddle) / kRadius, y = (float(j) - kMiddle) / kRadius;
-      const float far = std::sqrt(x * x + y * y), turn = turn_of(x, y);
+      const float far = std::sqrt(x * x + y * y), turn = fx::turn_of(x, y);
       const float vein = std::fabs(fx::wrapf(turn, 23) - 11.5f);
       quick_->pad[j][i] = turn < 13 && far > 0.12f                               ? NOTCH
                    : far > 0.88f                                          ? EDGE

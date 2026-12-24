@@ -165,13 +165,6 @@ constexpr uint8_t kStrips[kGroundRows] = {50, 48, 47, 46, 46, 45, 45, 44, 44, 44
                                           43, 42, 42, 42, 42, 42, 42, 41, 41, 41, 41, 41, 41, 41,
                                           41, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40};
 
-// A hash of a place, for the grain of the ground.
-inline uint32_t grain(uint32_t x, uint32_t y) {
-  uint32_t h = x * 374761393u + y * 668265263u;
-  h = (h ^ (h >> 13)) * 1274126177u;
-  return h ^ (h >> 16);
-}
-
 // ======================= shapes =======================
 
 void stroke(Pen &pen, float x0, float y0, float x1, float y1, Rgb c) {
@@ -517,7 +510,7 @@ void TrainRide::volcano_(Pen &pen, const Moment &now) const {
     const float d = std::max(2.6f, std::fabs(float(x) - x0));
     const int i = int(d);
     const int top = top_of(kSlope[i] + (kSlope[i + 1] - kSlope[i]) * (d - float(i)));
-    const int cap = 9 + int(grain(uint32_t(pen::round(float(x) - x0)), 4) % 4);  // where the snow ends
+    const int cap = 9 + int(hash_xy(uint32_t(pen::round(float(x) - x0)), 4) % 4);  // where the snow ends
     uint8_t *q = pen.row(top) + x * 3;
     for (int y = top; y <= kHorizon; y++, q += kWidth * 3)
       Pen::write(q, y <= cap ? (float(x) < x0 + 1 ? snow : shade) : float(x) < x0 + float(y - 4) * 0.3f ? rock : dark);
@@ -559,7 +552,7 @@ void TrainRide::mesas_(Pen &pen, const Moment &now) const {
       if (x == 0 || in == 0) {
         const uint32_t block = uint32_t((first + x) / 7);
         for (int y = 0; y <= kHorizon; y++)
-          band[y] = uint8_t((y * 2 + int(grain(block, uint32_t(y)) & 1)) % 5);
+          band[y] = uint8_t((y * 2 + int(hash_xy(block, uint32_t(y)) & 1)) % 5);
       }
       const float h = height[x];
       const int top = top_of(h);
@@ -599,7 +592,7 @@ void TrainRide::ground_(Pen &pen, const Moment &now, int bottom) const {
         const Rgb sand[2] = {lit(kind.color[1], day), lit(kind.color[2], day)};
         const auto shore = [&](int until) {
           for (; x < until; x++, q += 3)
-            Pen::write(q, sand[grain(uint32_t((left + int64_t(x) * zoom) >> 17), uint32_t(y)) % 5 ? 0 : 1]);
+            Pen::write(q, sand[hash_xy(uint32_t((left + int64_t(x) * zoom) >> 17), uint32_t(y)) % 5 ? 0 : 1]);
         };
         shore(from);
         const Tone sea = tone(lit(kind.color[0], day)), foam = mixed(sea, day.low, 0.8f);
@@ -629,7 +622,7 @@ void TrainRide::ground_(Pen &pen, const Moment &now, int bottom) const {
         uint32_t k = uint32_t(place / patch);
         int at = int(place % patch), until = x + columns_to(patch, at, zoom);
         for (;;) {
-          const Rgb c = color[grain(k, uint32_t(y)) % uint32_t(kind.colors)];
+          const Rgb c = color[hash_xy(k, uint32_t(y)) % uint32_t(kind.colors)];
           for (const int stop = std::min(until, end); x < stop; x++, q += 3)
             Pen::write(q, c);
           if (x >= end)
@@ -1033,9 +1026,9 @@ void TrainRide::bank_(Pen &pen, const Moment &now) const {
       const int y = kTop + r;
       if (r > depth) {
         if (!open && r < 3)
-          Pen::write(q, ballast[grain(v, uint32_t(y)) & 1]);
+          Pen::write(q, ballast[hash_xy(v, uint32_t(y)) & 1]);
         else
-          Pen::write(q, grass[(grain(v >> 1, uint32_t(y)) & 3) == 0]);
+          Pen::write(q, grass[(hash_xy(v >> 1, uint32_t(y)) & 3) == 0]);
         continue;
       }
       const char key = land.bridge->rows[r - 1][tile];
@@ -1046,7 +1039,7 @@ void TrainRide::bank_(Pen &pen, const Moment &now) const {
       else if (y > kHeight - 5 && !land.dry)
         Pen::write(q, fx::isin(int(v * 5) + y * 60 + flow) > 0.5f ? shine : river);
       else
-        Pen::write(q, valley[grain(v / 5, uint32_t(y >> 1)) & 1]);
+        Pen::write(q, valley[hash_xy(v / 5, uint32_t(y >> 1)) & 1]);
     }
     tile = tile == kBridgeWidth - 1 ? 0 : tile + 1;
     sleeper = sleeper == 5 ? 0 : sleeper + 1;
@@ -1434,7 +1427,7 @@ void TrainRide::towers_(Pen &pen, const Moment &now, int number, const Skyline &
         continue;
       const uint32_t column = hash32(h, uint32_t(i));
       for (int y = 2; top + y < hidden[a]; y += pitch) {
-        const uint32_t q = grain(column, uint32_t(y));
+        const uint32_t q = hash_xy(column, uint32_t(y));
         if (int(q % 100) < layer.lit)
           light(i, top + y, windows[q % 7 == 0 ? 0 : q % 5 ? 1 : 2]);
       }
@@ -1649,7 +1642,7 @@ bool TrainEffect::cliff_(Pen &pen, float t, bool ask) const {
       for (int e = 0; e <= kEdge; e++)
         tones[light][i][e] = pen::scaled(kRock[i], (1.15f - float(e) / kEdge * 0.72f) * (light ? 1.0f : 0.8f));
   for (int y = 0; y < kHeight; y++) {
-    const int lean = pen::ceil(float(kHeight - y) * 0.16f) + int(grain(uint32_t(y >> 2), chapter_) & 3);
+    const int lean = pen::ceil(float(kHeight - y) * 0.16f) + int(hash_xy(uint32_t(y >> 2), chapter_) & 3);
     const int first = std::max(0, left + lean), last = std::min(kWidth - 1, right - lean);
     const auto &row = tones[(y & 3) != 0];
     uint8_t *q = pen.row(y) + first * 3;
@@ -1657,7 +1650,7 @@ bool TrainEffect::cliff_(Pen &pen, float t, bool ask) const {
     for (int x = first; x <= last; x++, q += 3) {
       const int v = x - left, u = v + (y >> 1);
       if (x == first || (u & 7) == 0)
-        rock = row[grain(uint32_t(u >> 3), uint32_t(y >> 2)) & 3];
+        rock = row[hash_xy(uint32_t(u >> 3), uint32_t(y >> 2)) & 3];
       Pen::write(q, rock[std::min(kEdge, std::min(v, right - x))]);
     }
   }

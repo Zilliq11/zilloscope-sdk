@@ -9,6 +9,7 @@
 #include <initializer_list>
 #include <vector>
 
+#include "../zilloscope_fx/cycles.h"
 #include "../zilloscope_fx/fx.h"
 #include "../zilloscope_gfx/canvas.h"
 
@@ -32,21 +33,8 @@ inline float cosine(int a) { return fx::icos(a); }
 inline float wave(float a) { return fx::wave(a); }
 inline int wrapi(int x, int n) { return ((x % n) + n) % n; }
 
-// Direction of (x, y) in turns, [0, 1): an arctangent by a polynomial (within 0.001 turn), plain float operations.
-inline float turn_of(float x, float y) {
-  const float ax = std::fabs(x), ay = std::fabs(y), hi = std::max(ax, ay), lo = std::min(ax, ay);
-  if (hi == 0)
-    return 0;
-  const float t = lo / hi;
-  float a = t * (0.154763f - 0.030544f * t * t);
-  if (ay > ax)
-    a = 0.25f - a;
-  if (x < 0)
-    a = 0.5f - a;
-  if (y < 0)
-    a = 1 - a;
-  return a;
-}
+// Direction of (x, y) in turns, [0, 1): the core's quick arctangent (within 0.001 turn), which counts in table steps.
+inline float turn_of(float x, float y) { return fx::turn_of(x, y) / 256; }
 
 // ---- the Zillominee palette ----
 
@@ -56,18 +44,12 @@ constexpr int kPaletteSize = sizeof(kPaletteHex) / sizeof(kPaletteHex[0]);
 
 // ---- hashing ----
 
-inline uint32_t hash(int x, int y) {
-  uint32_t h = uint32_t(x) * 374761393u + uint32_t(y) * 668265263u;
-  h = (h ^ (h >> 13)) * 1274126177u;
-  return h ^ (h >> 16);
-}
+inline uint32_t hash(int x, int y) { return fx::hash_xy(uint32_t(x), uint32_t(y)); }  // the core's (cycles.h)
 inline float hashf(int x, int y) { return float(hash(x, y) >> 8) / 16777216.0f; }  // [0, 1), exact in a float
 
 // ---- colours and the frame ----
 
-struct Color {
-  float r, g, b;
-};
+using Color = fx::Colorf;  // 0 to 255 a channel, rounded once at the end
 constexpr Color rgb(int r, int g, int b) { return {float(r), float(g), float(b)}; }
 constexpr Color rgb(uint32_t hex) { return rgb(int(hex >> 16), int(hex >> 8 & 0xff), int(hex & 0xff)); }
 // The palette as colours of the float frame.
@@ -90,21 +72,8 @@ template <size_t N> Color gradient(const Stop (&stops)[N], float v) {
   return stops[N - 1].c;
 }
 
-// Hue (turns), saturation and value (0 to 1) to a colour, in floats.
-inline Color hsvf(float h, float s, float v) {
-  h -= fx::floor(h);
-  const float h6 = h * 6;
-  const int i = std::min(5, int(h6));
-  const float f = h6 - float(i), V = v * 255, p = V * (1 - s), q = V * (1 - f * s), t = V * (1 - (1 - f) * s);
-  switch (i) {
-    case 0: return {V, t, p};
-    case 1: return {q, V, p};
-    case 2: return {p, V, t};
-    case 3: return {p, q, V};
-    case 4: return {t, p, V};
-    default: return {V, p, q};
-  }
-}
+// Hue (turns), saturation and value (0 to 1) to a colour, in floats: the core's (fx.h).
+using fx::hsvf;
 
 class Frame {
  public:

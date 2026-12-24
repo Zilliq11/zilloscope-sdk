@@ -34,11 +34,11 @@ constexpr float kFaces[4] = {0.62f, 0.95f, 0.78f, 1.08f};  // the light on the w
 constexpr float kSignLow = 4, kShopHigh = 6, kShopWide = 11, kFloor = 6, kWindowFrom = 1.6f, kWindowHigh = 3;
 constexpr Rgb kGlassDark(66, 92, 122), kGlassBright(214, 236, 250), kShopGlass(130, 170, 190);
 constexpr Rgb kHouseGlass(90, 130, 160), kHouseLit(255, 214, 120), kShopLit(255, 224, 160);
-constexpr uint32_t kWindowLit[4] = {packed({255, 212, 110}), packed({255, 198, 104}), packed({255, 184, 100}),
-                                    packed({255, 170, 96})};
-constexpr uint32_t kDoorOpen = packed({16, 16, 22}), kDoorSlats = packed({135, 141, 151});
+constexpr uint32_t kWindowLit[4] = {word({255, 212, 110}), word({255, 198, 104}), word({255, 184, 100}),
+                                    word({255, 170, 96})};
+constexpr uint32_t kDoorOpen = word({16, 16, 22}), kDoorSlats = word({135, 141, 151});
 
-uint32_t scaled(Rgb c, float k) { return packed(pen::scaled(c, k)); }
+uint32_t scaled(Rgb c, float k) { return word(pen::scaled(c, k)); }
 // k: 256 for the whole of `to`.
 inline uint32_t blended(uint32_t from, uint32_t to, uint32_t k) {
   const uint32_t left = 256 - k;
@@ -80,7 +80,7 @@ void Scenery::look(const City &city, const Eye &eye, float dark, const float (&a
   city_ = &city;
   eye_ = eye;
   dark_ = dark;
-  ambient_ = packed(Rgb(fx::channel(ambient[0] * 255), fx::channel(ambient[1] * 255), fx::channel(ambient[2] * 255)));
+  ambient_ = word(Rgb(fx::channel(ambient[0] * 255), fx::channel(ambient[1] * 255), fx::channel(ambient[2] * 255)));
   lit_ = 0;
   for (int i = 0; i < 16; i++)
     if (dark > 0.3f + float(i) * 0.035f)
@@ -547,7 +547,7 @@ void Scenery::draw_wall_(const Building &building, int face, float edge, float l
         }
         const bool lit = dark_ > 0.3f + float(building.id & 7) * 0.05f;
         const uint32_t color =
-            lit ? blended(in_the_dark, packed(kHouseLit), glass) : blended(plain, scaled(kHouseGlass, k), glass);
+            lit ? blended(in_the_dark, word(kHouseLit), glass) : blended(plain, scaled(kHouseGlass, k), glass);
         cells(6, 2, 3, plain, [&](uint32_t, uint32_t &c) {
           c = color;
           return lit;
@@ -592,7 +592,7 @@ void Scenery::draw_wall_(const Building &building, int face, float edge, float l
           const uint32_t between = blended(plain, 0, shop * 77 >> 8);
           cells(kShopWide, 1.4f, kShopWide - 1.4f, between, [&](uint32_t number, uint32_t &c) {
             const bool lit = dark_ > 0.25f + float(hash32(own, number) >> 8 & 7) * 0.04f;
-            c = lit ? blended(in_the_dark, packed(kShopLit), shop) : blended(plain, scaled(kShopGlass, k), shop);
+            c = lit ? blended(in_the_dark, word(kShopLit), shop) : blended(plain, scaled(kShopGlass, k), shop);
             return lit;
           });
         } else if (sign < 160) {

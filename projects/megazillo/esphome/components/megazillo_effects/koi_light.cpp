@@ -411,7 +411,7 @@ Mist::Mist(Tables &tables, float mist, float t) : tables_(tables), none_(mist <=
   quick_.begin(9, 6, 90 - t * 0.02f, 122, kQuick);
   whole_ = true;
   for (int i = 0; i < kLevels; i++) {
-    const float n = float(i) / (kLevels - 1), k = fx::smoothstep(std::clamp(mist * 2 - n, 0.0f, 1.0f));
+    const float n = float(i) / (kLevels - 1), k = fx::ease(mist * 2 - n);
     const Rgb c = pen::scaled(pen::mixed(kMist[0], kMist[1], 0.35f + 0.65f * n), k);
     const auto over = [](int channel) { return uint16_t(channel * 256 + 128); };
     tables.veils[i] = {uint16_t(256 - pen::round(k * 256)), over(c.r), over(c.g), over(c.b)};

@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <cstring>
 
-#include "../zilloscope_gfx/color.h"
+#include "../zilloscope_fx/fx.h"
 
 namespace megazillo {
 namespace getaway {
@@ -21,13 +21,9 @@ inline int down(float v) { return int(v + 8192.0f) - 8192; }
 inline int first(float edge) { return down(edge + 0.5f); }
 inline int first(float edge, int least, int most) { return std::clamp(first(edge), least, most); }
 
-// Three bytes in a word: red first, as the canvas has them.
-constexpr uint32_t packed(zilloscope::Rgb c) { return uint32_t(c.r) | uint32_t(c.g) << 8 | uint32_t(c.b) << 16; }
-inline void write(uint8_t *q, uint32_t c) {
-  q[0] = uint8_t(c);
-  q[1] = uint8_t(c >> 8);
-  q[2] = uint8_t(c >> 16);
-}
+// Three bytes in a word, red first, as the canvas has them: the core's (fx.h).
+using zilloscope::fx::word;
+using zilloscope::fx::write;
 
 // ======================= the eye =======================
 

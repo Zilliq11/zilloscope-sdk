@@ -8,6 +8,7 @@ using zilloscope::mix32;
 using zilloscope::fx::cycle_at;
 using zilloscope::fx::CycleAt;
 using zilloscope::fx::hash32;
+using zilloscope::fx::hash_xy;
 using zilloscope::fx::rng_of;
 using zilloscope::fx::unit;
 

@@ -22,11 +22,6 @@ constexpr float kRoomX = float(Pen::kWidth - kWide), kRoomY = float(Pen::kHeight
 constexpr float kSpeedX = 0.86f;                                                            // in pixels per step
 constexpr int kParty = 90, kSparks = 120, kFlash = 6;  // steps of the fireworks, sparks, steps of the flash
 
-// A place that goes to and fro between 0 and n.
-float bounce(float v, float n) {
-  v = fx::wrapf(v, 2 * n);
-  return v < n ? v : 2 * n - v;
-}
 
 }  // namespace
 
@@ -48,7 +43,7 @@ void LogoSaver::begin(uint32_t seed, int length) {
 bool LogoSaver::once_(int length) const {
   constexpr float kCross = kRoomX / kSpeedX;  // steps from an edge to the other one
   for (int n = -int(float(hit_) / kCross); n <= int(float(length - hit_) / kCross); n++) {
-    const float y = bounce(float(n) * kCross * vy_, kRoomY);
+    const float y = fx::bounce(float(n) * kCross * vy_, kRoomY);
     if (n != 0 && std::min(y, kRoomY - y) < 3)
       return false;
   }
@@ -56,7 +51,7 @@ bool LogoSaver::once_(int length) const {
 }
 
 LogoSaver::Place LogoSaver::place(float t) const {
-  const float a = bounce(t * kSpeedX, kRoomX), b = bounce(t * vy_, kRoomY);
+  const float a = fx::bounce(t * kSpeedX, kRoomX), b = fx::bounce(t * vy_, kRoomY);
   return {pen::round(left_ ? a : kRoomX - a), pen::round(top_ ? b : kRoomY - b)};
 }
 

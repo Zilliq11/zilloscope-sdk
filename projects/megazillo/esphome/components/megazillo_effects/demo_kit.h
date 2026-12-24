@@ -54,20 +54,17 @@ class Style {
 
 // ======================= colours =======================
 
-inline uint32_t word(Rgb c) { return uint32_t(c.r) | uint32_t(c.g) << 8 | uint32_t(c.b) << 16; }
-inline void write(uint8_t *q, uint32_t c) {
-  q[0] = uint8_t(c);
-  q[1] = uint8_t(c >> 8);
-  q[2] = uint8_t(c >> 16);
-}
+// A colour in a word, its three bytes written, two of them mixed: the core's (fx.h).
+using zilloscope::fx::between;
+using zilloscope::fx::word;
+using zilloscope::fx::write;
 // Hue in turns, saturation and value from 0 to 1.
 Rgb hue(float h, float s, float v = 1);
 // The hue of a look: `step` hundredths of a turn further each time, exact whatever the look.
 inline float drift(int look, int step) { return float(look * step % 100) / 100; }
 
 inline float cosine(float a) { return wave(a + kQuarter); }
-// The smooth step from 0 to 1, 0 before and 1 after.
-inline float ease(float t) { return zilloscope::fx::smoothstep(std::clamp(t, 0.0f, 1.0f)); }
+using zilloscope::fx::ease;  // the smooth step from 0 to 1, 0 before and 1 after
 
 // Rows `top` to `bottom` (not included) in a shade, from one side of the display to the other.
 void fill_shade(Pen &pen, const Shade &shade, int top, int bottom);

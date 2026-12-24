@@ -31,17 +31,12 @@ Light light_from(float x, float y, float z);
 // The columns of a row of the display that a disc covers for good: what is under them does not need to be drawn.
 Span solid_row(float x, float y, float r, int row);
 
-// A colour in a word, in the order of the canvas's bytes: a product does red and blue at once.
-constexpr uint32_t pack(Rgb c) { return uint32_t(c.b) << 16 | uint32_t(c.g) << 8 | c.r; }
-constexpr Rgb unpack(uint32_t c) { return Rgb(uint8_t(c), uint8_t(c >> 8), uint8_t(c >> 16)); }
+// A colour in a word, in the order of the canvas's bytes: a product does red and blue at once. The core's (fx.h):
+// word(), color_of() back, and between() two of them.
+using zilloscope::fx::between;
+using zilloscope::fx::color_of;
+using zilloscope::fx::word;
 constexpr uint32_t kRedBlue = 0xFF00FF;
-// Between two colours, k 256ths of the second. a * 256 + (b - a) * k is a * (256 - k) + b * k with one product less:
-// what a channel borrows from its neighbour in the difference is given back by the sum.
-inline uint32_t between(uint32_t a, uint32_t b, uint32_t k) {
-  const uint32_t red_blue = a & kRedBlue, green = a >> 8 & 255;
-  return ((red_blue * 256 + ((b & kRedBlue) - red_blue) * k) >> 8 & kRedBlue) |
-         ((green * 256 + ((b >> 8 & 255) - green) * k) & 0xFF00);
-}
 inline bool has_air(const BodyArt &body) { return body.air.r | body.air.g | body.air.b; }
 
 // The tables of a sphere of radius 1.
