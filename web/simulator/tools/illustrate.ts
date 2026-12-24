@@ -8,7 +8,7 @@
 
    Only what changed is drawn again. The manifest (illustrations/<project>.manifest.json) keeps, for each image, the
    digest of what drew it: the display's fingerprint (its configuration and the code of its pixels,
-   components/zilloscope/registry.py), the entry of the list and the recording tools; and of how it is rendered (LED
+   components/zilloscope/registry.py), the entry of the list, its pictures and the recording tools; and of how it is rendered (LED
    look, size, still image, make_gif.py). When one changed, the illustration is recorded again; when its frames and
    its rendering are the same as before, the files are left as they are. Images no
    longer in the list are removed. */
@@ -22,7 +22,7 @@ import { parse } from 'yaml';
 import { resolveLook } from '../../common/display.js';
 import { PROJECT, projectConfig, ROOT, simulatorSettings } from '../server/project.js';
 import { localEnv, python } from './local-env.js';
-import { record, writeFrames, type Frames, type Recording } from './record.js';
+import { picturePaths, record, writeFrames, type Frames, type Recording } from './record.js';
 
 /* One moment among several: what differs from the entry (an option, its length), and where it begins */
 interface Part extends Recording {
@@ -54,6 +54,7 @@ if (!existsSync(join(SITE, '.vitepress'))) throw new Error(`${SITE}: not the doc
 const LIST = join(SITE, 'illustrations', `${PROJECT}.yaml`);
 const MANIFEST = join(SITE, 'illustrations', `${PROJECT}.manifest.json`);
 const MEDIA = join(SITE, 'public/media', PROJECT);
+const PICTURES = join(SITE, 'illustrations');  // the pictures an entry's `inputs` name (/covers/horizon.png)
 const MAKE_GIF = join(HERE, 'make_gif.py');
 const RECORDERS = ['record.ts', '../server/firmware.ts', '../server/project.ts', '../../common/mirror.ts']
   .map((file) => join(HERE, file));
@@ -83,12 +84,12 @@ mkdirSync(SCRATCH, { recursive: true });
 
 /* The frames of an entry: one recording, or its parts one after the other */
 async function framesOf(what: Recording, parts: Part[] | undefined, fps: number): Promise<Frames> {
-  if (!parts) return record(what, fps);
+  if (!parts) return record(what, fps, PICTURES);
   const joined: Uint8Array[] = [];
   let last: Frames | undefined;
   for (const { from = 0, ...part } of parts) {
     const seconds = from + (part.seconds ?? what.seconds ?? 0);
-    last = await record({ ...what, ...part, options: { ...what.options, ...part.options }, seconds }, fps);
+    last = await record({ ...what, ...part, options: { ...what.options, ...part.options }, seconds }, fps, PICTURES);
     joined.push(...last.frames.slice(Math.round(from * fps)));
   }
   if (!last) throw new Error('parts: at least one');
@@ -105,7 +106,9 @@ for (const [name, entry] of Object.entries(list.illustrations)) {
   const webp = join(MEDIA, `${name}.webp`), png = join(MEDIA, `${name}.png`);
   const present = existsSync(webp) && existsSync(png);
   const was = manifest[name];
-  const recording = digest(JSON.stringify({ what, parts, fps }), config.fingerprint, recorders);
+  const pictures = [what, ...parts ?? []].flatMap(({ inputs }) => picturePaths(inputs))
+    .map((path) => readFileSync(join(PICTURES, path)));
+  const recording = digest(JSON.stringify({ what, parts, fps }), config.fingerprint, recorders, ...pictures);
   const render = digest(JSON.stringify({ look, cell: defaults.cell, max_mb: defaults.max_mb, still: still ?? 'middle', loop }),
                         renderer);
   if (!force && present && was?.recording === recording && was.render === render) {

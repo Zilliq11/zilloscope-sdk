@@ -5,10 +5,11 @@
    WHAT: boot (splash and wait as configured, then the default mode), tour (the start, then every mode and an
    alert), ota, stream, alert, mode:<name>, effect:<name> (of the YAML), or a recording as JSON (Recording below),
    e.g. '{"effect_type":"matrix","options":{"style":"glyphs"}}'; an effect that senses motion (marbles) with `motion`,
-   one that listens (vu_meter) with `sound`.
+   one that listens (vu_meter) with `sound`; other values of Home Assistant, covers included, with `inputs`.
    OUTPUT.bin: width, height and fps (3 x uint32 LE), then the frames; OUTPUT.bin.json: the project's LED look. */
 import { writeFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { resolveLook, type LedLook } from '../../common/display.js';
 import { Mirror } from '../../common/mirror.js';
@@ -41,6 +42,15 @@ export interface Recording {
   /* The mic capability present, and a sound heard through the recording: its level at these times, linear between
      them. Without a setup, a quiet room is at -60 dBFS, a loud noise at -20 (components/zilloscope_mic). */
   sound?: SoundLevel[];
+  /* Values of Home Assistant in place of the simulator.json's, by input ("media.i0.title"). A picture (a player's
+     cover, "media.i0.picture") is a file of record()'s `pictures` folder, its path starting with "/": the recording
+     downloads nothing. */
+  inputs?: Record<string, string>;
+}
+
+/* The files of `inputs`, by their path in the pictures' folder */
+export function picturePaths(inputs: Record<string, string> = {}): string[] {
+  return Object.entries(inputs).filter(([key, value]) => key.endsWith('.picture') && value).map(([, value]) => value);
 }
 
 export interface Attitude {
@@ -226,11 +236,25 @@ function configuredScreen(slot: string): { type: string; params: Record<string, 
   return screen;
 }
 
-export async function record(what: Recording, fps = 20): Promise<Frames> {
+/* Hands the display the pictures it asks for, read in the folder `pictures`; an error when one is not shown */
+async function givePictures(fw: Firmware, pictures: string): Promise<void> {
+  const readPicture = (async (url: string) => new Response(await readFile(fileURLToPath(url)))) as typeof fetch;
+  const failed: string[] = [];
+  await fw.serveIcons(() => undefined, () => undefined, () => pathToFileURL(pictures).href, readPicture,
+    (request, outcome) => { if (outcome !== 'ok') failed.push(`${request.url}: ${outcome}`); });
+  if (failed.length) throw new Error(`pictures of ${pictures}: ${failed.join(', ')}`);
+}
+
+/* `pictures`: the folder of the pictures named by `what.inputs` */
+export async function record(what: Recording, fps = 20, pictures = process.cwd()): Promise<Frames> {
   const config = projectConfig();
   const settings = simulatorSettings();
   const fw = await Firmware.load(deviceSettings(config, settings));
-  for (const [key, value] of Object.entries(startInputs(fw.describe().inputs, settings))) fw.input(key, value);
+  const known = fw.describe().inputs;
+  for (const key of Object.keys(what.inputs ?? {}))
+    if (!known.includes(key)) throw new Error(`the display has no input ${key}: ${known.join(', ')}`);
+  const inputs = { ...startInputs(known, settings), ...what.inputs };
+  for (const [key, value] of Object.entries(inputs)) fw.input(key, value);
   const r = new Recorder(fw, fps);
   const ms = (what.seconds ?? 6) * 1000;
   const options = what.options ?? {};
@@ -256,7 +280,7 @@ export async function record(what: Recording, fps = 20): Promise<Frames> {
 
   if (what.screen === 'offline' || what.screen === 'stream_remote') {
     r.mirror = await Mirror.load(pathToFileURL(WEB_MODULE).href);
-    for (const [key, value] of Object.entries(startInputs(fw.describe().inputs, settings))) r.mirror.input(key, value);
+    for (const [key, value] of Object.entries(inputs)) r.mirror.input(key, value);
   }
   if (what.screen && (what.type || what.options)) {
     r.lab('screen', what.screen, what.type ?? configuredScreen(what.screen).type, options);
@@ -283,6 +307,10 @@ export async function record(what: Recording, fps = 20): Promise<Frames> {
     r.boot();
     r.service('mode', { name: mode.name });
     r.run(SETTLE_MS);
+    if (picturePaths(what.inputs).length) {
+      await givePictures(fw, pictures);
+      r.run(SETTLE_MS);
+    }
     r.run(ms, true);
   } else if (what.notify || what.screen === 'notification') {
     const notify = what.notify ?? { type: 0, content: '21°C' };

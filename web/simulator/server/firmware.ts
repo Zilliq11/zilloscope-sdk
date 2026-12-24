@@ -79,21 +79,23 @@ export class Firmware {
   /* The icons it asks for (remote_icons.h), and its modes' pictures: fetched and handed back; `seen` gets each request
      (the page's mirror may then fetch the same addresses through this server). An address relative to Home Assistant
      is put after `homeAssistant()`; while it is unknown, the module keeps the request (Controller::
-     network_icon_requests, as on the device). */
-  serveIcons(seen: (request: IconRequest) => void, log: (line: string) => void,
-    homeAssistant: () => string | undefined = () => undefined): void {
+     network_icon_requests, as on the device). `fetcher`: fetch, or one that reads files (record.ts). Returns when
+     they are all handed back; `served` gets each outcome ("ok", else why not). */
+  async serveIcons(seen: (request: IconRequest) => void, log: (line: string) => void,
+    homeAssistant: () => string | undefined = () => undefined, fetcher: typeof fetch = fetch,
+    served?: (request: IconRequest, outcome: string) => void): Promise<void> {
     const base = homeAssistant() ?? '';
-    for (const request of parseIconRequests(this.wasm.ccall('zs_icon_requests', 'string', ['string'], [base]) as string)) {
+    const requests = parseIconRequests(this.wasm.ccall('zs_icon_requests', 'string', ['string'], [base]) as string);
+    await Promise.all(requests.map(async (request) => {
       const url = relativeToHomeAssistant(request.url) ? base + request.url : request.url;
       seen(request);
-      void fetchIcon(url, request.etag).then((fetched) => {
-        const outcome = deliverIcon(this.wasm, 'zs', request, fetched);
-        log(`icon: ${request.name} #${request.generation} ${url}: ${outcome}`);
-        const resized = outcome === 'ok'
-          ? this.wasm.ccall('zs_icon_resized', 'string', ['string'], [request.name]) as string : '';
-        if (resized) log(`warning: icon ${request.name}: ${resized}, draw it at that size for sharp pixels (${url})`);
-      });
-    }
+      const outcome = deliverIcon(this.wasm, 'zs', request, await fetchIcon(url, request.etag, fetcher));
+      served?.(request, outcome);
+      log(`icon: ${request.name} #${request.generation} ${url}: ${outcome}`);
+      const resized = outcome === 'ok'
+        ? this.wasm.ccall('zs_icon_resized', 'string', ['string'], [request.name]) as string : '';
+      if (resized) log(`warning: icon ${request.name}: ${resized}, draw it at that size for sharp pixels (${url})`);
+    }));
   }
 
   stepIndex(): number {

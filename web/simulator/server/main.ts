@@ -212,7 +212,7 @@ setInterval(() => {
   }
   void otaTick(now);
   firmware.step(dt, epochMs);
-  firmware.serveIcons((request) => icons.urls.add(request.url), (line) => console.log(line), homeAssistantUrl);
+  void firmware.serveIcons((request) => icons.urls.add(request.url), (line) => console.log(line), homeAssistantUrl);
   keptState.takeKey(firmware.apiTakeKey());
   api.flush();
   for (const line of firmware.logs()) apiLog(line);
