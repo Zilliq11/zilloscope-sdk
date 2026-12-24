@@ -273,3 +273,4 @@ zilloscope_effects:
   - getaway: { name: getaway_dynamic, time: cycling, zoom_level: dynamic }  # higher with the speed, a day goes by
   - fretboard: { name: fretboard }       # notes come down the neck of a guitar, a band plays, a song every 50 s
   - fretboard: { name: fretboard_horizontal, orientation: horizontal }      # the neck along the display, the band above
+  - war_room: { name: war_room }         # DEFCON 5 to 1, missiles over the world, a mushroom cloud, every 42 s

@@ -134,6 +134,7 @@ EFFECT_ICONS = {
     "getaway_dynamic": "mdi:helicopter",
     "fretboard": "mdi:guitar-electric",
     "fretboard_horizontal": "mdi:guitar-pick",
+    "war_room": "mdi:nuke",
 }
 
 

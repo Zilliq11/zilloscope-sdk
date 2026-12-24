@@ -514,6 +514,10 @@ _effect("fretboard", cv.Schema({
 }), sources=["fretboard_song.cpp", "fretboard_song.h", "fretboard_stage.cpp", "fretboard_stage.h",
              "fretboard_neck.cpp", "fretboard_neck.h", "fretboard_art.h"])
 
+# war_room: the end of the world on a green phosphor screen, a round every 42 s: DEFCON 5 to 1, missiles over the map of
+# the world, a mushroom cloud, GAME OVER. speed: pace of the whole scene, 1 = as designed.
+_effect("war_room", cv.Schema({cv.Optional("speed"): registry.SPEED}), sources=["war_room_art.h"])
+
 # sweep: a bar of light sweeping across the display and back.
 # speed: pace of the sweep, 1 = one way and back in 4 s.
 _effect("sweep", cv.Schema({cv.Optional("speed"): registry.SPEED}))
