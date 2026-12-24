@@ -46,6 +46,8 @@ its demo (every chapter of its two styles in turn, a chapter kept alone, any wor
 drawn alone the same as the one played);
 the levels of its rescue (every gnome home in time, nobody inside the rock, in the air nor in the water, a job given
 once, every kind of job seen, a frame drawn alone the same as the one played);
+the days of its koi pond (nothing jumps from a step to the next, the season changes behind a whole mist, lanterns by
+night only, every carp at every meal, a frame drawn alone the same as the one played);
 the core's contracts (tests/contracts_test.cpp: the text of a value by a format,
 tests/format/vectors.txt), natively and built to WebAssembly in build/wasm/ (Emscripten, run by Node); the pixel witnesses and the late mirror of each project (--record-witness rewrites the
 witnesses after a deliberate change). Then the add-on's Rust tests (cargo test in addon/: the relay, its web channel

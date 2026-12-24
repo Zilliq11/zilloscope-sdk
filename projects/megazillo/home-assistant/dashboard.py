@@ -126,6 +126,7 @@ EFFECT_ICONS = {
     "demo": "mdi:desktop-classic",
     "demo_pc": "mdi:desktop-tower-monitor",
     "rescue": "mdi:pickaxe",
+    "koi": "mdi:spa",
 }
 
 

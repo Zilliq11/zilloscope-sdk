@@ -128,6 +128,10 @@ In order of what to try first. Most keep the pixels identical (an optimisation o
 9. **Last, a coarser grid** for a smooth field (cells of 2 x 2 pixels, interpolated): it changes the picture, and
    the steps above usually give as much. The lava lamp: 14.6 ms -> 5.9 ms on a 2 x 2 grid, 5.8 ms at full
    resolution with steps 3 to 5 and 7.
+10. **A body that turns** (Megazillo's `koi`: a carp, 26 bones along its way): rows of points across it, 0.66
+   pixel apart at most so that no pixel is missed. That is more than two points a pixel: a mask of bits keeps the first
+   one, and the pixels found go in a list, a word each, which serves for the shadow, then for the body. The ways of eight
+   such bodies are worked out again at every frame, from points at fixed times: nothing to keep, nothing to replay.
 
 ### Worked example: Megazillo's lava lamp
 
@@ -180,6 +184,12 @@ types (the bench firmware catches the others: it builds the effects for the chip
    render time before and after. An effect named but not in the YAML is the project's type of that name, with its
    default options. The PC is 40 to 200 times faster than the ESP32 (more so on float code): use it to compare two
    versions, not for the budget.
+
+   To choose between two ways of writing a loop, read what the chip's compiler makes of it (`xtensa-esp32s3-elf-g++`
+   and `xtensa-esp32s3-elf-objdump -d -C`, in the ESP-IDF that ESPHome installs) and count the instructions of a turn.
+   Those of the PC flatter the loops of tables: x86 reads a table inside an addition, the ESP32 works out the address,
+   then reads, then adds. The bed of `koi`, whose light comes from tables: 90 instructions for 4 pixels on the PC, 121
+   on the chip.
 
 2. **On a board of the display's chip** (a bare ESP32 DevKit for the Zillominee; for Megazillo an ESP32-S3, its own
    board before it is in service), by USB:

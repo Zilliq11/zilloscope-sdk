@@ -428,6 +428,19 @@ _effect("rescue", cv.Schema({
     cv.Optional("speed"): registry.SPEED,
 }), sources=["rescue_cave.cpp", "rescue_cave.h", "rescue_draws.h", "rescue_art.h"])
 
+# koi: a pond seen from above, carps of seven coats over the pebbles, who come together when they are fed. style: cycling
+# (a whole day in 86 s, from the mist of the dawn to the night under the lanterns, the default), day or night (always
+# that hour, a round every 43 s). season: tour (the four in turn, one a round or a day, the default) or the one to stay
+# in. rain (the shower of the summer) and hud (the name of the season as it begins), on by default. speed: pace of the
+# whole scene, 1 = as designed.
+_effect("koi", cv.Schema({
+    cv.Optional("style"): cv.one_of("cycling", "day", "night", lower=True),
+    cv.Optional("season"): _tour("spring", "summer", "autumn", "winter"),
+    cv.Optional("rain"): cv.boolean,
+    cv.Optional("hud"): cv.boolean,
+    cv.Optional("speed"): registry.SPEED,
+}), sources=["koi_water.cpp", "koi_water.h", "koi_fish.cpp", "koi_fish.h", "koi_light.cpp", "koi_light.h", "koi_art.h"])
+
 # sweep: a bar of light sweeping across the display and back.
 # speed: pace of the sweep, 1 = one way and back in 4 s.
 _effect("sweep", cv.Schema({cv.Optional("speed"): registry.SPEED}))

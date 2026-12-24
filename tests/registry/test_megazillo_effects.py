@@ -171,5 +171,11 @@ class Rescue(unittest.TestCase):
         self.assertEqual(sorted(rescue.sources), sorted(path.name for path in EFFECTS.glob("rescue*")))
 
 
+class Koi(unittest.TestCase):
+    def test_sources(self):
+        koi = registry.get(registry.KIND_EFFECT, "koi")
+        self.assertEqual(sorted(koi.sources), sorted(path.name for path in EFFECTS.glob("koi*")))
+
+
 if __name__ == "__main__":
     unittest.main()

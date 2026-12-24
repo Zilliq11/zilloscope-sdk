@@ -265,3 +265,4 @@ zilloscope_effects:
   - demo: { name: demo }                 # what home computers showed off with: copper bars, a scroller, a twister...
   - demo: { name: demo_pc, style: pc }   # then the PC: a tunnel, a flight over a land, a knot of metal, lamps
   - rescue: { name: rescue }             # twenty gnomes go home through a cave: bridges, tunnels, bombs, four places
+  - koi: { name: koi }                   # carps in a pond, a day in 86 s, dawn to lanterns, another season each day
