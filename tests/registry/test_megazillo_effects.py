@@ -260,5 +260,19 @@ class Fretboard(unittest.TestCase):
         self.assertEqual(sorted(self.fretboard.sources), sorted(path.name for path in EFFECTS.glob("fretboard*")))
 
 
+class WarRoom(unittest.TestCase):
+    def setUp(self):
+        self.war_room = registry.get(registry.KIND_EFFECT, "war_room")
+
+    def test_options(self):
+        self.assertEqual(self.war_room.schema({}), {})
+        self.assertEqual(self.war_room.schema({"speed": 2}), {"speed": 2})
+        with self.assertRaises(cv.Invalid):
+            self.war_room.schema({"level": 1})
+
+    def test_sources(self):
+        self.assertEqual(sorted(self.war_room.sources), sorted(path.name for path in EFFECTS.glob("war_room*")))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -54,6 +54,8 @@ the jobs of its getaway (the paint shop reached in time, the road block leapt ov
 under a vehicle, no jump of the eye, a frame drawn alone the same as the one played);
 the songs of its fretboard (the notes in order, none on a string still held, the score only goes up, the power in a
 chorus, the neck hides what is behind it, a frame drawn alone the same as the one played);
+its war room (every missile leaves from a land and falls on another one, in time and on the display, a frame drawn alone
+the same as the one played);
 the core's contracts (tests/contracts_test.cpp: the text of a value by a format,
 tests/format/vectors.txt), natively and built to WebAssembly in build/wasm/ (Emscripten, run by Node); the pixel witnesses and the late mirror of each project (--record-witness rewrites the
 witnesses after a deliberate change). Then the add-on's Rust tests (cargo test in addon/: the relay, its web channel
