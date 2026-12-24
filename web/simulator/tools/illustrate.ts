@@ -32,6 +32,7 @@ interface Part extends Recording {
 interface Entry extends Recording {
   parts?: Part[];  // several moments one after the other in the same image, an effect in several of its places
   fps?: number;  // default: the list's; fewer for a picture that moves whole, whose file is large
+  max_mb?: number;  // default: the list's; more for a picture that keeps its LEDs at the size of the others
   still?: number;  // s from the start of the image, its parts joined
   loop?: number;  // a seamless loop: seconds recorded beyond `seconds`, faded into the start (make_gif.py)
 }
@@ -99,7 +100,7 @@ async function framesOf(what: Recording, parts: Part[] | undefined, fps: number)
 const counts = { unchanged: 0, same: 0, drawn: 0, removed: 0 };
 for (const [name, entry] of Object.entries(list.illustrations)) {
   if (only.size && !only.has(name)) continue;
-  const { still, loop = 0, parts, fps = defaults.fps, ...wanted } = entry;
+  const { still, loop = 0, parts, fps = defaults.fps, max_mb = defaults.max_mb, ...wanted } = entry;
   const what: Recording = { seconds: defaults.seconds, ...wanted };
   if (loop && what.seconds) what.seconds += loop;
   if (what.scenario === 'boot' || what.scenario === 'tour') delete what.seconds;  // their own length
@@ -109,7 +110,7 @@ for (const [name, entry] of Object.entries(list.illustrations)) {
   const pictures = [what, ...parts ?? []].flatMap(({ inputs }) => picturePaths(inputs))
     .map((path) => readFileSync(join(PICTURES, path)));
   const recording = digest(JSON.stringify({ what, parts, fps }), config.fingerprint, recorders, ...pictures);
-  const render = digest(JSON.stringify({ look, cell: defaults.cell, max_mb: defaults.max_mb, still: still ?? 'middle', loop }),
+  const render = digest(JSON.stringify({ look, cell: defaults.cell, max_mb, still: still ?? 'middle', loop }),
                         renderer);
   if (!force && present && was?.recording === recording && was.render === render) {
     counts.unchanged++;
@@ -128,7 +129,7 @@ for (const [name, entry] of Object.entries(list.illustrations)) {
   writeFrames(bin, frames);
   mkdirSync(dirname(webp), { recursive: true });
   const out = execFileSync(python(), [MAKE_GIF, bin, webp, '--cell', String(defaults.cell),
-    '--max-mb', String(defaults.max_mb), '--loop-blend', String(loop), '--still', String(stillAt), png],
+    '--max-mb', String(max_mb), '--loop-blend', String(loop), '--still', String(stillAt), png],
     { encoding: 'utf8' });
   console.log(`${name}: ${out.trim().split('\n').filter((l) => l.includes('MB')).join(' ')}`);
   manifest[name] = { recording, frames: framesDigest, render };
