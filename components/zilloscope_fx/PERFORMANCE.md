@@ -132,6 +132,14 @@ In order of what to try first. Most keep the pixels identical (an optimisation o
    pixel apart at most so that no pixel is missed. That is more than two points a pixel: a mask of bits keeps the first
    one, and the pixels found go in a list, a word each, which serves for the shadow, then for the body. The ways of eight
    such bodies are worked out again at every frame, from points at fixed times: nothing to keep, nothing to replay.
+11. **A globe that turns** (Megazillo's `orrery`): no root, no arcsine and no division per pixel. Three tables of a
+   sphere, made in `start()`: the arcsine, the inverse of a parallel's radius, the height by squared distance; a pixel
+   of a disc of any size gives with them its latitude, its longitude and its light. When only the ground moves (its low
+   orbit), one more table keeps where each pixel of the display looks on the map, and a frame just adds the longitude.
+12. **A map too long to paint in one frame** is painted ahead: a byte a pixel, an index into a palette, in PSRAM. Each
+   step has a budget of work, not of rows (a row of a world with six levels of noise costs more than a row of a bare
+   one), and the maps go in the order in which the scene needs them. A native test counts the maps that come late: none.
+   What starts in the middle, a mirror that joins, paints at once what it needs: its first frame is the dear one.
 
 ### Worked example: Megazillo's lava lamp
 

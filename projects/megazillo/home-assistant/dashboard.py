@@ -127,6 +127,8 @@ EFFECT_ICONS = {
     "demo_pc": "mdi:desktop-tower-monitor",
     "rescue": "mdi:pickaxe",
     "koi": "mdi:spa",
+    "orrery": "mdi:orbit",
+    "orrery_orbit": "mdi:earth",
 }
 
 

@@ -55,7 +55,26 @@ constexpr int letter(char c) {
     return kDigits[c - '0'];
   if (c >= 'A' && c <= 'Z')
     return kLetters[c - 'A'];
-  return c == '!' ? 022202 : c == '+' ? 002720 : c == ':' ? 002020 : c == '/' ? 011244 : c == '%' ? 051245 : 0;
+  switch (c) {
+    case '!':
+      return 022202;
+    case '+':
+      return 002720;
+    case '-':
+      return 000700;
+    case ':':
+      return 002020;
+    case '.':
+      return 000002;
+    case ',':
+      return 000024;
+    case '/':
+      return 011244;
+    case '%':
+      return 051245;
+    default:
+      return 0;
+  }
 }
 
 }  // namespace pen
@@ -210,7 +229,8 @@ class Pen {
     }
   }
 
-  // Digits, capitals and ! + : / % of 3 x 5 pixels, 4 apart, each pixel a square of `scale`; anything else is a blank.
+  // Digits, capitals and ! + - : . , / % of 3 x 5 pixels, 4 apart, each pixel a square of `scale`; anything else is a
+  // blank.
   void text(const char *str, int x, int y, Rgb c, int scale = 1) {
     for (; *str; str++, x += 4 * scale) {
       const int cells = pen::letter(*str);

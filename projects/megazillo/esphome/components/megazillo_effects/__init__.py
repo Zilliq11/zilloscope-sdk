@@ -441,6 +441,33 @@ _effect("koi", cv.Schema({
     cv.Optional("speed"): registry.SPEED,
 }), sources=["koi_water.cpp", "koi_water.h", "koi_fish.cpp", "koi_fish.h", "koi_light.cpp", "koi_light.h", "koi_art.h"])
 
+# orrery: the Solar System. style: journey (the default: from the whole system down to a body, its moons and three
+# figures, then back, 16.5 s each) or orbit (a probe around a world that fills the bottom of the display, from sunrise
+# to the lights of the cities, 14 s each). planet: tour (each in turn, the default) or the one to stay with; sun in the
+# journey alone, moon in the orbit alone. hud (the marks, the names and the figures, on by default). speed: pace of the
+# whole scene, 1 = as designed.
+_ORRERY_PLANETS = ("mercury", "venus", "earth", "mars", "jupiter", "saturn", "uranus", "neptune", "pluto")
+_ORRERY_BODIES = {"journey": ("sun", *_ORRERY_PLANETS), "orbit": (*_ORRERY_PLANETS, "moon")}
+
+
+def _orrery_body(options):
+    """The Sun has no low orbit, and the journey only passes by the Moon."""
+    style, planet = options.get("style", "journey"), options.get("planet", "tour")
+    if planet != "tour" and planet not in _ORRERY_BODIES[style]:
+        raise cv.Invalid(f"orrery: the {style} style has no {planet}; its bodies: {', '.join(_ORRERY_BODIES[style])}, "
+                         f"or tour for each in turn")
+    return options
+
+
+_effect("orrery", cv.Schema({
+    cv.Optional("style"): cv.one_of("journey", "orbit", lower=True),
+    cv.Optional("planet"): _tour("sun", *_ORRERY_PLANETS, "moon"),
+    cv.Optional("hud"): cv.boolean,
+    cv.Optional("speed"): registry.SPEED,
+}).add_extra(_orrery_body), sources=["orrery_globes.cpp", "orrery_globes.h", "orrery_journey.cpp", "orrery_journey.h",
+                                     "orrery_low.cpp", "orrery_low.h", "orrery_sky.cpp", "orrery_sky.h",
+                                     "orrery_art.h"])
+
 # sweep: a bar of light sweeping across the display and back.
 # speed: pace of the sweep, 1 = one way and back in 4 s.
 _effect("sweep", cv.Schema({cv.Optional("speed"): registry.SPEED}))
