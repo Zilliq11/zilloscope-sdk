@@ -77,8 +77,8 @@ all 256: a dark scene is judged on the device.
   steps of the value looks even. No other gamma, and none to add in an effect.
 - **The brightness** changes how long the planes are lit, not the table: the same levels at the driver's 5 as at its 255.
 - **The driver's option `HUB75_LSB_OE_WEIGHTING`** decides the number of levels. The display runs with it since
-  2026-12-24, on a trial build: **as long as `megazillo-waveshare.yaml` does not set it, a firmware built from the
-  repository goes back to the left column.**
+  2026-12-24, and `megazillo-waveshare.yaml` sets it. The driver that has it comes from Megazillo's fork until the
+  change is merged upstream: **a firmware built with a driver without the option goes back to the left column.**
 
 | Per colour, 8 bits, 77 Hz | without the option | with it (the display) |
 |---|---|---|

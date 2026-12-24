@@ -30,16 +30,25 @@ esp32:
     type: esp-idf
     components:
       # ESPHome 2026.11.3 pins esp-hub75 0.3.5, whose framebuffers can only live in internal SRAM; 0.4.0 can put
-      # them in PSRAM (8-bit double buffer = 2 x 96 KB). Here, 0.4.2, which draws whole frames in DMA buffer order
+      # them in PSRAM (8-bit double buffer = 2 x 96 KB). 0.4.2 and later draw whole frames in DMA buffer order
       # (esp-hub75 #201, from Megazillo's fork): a frame goes to the panels in 13.7 ms instead of 29 at the 16 MHz
       # HUB75 clock (16.4 at worst; hub75: below; 11.6 ms at 20 MHz), measured on the board on 2026-12-14, which
       # holds 30 frames a second. ESPHome logs a "version conflict" warning: expected, until ESPHome moves to 0.4.2.
+      #
+      # TEMPORARY, until the change is merged upstream (esphome-libs/esp-hub75): the driver comes from Megazillo's
+      # fork, branch lsb-oe-weighting: upstream's main of 2026-12-21 (after 0.4.2) plus the option
+      # HUB75_LSB_OE_WEIGHTING (sdkconfig_options below). Once a release has it, take that release again: source
+      # https://github.com/esphome-libs/esp-hub75.git, ref its tag.
       - name: esphome/esp-hub75
-        source: https://github.com/esphome-libs/esp-hub75.git
+        source: https://github.com/docteurzoidberg/esp-hub75.git
         path: components/hub75
-        ref: v0.4.2
+        ref: 6c7311cc96c28b9af4b9ff90c087ab8863d598c7
     sdkconfig_options:
       CONFIG_HUB75_EXTERNAL_FRAMEBUFFERS: y   # esp-hub75 >= 0.4.0, ESP32-S3 needs octal PSRAM at 80 MHz
+      # The lowest bit planes lit in proportion to their weight, not all for the same time: 174 levels a colour instead
+      # of 33 (from the output signal measured on the board, 2026-12-24), the same refresh rate and output time, white
+      # about 6 % dimmer. Without effect in a driver that does not have the option: TEMPORARY source above.
+      CONFIG_HUB75_LSB_OE_WEIGHTING: y
       # Wi-Fi receive buffers for E1.31 bursts: a sender that sends a frame's 73 universes at once (pixel-cast,
       # directly) lost 6 to 12 % of them with 16 and 64 (the defaults with PSRAM), none with 25 (the most on the
       # S3) and 128, measured on 2026-12-18; about 14 KB of internal RAM more (free heap 121 -> 107 KB).
