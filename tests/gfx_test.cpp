@@ -14,6 +14,7 @@
 #include "../components/zilloscope_fonts/font_press_start_8.h"
 #include "../components/zilloscope_fx/cycles.h"
 #include "../components/zilloscope_fx/fx.h"
+#include "../components/zilloscope_fx/noise.h"
 #include "../components/zilloscope_fx/pen.h"
 #include "../components/zilloscope_gfx/angle.h"
 #include "../components/zilloscope_gfx/canvas.h"
@@ -640,7 +641,52 @@ void test_fx_shared() {
         "hash_xy: the reference values");
 }
 
+// The smooth noise of the kit (fx/noise.h): a row at once and the cursor give the same floats, the noise stays between
+// its draws and passes through them, and the lattice of bytes comes back after 64 points.
+void test_noise() {
+  const auto draw = [](int column, int row) { return fx::unit(7, uint32_t(column), uint32_t(row)); };
+  bool same = true, bounded = true, gentle = true;
+  for (const float y : {0.0f, 0.25f, 3.7f, 41.0f}) {
+    for (const float dx : {1.0f / 9, 0.37f, 1.0f}) {
+      float row[64];
+      fx::noise_row(row, 64, 2.5f, dx, y, draw);
+      fx::NoiseCursor<decltype(draw)> cursor(y, draw);
+      for (int i = 0; i < 64; i++) {
+        same = same && row[i] == cursor.at(2.5f + float(i) * dx);
+        bounded = bounded && row[i] >= 0 && row[i] < 1;
+        gentle = gentle && (i == 0 || dx > 0.2f || std::fabs(row[i] - row[i - 1]) < 0.3f);
+      }
+    }
+  }
+  check(same, "noise: a row at once and the cursor, the same floats");
+  check(bounded && gentle, "noise: between its draws, without a jump from a value to the next");
+  float at_points[4];
+  fx::noise_row(at_points, 4, 5, 1, 9, draw);
+  check(at_points[0] == draw(5, 9) && at_points[3] == draw(8, 9), "noise: at a point of the grid, its draw");
+  fx::NoiseCursor<decltype(draw)> below(-1.5f, draw);
+  const float before = below.at(-2.5f), back = below.at(-7.25f);
+  check(before >= 0 && before < 1 && back >= 0 && back < 1, "noise: the cursor below 0, and back");
+
+  bool bytes = true, comes_back = true, close = true;
+  for (int kind = 0; kind < 4; kind++)
+    for (int i = 0; i < 300; i++) {
+      const float x = float(i) * 0.37f - 20, y = float(i) * 0.11f + float(kind);
+      const int v = fx::lattice_noise(kind, x, y);
+      bytes = bytes && v >= 0 && v <= 255;
+      comes_back = comes_back && v == fx::lattice_noise(kind, x + 64, y) && v == fx::lattice_noise(kind, x, y + 64);
+    }
+  check(bytes && comes_back, "lattice noise: bytes, the same 64 points further");
+  check(fx::lattice_noise(3, 12, 30) == fx::LatticeRow(3, 30)[12], "lattice noise: at a point, its byte");
+  const fx::LatticeColumns<40> columns(5, 2.4f);
+  uint8_t out[40];
+  columns.row(out, 2, 7.3f);
+  for (int x = 0; x < 40; x++)
+    close = close && std::abs(int(out[x]) - fx::lattice_noise(2, float(x) / 5 + 2.4f, 7.3f)) <= 2;
+  check(close, "lattice noise: all the columns at once, as one place after the other");
+}
+
 int main() {
+  test_noise();
   test_fx_shared();
   test_pen();
   test_drawing();

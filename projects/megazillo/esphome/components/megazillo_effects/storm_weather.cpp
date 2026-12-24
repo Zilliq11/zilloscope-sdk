@@ -15,33 +15,6 @@ using namespace zilloscope;
 
 namespace {
 
-// ======================= the lattice of the noise =======================
-
-struct Lattice {
-  uint8_t at[64 * 64];
-};
-constexpr Lattice make_lattice() {
-  Lattice lattice{};
-  for (uint32_t i = 0; i < 64 * 64; i++) {
-    uint32_t h = (i + 1) * 0x9e3779b1u;
-    h = (h ^ (h >> 15)) * 0x85ebca6bu;
-    h = (h ^ (h >> 13)) * 0xc2b2ae35u;
-    lattice.at[i] = uint8_t(h ^ (h >> 16));
-  }
-  return lattice;
-}
-constexpr Lattice kLattice = make_lattice();
-
-// The row y of a noise, read at any x.
-struct LatticeRow {
-  const uint8_t *points;
-  int shift;
-  LatticeRow(int kind, int y) : points(kLattice.at + ((y + 29 * kind) & 63) * 64), shift(17 * kind) {}
-  int operator[](int x) const { return points[(x + shift) & 63]; }
-};
-
-int smooth(float t) { return std::min(255, int(fx::smoothstep(t) * 256)); }  // in 256ths
-
 // ======================= the lightning =======================
 
 // The light of a strike, step after step.
@@ -90,44 +63,6 @@ struct Bolt {
 };
 
 }  // namespace
-
-// ======================= a smooth noise =======================
-
-int noise(int kind, float x, float y) {
-  const float left = fx::floor(x), above = fx::floor(y);
-  const int i = int(left), u = smooth(x - left), v = smooth(y - above);
-  const LatticeRow top(kind, int(above)), under(kind, int(above) + 1);
-  const int a = top[i] * 256 + (top[i + 1] - top[i]) * u, b = under[i] * 256 + (under[i + 1] - under[i]) * u;
-  return (a * 256 + (b - a) * v) >> 16;
-}
-
-NoiseColumns::NoiseColumns(float wide, float from) {
-  const float step = 1 / wide;
-  first_ = int(fx::floor(from));
-  from -= float(first_);
-  for (int x = 0; x < kWidth; x++) {
-    const float at = float(x) * step + from;
-    const int point = int(at);
-    point_[x] = uint8_t(point);
-    part_[x] = uint8_t(smooth(at - float(point)));
-  }
-}
-
-void NoiseColumns::row(uint8_t *out, int kind, float y) const {
-  const float above = fx::floor(y);
-  const int v = smooth(y - above);
-  const LatticeRow top(kind, int(above)), under(kind, int(above) + 1);
-  int points[kPoints];
-  const int count = point_[kWidth - 1] + 2;
-  for (int i = 0; i < count; i++) {
-    const int a = top[first_ + i];
-    points[i] = a * 256 + (under[first_ + i] - a) * v;
-  }
-  for (int x = 0; x < kWidth; x++) {
-    const int *point = points + point_[x];
-    out[x] = uint8_t((point[0] * 256 + (point[1] - point[0]) * part_[x]) >> 16);
-  }
-}
 
 // ======================= the lightning =======================
 

@@ -291,7 +291,7 @@ void Sea::draw_wave_(Pen &pen, int wave, int at, bool lit) const {
       const int deep = (line + 1 - tops[x]) >> 4;
       int kind = glint[x] > kShines ? GLINT : PLAIN;
       if (deep >= kFoamFrom && deep < kFoamTo && tops[x] - tops[x + 2] > kSteep &&
-          noise(17, float(x) / 3 + float(at) * 0.05f, float(wave * 9) + depth_of(deep)) > kFoams)
+          lattice_noise(17, float(x) / 3 + float(at) * 0.05f, float(wave * 9) + depth_of(deep)) > kFoams)
         kind = FOAM;
       Pen::write(q, water.of[kind][deep]);
     }

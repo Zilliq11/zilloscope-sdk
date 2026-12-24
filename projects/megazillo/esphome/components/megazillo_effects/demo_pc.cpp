@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdlib>
 
+#include "../zilloscope_fx/noise.h"
 #include "cycles.h"
 
 namespace megazillo {
@@ -23,26 +24,8 @@ float grain(int x, int y, uint32_t kind) { return float(hash32(90 + kind, uint32
 // at x / wide + shift of the grid, the row at y. The draws are taken once per cell, not once per pixel.
 template<int kLength>
 void noise_row(float (&row)[kLength], float wide, float shift, float y, int cells, uint32_t kind) {
-  const int top = pen::floor(y);
-  const float down = fx::smoothstep(y - float(top));
-  const auto at = [&](int cell) {
-    const float a = grain(cell % cells, top % cells, kind), b = grain(cell % cells, (top + 1) % cells, kind);
-    return a * (1 - down) + b * down;
-  };
-  const float step = 1 / wide;
-  int cell = -1;
-  float left = 0, right = 0;
-  for (int x = 0; x < kLength; x++) {
-    const float place = float(x) * step + shift;
-    const int here = int(place);
-    if (here != cell) {
-      left = here == cell + 1 && cell >= 0 ? right : at(here);
-      right = at(here + 1);
-      cell = here;
-    }
-    const float across = fx::smoothstep(place - float(here));
-    row[x] = left * (1 - across) + right * across;
-  }
+  fx::noise_row(row, kLength, shift, 1 / wide, y,
+                [=](int column, int line) { return grain(column % cells, line % cells, kind); });
 }
 
 // x to the power 1.9, from 0 to 1, for the land: flat below, steep above. x squared over its tenth root, found by

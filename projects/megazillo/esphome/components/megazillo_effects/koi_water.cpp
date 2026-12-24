@@ -6,6 +6,7 @@
 #include <cstring>
 
 #include "../zilloscope_fx/fx.h"
+#include "../zilloscope_fx/noise.h"
 #include "cycles.h"
 #include "pen.h"
 
@@ -36,21 +37,7 @@ Color toward(Color a, Rgb b, float k) {
 }  // namespace
 
 void noise_row(float *out, int count, float x, float dx, float y, uint32_t kind) {
-  const int row = int(y);
-  const float down = fx::smoothstep(y - float(row));
-  const auto edge = [&](int column) {
-    const float above = grain(column, row, kind), below = grain(column, row + 1, kind);
-    return above + (below - above) * down;
-  };
-  int column = int(x);
-  float left = edge(column), right = edge(column + 1);
-  for (int i = 0; i < count;) {
-    // A loop for each column: with a test in a single loop, GCC works out an edge for every value
-    for (float at; i < count && int(at = x + float(i) * dx) == column; i++)
-      out[i] = left + (right - left) * fx::smoothstep(at - float(column));
-    left = right;
-    right = edge(++column + 1);
-  }
+  fx::noise_row(out, count, x, dx, y, [kind](int column, int row) { return grain(column, row, kind); });
 }
 
 Rgb under_water(Rgb c, const Season &season) { return pen::mixed(c, season.water, kTint); }

@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstring>
 
+#include "../zilloscope_fx/noise.h"
 #include "cycles.h"
 #include "pen.h"
 #include "tiny_racers_art.h"
@@ -49,29 +50,13 @@ float noise(int x, int y, uint32_t sort = 0) {
 
 // Noise that goes smoothly from a cell to the next, along a row: the cells it is between are kept from a pixel to the
 // next.
-class Field {
+struct Draw {
+  uint32_t sort;
+  float operator()(int x, int y) const { return noise(x, y, sort); }
+};
+class Field : public fx::NoiseCursor<Draw> {
  public:
-  Field(float y, uint32_t sort) : sort_(sort), row_(pen::floor(y)), down_(fx::smoothstep(y - float(row_))) {}
-  float at(float x) {
-    const int cell = pen::floor(x);
-    if (cell != cell_ || !begun_) {
-      left_ = begun_ && cell == cell_ + 1 ? right_ : corner_(cell);
-      right_ = corner_(cell + 1);
-      cell_ = cell;
-      begun_ = true;
-    }
-    return left_ + (right_ - left_) * fx::smoothstep(x - float(cell));
-  }
-
- private:
-  float corner_(int cell) const {
-    const float top = noise(cell, row_, sort_);
-    return top + (noise(cell, row_ + 1, sort_) - top) * down_;
-  }
-  uint32_t sort_;
-  int row_, cell_{0};
-  bool begun_{false};
-  float down_, left_{0}, right_{0};
+  Field(float y, uint32_t sort) : fx::NoiseCursor<Draw>(y, Draw{sort}) {}
 };
 float soft(float x, float y, uint32_t sort) { return Field(y, sort).at(x); }
 

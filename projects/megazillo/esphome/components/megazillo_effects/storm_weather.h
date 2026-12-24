@@ -3,6 +3,7 @@
 // the rain. Everything follows from the seed, the number of the round and the step in it.
 #include <cstdint>
 
+#include "../zilloscope_fx/noise.h"
 #include "../zilloscope_gfx/color.h"
 #include "../zilloscope_gfx/rng.h"
 
@@ -19,25 +20,11 @@ constexpr int part(float k) { return int(k * 256); }  // of a colour, in 256ths
 
 // ======================= a smooth noise =======================
 
-// Random bytes on a lattice, 0 to 255, joined smoothly. It comes back after 64 points, farther than any of its uses
-// goes. `kind`: another noise for each number, all from the same lattice.
-int noise(int kind, float x, float y);
-
-// The same for all the columns of the display at once, row by row: where each column falls between two points is worked
-// out here, once.
-class NoiseColumns {
- public:
-  // The column x is at x / wide + from. `wide` is 3 at least.
-  explicit NoiseColumns(float wide, float from = 0);
-  // The noise of each column, at the row y of the lattice.
-  void row(uint8_t *out, int kind, float y) const;
-
- private:
-  static constexpr int kPoints = kWidth / 3 + 3;
-  int first_;                // the point of the lattice on the left of the column 0
-  uint8_t point_[kWidth];    // from that one, the one on the left of each column
-  uint8_t part_[kWidth];     // and how much of the next one it takes, in 256ths
-};
+// The core's noise in whole numbers (zilloscope_fx/noise.h): random bytes on a lattice, 0 to 255, joined smoothly. It
+// comes back after 64 points, farther than any of its uses goes. lattice_noise(kind, x, y) at one place; NoiseColumns
+// for all the columns of the display at once, row by row.
+using zilloscope::fx::lattice_noise;
+using NoiseColumns = zilloscope::fx::LatticeColumns<kWidth>;
 
 // ======================= the lightning =======================
 

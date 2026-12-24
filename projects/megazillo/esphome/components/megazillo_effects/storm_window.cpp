@@ -208,7 +208,7 @@ struct Window::Runner {
   float x0, y, r;
   uint32_t hash;
   // Its way is not straight.
-  float x(float at) const { return x0 + 4.8f * (float(noise(8, at / 8, float(hash % 97))) / 255 - 0.5f); }
+  float x(float at) const { return x0 + 4.8f * (float(lattice_noise(8, at / 8, float(hash % 97))) / 255 - 0.5f); }
 };
 
 Window::Runner Window::runner_(int index, int at) const {
@@ -279,7 +279,7 @@ void Window::draw_city_(Pen &pen, const Flash &flash) const {
   if (!flash.bolt() || flash.age >= kSeen)
     return;
   for (int y = 0; y < kTall; y++) {
-    const float bend = float(noise(9, float(y) / 7, float(flash.strike.id % 90))) / 255;
+    const float bend = float(lattice_noise(9, float(y) / 7, float(flash.strike.id % 90))) / 255;
     const int x = pen::round(float(flash.strike.x) + 5 * bend - 2 + float(y) * 0.1f);
     for (int u = -kHalf; u <= kHalf; u++)
       pen.add(x + u, y, kBoltBehind, part(flash.light * (1 - float(std::abs(u)) / (kHalf + 1)) * 0.8f));
