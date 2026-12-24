@@ -187,6 +187,21 @@ In order of what to try first. Most keep the pixels identical (an optimisation o
    rows). What does not depend on the band is worked out once, before them. The tables that are read all along a frame go
    in blocks of less than 16 KB, which `new` takes from the internal memory. The PSRAM lines of a frame of `koi`, by a
    model of the cache: 5,300 to 10,200 before, by the hour, 3,900 now at any hour.
+14. **A city from the sky, at a zoom that moves** (Megazillo's `getaway`): no picture of it, which would take 2 MB,
+   and nothing prepared at a zoom, since it changes at every step.
+   - *The ground*: the streets go along the axes, so what a pixel shows follows from its column and from its row. Each
+     is looked at once a frame; the few kinds of rows give a line of the display each; a pixel is then a byte of that
+     line, a grain and a shadow, read in one table of colours.
+   - *What leans*: along a line parallel to the foot of a wall, the height and the scale are the same: one division a
+     line, then whole numbers. The roofs go by spans of one material. The ground under a roof is not drawn: a mask of
+     bits, filled before it, tells which.
+   - *What is thinner than a pixel* (road markings, the storeys of a wall, an edge, a joint) blinks when the zoom
+     moves, if a pixel shows what is at its middle. It keeps its part of the pixel instead, worked out once a line, or
+     at the two ends of a span, never for each pixel.
+   - *What is only read now and then* (the plan of a city, of a way: 56 KB, twice) is one block with its arrays
+     inside, and goes to the PSRAM; as several lists of less than 16 KB each, it took 60 KB more of the internal
+     memory, which the Wi-Fi and the panels' driver need. What is read for each pixel stays in blocks of less than 16
+     KB.
 
 ### Worked example: Megazillo's lava lamp
 

@@ -129,6 +129,9 @@ EFFECT_ICONS = {
     "koi": "mdi:spa",
     "orrery": "mdi:orbit",
     "orrery_orbit": "mdi:earth",
+    "getaway": "mdi:car-sports",
+    "getaway_night": "mdi:police-badge",
+    "getaway_dynamic": "mdi:helicopter",
 }
 
 

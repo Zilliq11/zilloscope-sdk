@@ -268,3 +268,6 @@ zilloscope_effects:
   - koi: { name: koi }                   # carps in a pond, a day in 86 s, dawn to lanterns, another season each day
   - orrery: { name: orrery }             # the Solar System, from body to body: the Sun, nine planets, their moons
   - orrery: { name: orrery_orbit, style: orbit }                 # low over each planet, from sunrise to its night
+  - getaway: { name: getaway }           # a stolen car, the police, a helicopter: a city from the sky, three districts
+  - getaway: { name: getaway_night, time: night }                # street lamps, headlights, lit windows, blue and red
+  - getaway: { name: getaway_dynamic, time: cycling, zoom_level: dynamic }  # higher with the speed, a day goes by

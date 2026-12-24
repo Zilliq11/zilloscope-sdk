@@ -79,6 +79,8 @@ constexpr int letter(char c) {
       return 011244;
     case '%':
       return 051245;
+    case '$':
+      return 036236;
     default:
       return 0;
   }
