@@ -56,37 +56,46 @@ below):
 
 The fire's max is its first frame: a stepped simulation that replays its last seconds when it starts.
 
-The 24 types added in December 2026 (and warp's `ludicrous`), **in the display's loop**, measured on 2026-12-24: the
+The 26 types added in December 2026 (and warp's `ludicrous`), **in the display's loop**, measured on 2026-12-24: the
 average over the whole run, the worst average of a 10 s window for the last ones measured, and the longest render, their
-first 10 s left out (they hold the first frame, which builds the tables). No step late, but for `koi` and `orrery`.
+first 10 s left out (they hold the first frame, which builds the tables). No step late there.
 
 | Effect | avg | worst 10 s | max |  | Effect | avg | worst 10 s | max |
 |---|---|---|---|---|---|---|---|---|
-| koi (night, summer) | 14.5 ms | 15.4 ms | 24.6 ms |  | crossing | 4.2 ms |  | 5.4 ms |
-| koi | 12.4 ms | 14.2 ms | 16.4 ms |  | shooter (shadows) | 4.1 ms |  | 6.7 ms |
-| speedster (pipe) | 9.2 ms |  | 13.4 ms |  | lightbikes | 3.9 ms |  | 5.4 ms |
-| orrery (low orbit) | 9.0 ms | 12.4 ms | 14.9 ms |  | racer | 3.1 to 3.8 ms |  | 5.2 ms |
-| lightbikes (arena) | 8.2 ms |  | 11.8 ms |  | warp (ludicrous) | 3.7 ms |  | 9.1 ms |
-| orrery | 7.8 ms | 14.8 ms | 17.2 ms |  | blocks | 3.6 ms |  | 6.9 ms |
-| tiny_racers | 7.0 ms |  | 12.4 ms |  | speedster (course) | 3.5 ms |  | 5.5 ms |
-| storm | 6.7 ms | 7.4 ms | 9.8 ms |  | marble_run | 2.2 to 3.4 ms |  | 4.0 ms |
-| lightbikes (behind) | 6.7 ms |  | 9.3 ms |  | fireworks | 2.9 to 3.4 ms |  | 5.9 ms |
-| bombers (dark) | 6.6 ms |  | 10.2 ms |  | gold_runner | 2.7 to 3.3 ms |  | 4.6 ms |
-| demo (PC) | 5.8 ms | 11.7 ms (the first 10 s) | 9.5 ms |  | vu_meter | 2.7 to 3.2 ms | 3.4 ms | 4.5 ms |
-| train | 4.7 to 5.7 ms |  | 6.5 ms |  | rescue | 2.9 ms | 4.6 ms | 6.1 ms |
-| dungeon | 5.3 ms |  | 6.5 ms |  | demo | 2.6 ms | 3.8 ms | 5.7 ms |
-| demons | 5.0 ms |  | 6.9 ms |  | shooter | 2.4 ms |  | 4.6 ms |
-| muncher | 4.9 ms |  | 6.3 ms |  | screensavers | 2.2 ms |  | 3.2 ms |
-| artillery | 4.5 ms |  | 6.8 ms |  | bombers | 1.8 ms |  | 4.5 ms |
+| orrery (low orbit, the Earth) | 12.2 ms | 12.4 ms | 14.5 ms |  | artillery | 4.5 ms |  | 6.8 ms |
+| koi (night, summer) | 11.4 ms | 12.1 ms | 15.4 ms |  | fretboard | 4.3 ms | 5.4 ms | 7.0 ms |
+| getaway (night) | 11.2 ms | 11.8 ms | 14.2 ms |  | crossing | 4.2 ms |  | 5.4 ms |
+| getaway (night, zoom 0.5) | 10.7 ms | 11.5 ms | 13.9 ms |  | shooter (shadows) | 4.1 ms |  | 6.7 ms |
+| koi | 10.3 ms | 11.4 ms | 13.1 ms |  | lightbikes | 3.9 ms |  | 5.4 ms |
+| getaway (dynamic, a day) | 10.2 ms | 12.0 ms | 14.6 ms |  | racer | 3.1 to 3.8 ms |  | 5.2 ms |
+| speedster (pipe) | 9.2 ms |  | 13.4 ms |  | warp (ludicrous) | 3.7 ms |  | 9.1 ms |
+| orrery (low orbit) | 8.8 ms | 9.6 ms | 12.5 ms |  | blocks | 3.6 ms |  | 6.9 ms |
+| lightbikes (arena) | 8.2 ms |  | 11.8 ms |  | speedster (course) | 3.5 ms |  | 5.5 ms |
+| getaway | 7.2 ms | 7.9 ms | 10.6 ms |  | marble_run | 2.2 to 3.4 ms |  | 4.0 ms |
+| tiny_racers | 7.0 ms |  | 12.4 ms |  | fireworks | 2.9 to 3.4 ms |  | 5.9 ms |
+| storm | 6.7 ms | 7.4 ms | 9.8 ms |  | fretboard (horizontal) | 3.4 ms | 4.6 ms | 6.2 ms |
+| lightbikes (behind) | 6.7 ms |  | 9.3 ms |  | gold_runner | 2.7 to 3.3 ms |  | 4.6 ms |
+| bombers (dark) | 6.6 ms |  | 10.2 ms |  | vu_meter | 2.7 to 3.2 ms | 3.4 ms | 4.5 ms |
+| orrery | 6.3 ms | 7.7 ms | 12.6 ms |  | rescue | 2.9 ms | 4.6 ms | 6.1 ms |
+| demo (PC) | 5.8 ms | 11.7 ms (the first 10 s) | 9.5 ms |  | demo | 2.6 ms | 3.8 ms | 5.7 ms |
+| train | 4.7 to 5.7 ms |  | 6.5 ms |  | shooter | 2.4 ms |  | 4.6 ms |
+| dungeon | 5.3 ms |  | 6.5 ms |  | screensavers | 2.2 ms |  | 3.2 ms |
+| demons | 5.0 ms |  | 6.9 ms |  | bombers | 1.8 ms |  | 4.5 ms |
+| muncher | 4.9 ms |  | 6.3 ms |  |  |  |  |  |
 
-`koi` was over the budget: its night in summer missed 50 steps out of 2 683. It has been made lighter since (items 10 and
-13 below, and the loops of the first stage), to measure again. An estimate, from the instructions counted and these times:
-10.5 ms on a summer night, 11.4 under its shower, 8 by day. `orrery` missed 20 out of 5 146, all in one passage of its
-journey (14.8 ms over 10 s): by the instructions counted, Mercury, with the Sun filling most of the display behind it.
-Lighter since, to measure again: the heaviest step found in 200 journeys went from 2.9 to 1.5 million instructions
-(item 11).
-The first frame of `koi` and of `orrery` in low orbit takes 78 and 124 ms: their tables are built then (`koi` now spreads
-this over its first three steps).
+`koi` and `orrery` were over the budget at first: a summer night of the pond took 14.5 ms and missed 50 steps out of
+2 683; one stop of the journey, Mercury with the Sun filling most of the display behind it, took 14.8 ms over 10 s and
+missed 20. Both were made lighter at identical pixels (items 10, 11 and 13 below, and the loops of the first stage).
+The heaviest left: the Earth in low orbit, and the city of `getaway` by night, which miss no step.
+The first frame of `orrery` in low orbit takes 125 to 163 ms and makes 3 or 4 steps late: its tables are built then. That
+of `koi` took 78 ms, 29 now that it spreads this over its first three steps.
+
+What an effect keeps in the internal memory counts too: it stays there when the display goes to another mode, until
+another effect starts. With `getaway`, 25 KB are left free, 11 KB in one piece (78 KB before any effect); an HTTPS
+connection, which this display does not make, asks for a buffer of 16 KB in one piece (not tried).
+
+An estimate from the instructions counted is not a measurement: right within 1 ms for `koi`, `orrery` and `fretboard`,
+it said 7.3 ms for `getaway` by night, which takes 11.2.
 
 A port from a smaller display is **redrawn for its size**, not scaled: the Zillominee's effects, in floats and often
 supersampled, would take 12 to 50 ms each at 192 x 64.
