@@ -88,10 +88,6 @@ class Turn {
   Point row_[3];
 };
 
-// The angle of a point seen from the origin, on the sine table's scale, for x >= 0: from -64, straight up, to 64. An
-// arc tangent by a polynomial, for what is made ahead.
-float angle_of(float y, float x);
-
 // ======================= polygons =======================
 
 // A corner in 256ths of a pixel.

@@ -300,7 +300,7 @@ void HomeStyle::make_ball_(int row) {
     while (band < 7 && y >= fx::isin(-48 + band * 16))
       band++;
     const float light = (z * 0.7f - a * 0.45f - b * 0.55f - kDarkest) / kLightRange;
-    ball.round[row][i] = int8_t(std::clamp(pen::round(angle_of(x, z) * 2), -128, 127));
+    ball.round[row][i] = int8_t(std::clamp(pen::round(fx::angle_of(z, x) * 2), -128, 127));
     ball.light[row][i] = uint8_t(std::clamp(pen::round(light * 127), 0, 127) | (band & 1) << 7);
   }
 }

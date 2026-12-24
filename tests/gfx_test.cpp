@@ -576,6 +576,16 @@ void test_fx_shared() {
   }
   check(worst < 0.27f, "turn_of: within a quarter of a table step all the way round: " + std::to_string(worst));
 
+  check(fx::angle_of(1, 0) == 0 && fx::angle_of(0, 1) == 64 && fx::angle_of(-1, 0) == 128 && fx::angle_of(0, -1) == -64 &&
+            fx::angle_of(0, 0) == 0 && fx::angle_of(5, -5) < -31.99f && fx::angle_of(5, -5) > -32.01f,
+        "angle_of: the axes, a diagonal below, the null vector");
+  float finest = 0;
+  for (int a = -1799; a < 1800; a++) {
+    const float angle = float(a) * 0.1f * 3.14159265f / 180, x = std::cos(angle) * 40, y = std::sin(angle) * 40;
+    finest = std::max(finest, std::fabs(fx::angle_of(x, y) - float(a) * 256 / 3600));
+  }
+  check(finest < 0.002f, "angle_of: within two thousandths of a table step all the way round: " + std::to_string(finest));
+
   check(fx::bounce(0, 10) == 0 && fx::bounce(4, 10) == 4 && fx::bounce(10, 10) == 10 && fx::bounce(13, 10) == 7 &&
             fx::bounce(20, 10) == 0 && fx::bounce(-3, 10) == 3 && fx::bounce(24, 10) == 4,
         "bounce: there and back, before 0 too");

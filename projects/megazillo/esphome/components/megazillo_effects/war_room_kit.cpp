@@ -10,19 +10,6 @@ namespace war_room {
 
 using namespace zilloscope;
 
-float direction(int x, int y) {
-  if (x == 0 && y == 0)
-    return 0;
-  const float ax = float(std::abs(x)), ay = float(std::abs(y));
-  const float q = std::min(ax, ay) / std::max(ax, ay);
-  float a = q * (0.9953545f + q * q * (-0.2887679f + q * q * 0.0793392f)) * fx::kUnits;  // an arctangent, to 0.05 degree
-  if (ay > ax)
-    a = 64 - a;
-  if (x < 0)
-    a = 128 - a;
-  return y < 0 ? 256 - a : a;
-}
-
 void Cloud::draw(Pen &pen, float s, int ground, uint32_t seed, const Rgb *colors) {
   constexpr float kX = 96;
   int count = 0;

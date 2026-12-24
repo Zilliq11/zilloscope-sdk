@@ -125,7 +125,7 @@ View::View() : stones_(new Stones), windows_(new Windows), tables_(new Tables) {
   for (int i = 0; i < 256; i++)
     tables_->sine[i] = int8_t(fx::round_js(127 * fx::isin(i)));
   for (int column = 0; column < kColumns; column++)
-    bearings_[column] = uint16_t(int(direction(kFocal, float(column) - kCentre) * 256));
+    bearings_[column] = uint16_t(int(fx::angle_of(kFocal, float(column) - kCentre) * 256));
   for (int i = 0; i < 32 * 32; i++)
     ashes_[i] = uint8_t(hash32(uint32_t(i & 31), uint32_t(i >> 5), 3) % 16);
   std::fill(leds_at_, leds_at_ + Stones::kSide, -1);

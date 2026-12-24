@@ -16,9 +16,6 @@ inline float ease(float t, float tau) { return 1 - decay(t / tau); }
 
 inline float unit01(float v) { return std::clamp(v, 0.0f, 1.0f); }
 
-// The angle of a vector, 256 a turn, clockwise from the right (y goes down): at start() only.
-float direction(int x, int y);
-
 inline void write(zilloscope::fx::Fb &fb, int x, int y, const char *text, zilloscope::Rgb c, int scale = 1) {
   fb.text(float(x), float(y), text, c.r, c.g, c.b, scale, scale);
 }

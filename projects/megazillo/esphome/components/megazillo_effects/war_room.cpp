@@ -88,7 +88,7 @@ void WarRoomEffect::start(Canvas &, Rng &rng) {
       const int at = (y + kRadar) * kSide + x + kRadar, square = x * x + y * y;
       if (square > kRadar * kRadar)
         continue;
-      angles_[at] = uint8_t(fx::round_js(direction(x, y)) & 255);
+      angles_[at] = uint8_t(fx::round_js(fx::angle_of(float(x), float(y))) & 255);
       const float away = std::sqrt(float(square));
       const bool line = x == 0 || y == 0 || std::fabs(away - 27.5f) < 0.6f || std::fabs(away - 14) < 0.5f;
       kinds_[at] = line ? 2 : 1;

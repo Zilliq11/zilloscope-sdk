@@ -82,7 +82,7 @@ void Film::start(uint32_t seed) {
   angles_.resize(size_t(kWidth) * kHeight);
   for (int y = 0; y < kHeight; y++)  // the beacon is above the display
     for (int x = 0; x < kWidth; x++)
-      angles_[size_t(y * kWidth + x)] = uint8_t(std::min(255, int(direction(x - kMiddle, y + 14) * 2)));
+      angles_[size_t(y * kWidth + x)] = uint8_t(std::min(255, int(fx::angle_of(float(x - kMiddle), float(y + 14)) * 2)));
 }
 
 // ======================= the openings =======================

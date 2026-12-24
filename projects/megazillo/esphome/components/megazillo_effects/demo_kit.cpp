@@ -90,17 +90,6 @@ Turn::Turn(float upright, float across, float sight) {
   row_[2] = {-su * ca, sa, cu * ca};
 }
 
-float angle_of(float y, float x) {
-  const float side = std::fabs(y), least = std::min(side, x), most = std::max(side, x);
-  if (!(most > 0))
-    return 0;
-  const float t = least / most, s = t * t;
-  float a = t * (0.9998660f + s * (-0.3302995f + s * (0.1801410f + s * (-0.0851330f + s * 0.0208351f)))) * fx::kUnits;
-  if (side > x)
-    a = kQuarter - a;
-  return y < 0 ? -a : a;
-}
-
 // ======================= letters =======================
 
 int letter_of(char sign) { return uint8_t(sign) < 128 ? kAlphabet.of[uint8_t(sign)] : -1; }

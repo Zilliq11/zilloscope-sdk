@@ -8,9 +8,6 @@
 namespace megazillo {
 namespace demons {
 
-// The direction of (x, y) in steps of the sine table (256 a turn), from -128 to 128, within a twentieth of a step.
-float direction(float x, float y);
-
 // The figure of his life in the bar changes its colour under these.
 inline constexpr int kWounded = 50, kDying = 25;
 

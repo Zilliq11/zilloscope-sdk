@@ -111,7 +111,7 @@ supersampled, would take 12 to 50 ms each at 192 x 64.
 | float division, `std::sqrt` | several to tens of cycles (no hardware divider) | a table of inverses or of distances; compare squared distances |
 | `double`, a literal without `f` (`0.5`) | computed in software | `0.5f`; never `double` in an effect |
 | `std::floor`, `std::fmod` | a call into newlib | `fx::floor` (the same float, no call) |
-| `std::sin`, `cos`, `exp`, `pow`, `atan2`, `log` | hundreds of cycles, and **not the same float** on the ESP32, the PC and WebAssembly | forbidden: the sine table, `fx::turn_of` (an arctangent), `fx::decay` (e^-x), a table written out |
+| `std::sin`, `cos`, `exp`, `pow`, `atan2`, `log` | hundreds of cycles, and **not the same float** on the ESP32, the PC and WebAssembly | forbidden: the sine table, `fx::turn_of` and `fx::angle_of` (the quick and the fine arctangent), `fx::decay` (e^-x), a table written out |
 | 64-bit division or modulo | a library call on a 32-bit CPU | once per frame, not per pixel |
 | a small helper in the inner loop, under `-Os` | a real function call | `hot.h` (below) |
 | `std::memcpy` of four bytes (the portable way to read a word) | a real call in ESP-IDF's builds, one instruction on the PC | `fx::load4`, `fx::store4` (below) |

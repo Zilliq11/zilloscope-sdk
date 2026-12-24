@@ -38,18 +38,6 @@ float scatter(Rng &rng, float wide) { return (float(fx::below(rng, 100)) / 100 -
 
 }  // namespace
 
-float direction(float x, float y) {
-  const float ax = std::fabs(x), ay = std::fabs(y), high = std::max(ax, ay);
-  if (high == 0)
-    return 0;
-  const float t = std::min(ax, ay) / high, q = t * t;
-  float a = t * (0.995354f + q * (-0.288679f + q * 0.079331f)) * fx::kUnits;
-  if (ay > ax)
-    a = 64 - a;
-  if (x < 0)
-    a = 128 - a;
-  return y < 0 ? -a : a;
-}
 
 bool Game::begin(uint32_t draw) {
   if (!level_.build(rng_of(draw, 1)))
@@ -82,7 +70,7 @@ bool Game::begin(uint32_t draw) {
   x_ = float(from.x) + 0.5f;
   y_ = float(from.y) + 0.5f;
   eye_ = ground(x_, y_) + kEye;
-  angle_ = direction(float(to.x) - float(from.x), float(to.y) - float(from.y));
+  angle_ = fx::angle_of(float(to.x) - float(from.x), float(to.y) - float(from.y));
   cos_ = fx::wave(angle_ + 64);
   sin_ = fx::wave(angle_);
   find_way_();
@@ -202,7 +190,7 @@ void Game::look_around_(int room_ahead) {
     if (!foe.seen)
       continue;
     const float dx = foe.x - x_, dy = foe.y - y_;
-    const float far = length(dx, dy), bearing = direction(dx, dy);
+    const float far = length(dx, dy), bearing = fx::angle_of(dx, dy);
     const float score = far + std::fabs(around(bearing - angle_)) * (1.5f / fx::kUnits);
     if (score < least) {
       least = score;
@@ -217,7 +205,7 @@ void Game::look_around_(int room_ahead) {
     const Level::Stop *stop = &level_.stop(goal_);
     if (square(float(stop->x) + 0.5f - x_, float(stop->y) + 0.5f - y_) <= 0.9f * 0.9f && goal_ + 1 < Level::kStops)
       stop++;
-    bearing_ = direction(float(stop->x) + 0.5f - x_, float(stop->y) + 0.5f - y_);
+    bearing_ = fx::angle_of(float(stop->x) + 0.5f - x_, float(stop->y) + 0.5f - y_);
   }
   turning_ = around(bearing_ - angle_);
   angle_ = around(angle_ + std::clamp(turning_ * 0.2f, -kTurnMost, kTurnMost));

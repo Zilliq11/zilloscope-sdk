@@ -18,20 +18,8 @@ struct Point {
   float x, y;
 };
 
-// The direction of (x, y) in steps of the sine table, -128 to 128 (256 a turn): an arctangent by a polynomial, within
-// 0.001 step, in plain floats.
-inline float direction(float x, float y) {
-  const float wide = std::fabs(x), high = std::fabs(y), most = wide > high ? wide : high;
-  if (!(most > 0))
-    return 0;
-  const float t = (wide > high ? high : wide) / most, q = t * t;
-  float a = t * (40.738205f + q * (-13.457612f + q * (7.339605f + q * (-3.468630f + q * 0.848898f))));
-  if (high > wide)
-    a = 64 - a;
-  if (x < 0)
-    a = 128 - a;
-  return y < 0 ? -a : a;
-}
+// The direction of (x, y) in steps of the sine table, -128 to 128 (256 a turn): the core's fine arctangent (fx.h).
+using zilloscope::fx::angle_of;
 // The same angle between -128 and 128.
 inline float half_turn(float a) { return a - 256 * zilloscope::fx::floor(a / 256 + 0.5f); }
 

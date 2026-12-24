@@ -186,7 +186,7 @@ void PcStyle::make_hole_(int row) {
   for (int i = 0; i < kHoleColumns; i++) {
     const float x = float(i) + 0.5f, depth = 2100 / std::max(3.0f, std::sqrt(x * x + y * y));
     const int level = std::clamp(pen::round(depth * kDepthUnit) - kNearest, 0, kDepths - 1);
-    q[i] = uint32_t(pen::round(angle_of(y, x) * 256)) << 16 | uint32_t(level);
+    q[i] = uint32_t(pen::round(fx::angle_of(x, y) * 256)) << 16 | uint32_t(level);
   }
 }
 
@@ -263,7 +263,7 @@ void PcStyle::make_halo_(int row) {
   for (int i = 0; i < kHaloColumns; i++) {
     const float x = float(i), far = std::sqrt(x * x * 0.36f + y * y);
     const float light = std::clamp(1.7f - far / 42, 0.15f, 1.7f);
-    q[i] = uint16_t((pen::round(angle_of(y, x) * 8) & 255) << 8 | pen::round(light * (255 / 1.7f)));
+    q[i] = uint16_t((pen::round(fx::angle_of(x, y) * 8) & 255) << 8 | pen::round(light * (255 / 1.7f)));
   }
 }
 

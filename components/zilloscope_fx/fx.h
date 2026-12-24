@@ -111,6 +111,20 @@ inline float turn_of(float x, float y) {
     turn = 128 - turn;
   return y < 0 ? 256 - turn : turn;
 }
+// The same direction from -128 to 128, negative for y < 0: the fine arctangent, a polynomial of five terms within
+// 0.001 step, for what steers a game or fills a table made ahead. 0 for the null vector.
+inline float angle_of(float x, float y) {
+  const float wide = std::fabs(x), high = std::fabs(y), most = wide > high ? wide : high;
+  if (!(most > 0))
+    return 0;
+  const float t = (wide > high ? high : wide) / most, q = t * t;
+  float a = t * (40.738205f + q * (-13.457612f + q * (7.339605f + q * (-3.468630f + q * 0.848898f))));
+  if (high > wide)
+    a = 64 - a;
+  if (x < 0)
+    a = 128 - a;
+  return y < 0 ? -a : a;
+}
 
 // Four bytes at once, at an address multiple of 4: one instruction on the ESP32. Not std::memcpy: ESP-IDF's stays a
 // real call there, even for four bytes.

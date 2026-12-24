@@ -143,7 +143,7 @@ void Circuit::draw_road_(Place place) {
     count_--;
   for (int i = 0; i < count_; i++) {
     const int next = wrap(i + 1), before = wrap(i - 1);
-    angle_[i] = direction(x_[next] - x_[before], y_[next] - y_[before]);
+    angle_[i] = angle_of(x_[next] - x_[before], y_[next] - y_[before]);
     ahead_x_[i] = fx::wave(angle_[i] + 64);
     ahead_y_[i] = fx::wave(angle_[i]);
   }
