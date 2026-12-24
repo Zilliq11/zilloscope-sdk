@@ -2,7 +2,7 @@
 import { statSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-import { clockShiftAt, labText, NO_CLOCK_SHIFT, type ClockShift, type Description, type Sensed } from '../shared/messages.js';
+import { argumentLines, clockShiftAt, NO_CLOCK_SHIFT, type ClockShift, type Description, type Sensed } from '../shared/messages.js';
 import { firmwareCrypto } from './crypto.js';
 import { parseEvents } from './events.js';
 import { SIM_MODULE } from './project.js';
@@ -193,16 +193,13 @@ export class Firmware {
 
   /* Test bench (sim/lab.h): false if refused (unknown slot or type) */
   lab(definition: import('../shared/messages.js').LabDefinition): boolean {
-    const text = labText(definition.params);
+    const text = argumentLines(definition.params);
     return (this.wasm.ccall('zs_lab', 'number', ['string', 'string', 'string', 'string'],
       [definition.kind, definition.name, definition.type, text]) as number) === 1;
   }
 
-  /* The arguments as "name=value" lines; a value's backslashes and line breaks escaped (sim.cpp, zs_service), so a
-     notification's text arrives whole, as on the device */
   service(name: string, args: Record<string, string>): boolean {
-    const escape = (value: string) => value.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/\r/g, '\\r');
-    const text = Object.entries(args).map(([k, v]) => `${k}=${escape(v)}`).join('\n');
+    const text = argumentLines(args);
     return (this.wasm.ccall('zs_service', 'number', ['string', 'string'], [name, text]) as number) === 1;
   }
 

@@ -214,8 +214,10 @@ export interface Sensed {
 }
 export const NO_SENSED: Sensed = { lux: 0, presence: false, acceleration: [0, 0, 0], sound_level: 0, taps: 0 };
 
-/* A test bench definition's options as sim/lab.h reads them: one key=value a line (a value's new lines become
-   spaces). The simulated device and the mirrors apply the same text. */
-export function labText(params: Record<string, string>): string {
-  return Object.entries(params).map(([key, value]) => `${key}=${value.replace(/\n/g, ' ')}`).join('\n');
+/* Names and values as the simulated device and the mirrors read them (sim/arguments.h): a "name=value" a line; a value's
+   backslashes and line breaks escaped, so that it arrives whole, as on the device (a notification's text, a list among a
+   mode's options). */
+export function argumentLines(values: Record<string, string>): string {
+  const escape = (value: string) => value.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/\r/g, '\\r');
+  return Object.entries(values).map(([name, value]) => `${name}=${escape(value)}`).join('\n');
 }
