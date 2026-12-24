@@ -229,8 +229,9 @@ An optimisation must leave **every pixel witness identical** (`tests/witness_tes
    Zillominee, which stays the reference).
 3. **Final check on the real device**, only with the user's explicit agreement (it means compiling and flashing the
    display): the real loop, with the LED output and the network.
-   - Add `effect_timing: true` to the `zilloscope:` block of the device's YAML, temporarily (or in a copy). The device
-     then logs every 10 s, at INFO, tag `zilloscope`:
+   - The measurement firmware: the project's `<p>-timing.yaml` when it has one (Megazillo: every effect in it, so that
+     compiling it also says whether everything fits in the flash); else `effect_timing: true` in the `zilloscope:`
+     block of the device's YAML, temporarily (or in a copy). The device then logs every 10 s, at INFO, tag `zilloscope`:
      `effect timing: <effect> renders <n> avg <us> us max <us> us steps late <late>/<ticks>` (the running effect's
      render time per step, and how many loop ticks had to catch up more than one step). It costs a clock read per
      step: for a measurement build only.
@@ -240,7 +241,7 @@ An optimisation must leave **every pixel witness identical** (`tests/witness_tes
      by ESPHome's native API (the key from the YAML's secrets), switches to the effects mode, runs each effect (all of
      the YAML's when none is given) for N seconds (30 by default), reads the `effect timing` lines, prints a table
      (avg, max, steps late), and puts the previous mode back.
-   - Then remove the option and flash the firmware **built from the last commit**: in a `git worktree` of `HEAD` when
+   - Then flash the display's own firmware (without the option) **built from the last commit**: in a `git worktree` of `HEAD` when
      the working tree has uncommitted changes (copy the device's `secrets.yaml` and `.env` into it, never print them,
      and any ignored `*.local.h` of the project's components), so that the fingerprint the card checks matches the
      deployed card module.

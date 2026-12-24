@@ -11,6 +11,8 @@ explicit request.
   per effect; the project's palette in `megazillo_effects/palette.h`.
 - YAML shared by the device and the simulator: `esphome/devices/megazillo.yaml`; hardware: `megazillo-waveshare.yaml`
   (secrets `wifi_ssid`, `wifi_password`, `megazillo_api_key`, never read).
+- Measurement firmware: `megazillo-timing.yaml`, which holds every effect; one that leaves `megazillo.yaml` goes there
+  (`tests/tools/test_timing.py`).
 - The names of the effects set their randomness: changing them changes their pictures.
 - Witness: `tools/run_tests.py` (see `README.md`); a difference with `megazillo-port.witness` is a regression, or a
   deliberate change: then `tools/run_tests.py --record-witness`.

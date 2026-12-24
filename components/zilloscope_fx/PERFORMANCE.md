@@ -199,7 +199,8 @@ types (the bench firmware catches the others: it builds the effects for the chip
    once before, for ESPHome to install its ESP-IDF.
 
 3. **On the display**, last, with the user's agreement (it means flashing it): a measurement build with
-   `effect_timing: true` in the `zilloscope:` block logs every 10 s the running effect's render times and the loop
+   `effect_timing: true` in the `zilloscope:` block (Megazillo has a file for it, `megazillo-timing.yaml`, with every
+   effect of the project) logs every 10 s the running effect's render times and the loop
    ticks that caught up steps; then
 
    ```bash

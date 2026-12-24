@@ -1,0 +1,22 @@
+# The measurement firmware of Megazillo, which holds every effect: the display's own firmware, with all the effects of
+# megazillo.yaml, plus those that the display does not have, listed below. A test (tests/tools/test_timing.py) checks that
+# no type of effect is missing. It serves twice:
+# - compiled, it says whether everything fits in the flash;
+# - flashed, only with the user's agreement, it logs the render times of what is shown every 10 s (`effect_timing`).
+#   Put the display's firmware back afterwards (megazillo-waveshare.yaml).
+#
+#   python3 tools/toolchain.py run esphome compile projects/megazillo/esphome/devices/megazillo-timing.yaml
+#   python3 tools/toolchain.py run esphome upload projects/megazillo/esphome/devices/megazillo-timing.yaml \
+#     --device megazillo.local
+#   python3 tools/measure_effects.py projects/megazillo/esphome/devices/megazillo-waveshare.yaml [effect ...]
+#
+# The times measured go in components/zilloscope_fx/PERFORMANCE.md.
+packages:
+  device: !include megazillo-waveshare.yaml
+
+zilloscope:
+  effect_timing: true
+
+# The effects that the display does not have; one that is taken out of megazillo.yaml comes here.
+zilloscope_effects:
+  - sweep: { name: sweep }  # a bar of light, the example of the developer guide
