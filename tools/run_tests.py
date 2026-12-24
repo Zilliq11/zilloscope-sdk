@@ -44,6 +44,8 @@ its vu meter (the needle, the peak, the lamps and the tape each in its time, no 
 takes its snapshot draws the same frames);
 its demo (every chapter of its two styles in turn, a chapter kept alone, any words or none in its scrollers, a frame
 drawn alone the same as the one played);
+the levels of its rescue (every gnome home in time, nobody inside the rock, in the air nor in the water, a job given
+once, every kind of job seen, a frame drawn alone the same as the one played);
 the core's contracts (tests/contracts_test.cpp: the text of a value by a format,
 tests/format/vectors.txt), natively and built to WebAssembly in build/wasm/ (Emscripten, run by Node); the pixel witnesses and the late mirror of each project (--record-witness rewrites the
 witnesses after a deliberate change). Then the add-on's Rust tests (cargo test in addon/: the relay, its web channel

@@ -264,3 +264,4 @@ zilloscope_effects:
   - vu_meter: { name: vu_meter_cassette, style: cassette }       # bars of light and a tape that stops in the silence
   - demo: { name: demo }                 # what home computers showed off with: copper bars, a scroller, a twister...
   - demo: { name: demo_pc, style: pc }   # then the PC: a tunnel, a flight over a land, a knot of metal, lamps
+  - rescue: { name: rescue }             # twenty gnomes go home through a cave: bridges, tunnels, bombs, four places

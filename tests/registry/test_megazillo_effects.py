@@ -165,5 +165,11 @@ class Demo(unittest.TestCase):
                                                            if not path.name.startswith("demons")))
 
 
+class Rescue(unittest.TestCase):
+    def test_sources(self):
+        rescue = registry.get(registry.KIND_EFFECT, "rescue")
+        self.assertEqual(sorted(rescue.sources), sorted(path.name for path in EFFECTS.glob("rescue*")))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -125,6 +125,7 @@ EFFECT_ICONS = {
     "vu_meter_cassette": "mdi:cassette",
     "demo": "mdi:desktop-classic",
     "demo_pc": "mdi:desktop-tower-monitor",
+    "rescue": "mdi:pickaxe",
 }
 
 

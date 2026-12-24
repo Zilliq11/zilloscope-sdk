@@ -416,6 +416,18 @@ _effect("demo", cv.Schema({
 }).add_extra(_chapter_of_its_style), sources=["demo_kit.cpp", "demo_kit.h", "demo_home.cpp", "demo_home.h",
                                               "demo_pc.cpp", "demo_pc.h", "demo_art.h"])
 
+# rescue: twenty gnomes who go home through a cave on three floors, by themselves, a level every 57 s: they walk straight
+# on and turn back at walls; the first who gets where the way is cut builds a bridge, digs a tunnel, a shaft or a ramp,
+# or lays a bomb, and another holds the others back. Everybody gets home.
+# place: tour (default: mine, garden, ice, works in turn) or one of them to stay in.
+# hud: how many are home, and brackets around who works or is ahead, true by default.
+# speed: pace of the whole scene, 1 = as designed.
+_effect("rescue", cv.Schema({
+    cv.Optional("place"): _tour("mine", "garden", "ice", "works"),
+    cv.Optional("hud"): cv.boolean,
+    cv.Optional("speed"): registry.SPEED,
+}), sources=["rescue_cave.cpp", "rescue_cave.h", "rescue_draws.h", "rescue_art.h"])
+
 # sweep: a bar of light sweeping across the display and back.
 # speed: pace of the sweep, 1 = one way and back in 4 s.
 _effect("sweep", cv.Schema({cv.Optional("speed"): registry.SPEED}))
