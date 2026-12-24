@@ -260,7 +260,7 @@ void LowOrbit::draw_rings_(Pen &pen, const Moment &now) const {
     for (int x = 0; x < kWidth; x++, o += 3) {
       const int at = below[x] + y * 16;
       if (uint32_t(at) < uint32_t(kWide))
-        Pen::blend(o, Rgb(uint8_t(color[at] >> 16), uint8_t(color[at] >> 8), uint8_t(color[at])), dense[at]);
+        Pen::blend(o, unpack(color[at]), dense[at]);
     }
   }
 }
@@ -288,9 +288,9 @@ template<bool kClouds> void LowOrbit::draw_globe_(Pen &pen, const Moment &now) c
       const Shine &shine = shine_[day + 256];
       if (edge > (kInside - 1) * 16 && air) {  // the air around the globe, on what is behind
         const uint32_t k = halo_[edge];
-        o[0] = uint8_t(fx::min(255u, o[0] + ((shine.halo >> 16) * k >> 8)));
+        o[0] = uint8_t(fx::min(255u, o[0] + ((shine.halo & 255) * k >> 8)));
         o[1] = uint8_t(fx::min(255u, o[1] + ((shine.halo >> 8 & 255) * k >> 8)));
-        o[2] = uint8_t(fx::min(255u, o[2] + ((shine.halo & 255) * k >> 8)));
+        o[2] = uint8_t(fx::min(255u, o[2] + ((shine.halo >> 16) * k >> 8)));
       }
       if (edge >= kInside * 16 + 8)
         continue;
@@ -305,7 +305,7 @@ template<bool kClouds> void LowOrbit::draw_globe_(Pen &pen, const Moment &now) c
       c.add(tones[above[right]], 16 * f - both);
       c.add(tones[below[left]], 16 * g - both);
       c.add(tones[below[right]], both);
-      uint32_t red = c.red_blue >> 24, green = c.green >> 8, blue = c.red_blue >> 8 & 255;
+      uint32_t red = c.red_blue >> 8 & 255, green = c.green >> 8, blue = c.red_blue >> 24;
 
       uint32_t cloud = 0;  // 0 to 256
       if (kClouds) {
@@ -346,9 +346,9 @@ template<bool kClouds> void LowOrbit::draw_globe_(Pen &pen, const Moment &now) c
       }
       if (edge && air) {
         const uint32_t k = rim_[edge];
-        red = (red * (256 - k) + (shine.rim >> 16) * k) >> 8;
+        red = (red * (256 - k) + (shine.rim & 255) * k) >> 8;
         green = (green * (256 - k) + (shine.rim >> 8 & 255) * k) >> 8;
-        blue = (blue * (256 - k) + (shine.rim & 255) * k) >> 8;
+        blue = (blue * (256 - k) + (shine.rim >> 16) * k) >> 8;
       }
       red = fx::min(red, 255u), green = fx::min(green, 255u), blue = fx::min(blue, 255u);
       if (edge > kInside * 16 - 8)

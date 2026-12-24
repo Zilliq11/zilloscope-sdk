@@ -59,7 +59,7 @@ class Journey {
   Spot spot_(Body body, uint64_t stop, float clock) const;
   void draw_orbits_(Pen &pen, const Moment &now, const View &view, const Spot (&spots)[kStops]) const;
   void draw_belt_(Pen &pen, const Moment &now, const View &view) const;
-  void draw_planet_(Pen &pen, const Moment &now, const View &view, Body body, const Spot &spot);
+  void draw_planet_(Pen &pen, const Moment &now, const View &view, Body body, const Spot &spot, const Span *hidden);
   void draw_moon_(Pen &pen, float x, float y, float r, zilloscope::Rgb color, const Light &light, float shown) const;
   void draw_marks_(Pen &pen, const Moment &now, float x, float y) const;
   void draw_figures_(Pen &pen, const Moment &now) const;

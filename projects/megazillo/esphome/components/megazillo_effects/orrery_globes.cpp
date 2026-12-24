@@ -95,6 +95,15 @@ Light light_from(float x, float y, float z) {
   return {x / length, y / length, z / length};
 }
 
+Span solid_row(float cx, float cy, float r, int y) {
+  const float dy = float(y) - cy, solid = r - 0.5f, inside = solid * solid - dy * dy;
+  if (!(solid > 0 && inside > 0))
+    return {kWidth, -1};
+  const float half = std::sqrt(inside);
+  return {int16_t(std::clamp(pen::ceil(cx - half), 0, kWidth)),
+          int16_t(std::clamp(pen::floor(cx + half), -1, kWidth - 1))};
+}
+
 // ======================= the tables of a sphere =======================
 
 Sphere::Sphere() {
@@ -118,6 +127,44 @@ float Sphere::arcsine(float s) const {
 }
 
 // ======================= noise =======================
+
+// A loop over points or pixels that is a function, and stays one: in the middle of a longer function, on the ESP32-S3,
+// its variables no longer fit in the registers, and every turn reads them again from the stack.
+#define PIXEL_LOOP __attribute__((noinline)) void
+
+namespace {
+
+// Adds an octave along a row: `line`, its points, the first one again at the end.
+PIXEL_LOOP add_octave(const int *line, uint32_t cells, uint32_t weight, const uint16_t *u, uint16_t *out, int count) {
+  const uint16_t *ease = kEase.at;
+  for (const uint16_t *end = out + count; out != end; out++) {
+    const uint32_t place = *u++ * cells;
+    const int *here = line + (place >> 16);
+    const int value = here[0] + ((here[1] - here[0]) * ease[place >> 8 & 255] >> 8);
+    *out = uint16_t(*out + (uint32_t(value) * weight >> 16));
+  }
+}
+
+// The same where v changes along the row, as long as it stays between two rows of the lattice; returns for how many
+// points.
+__attribute__((noinline)) int add_wavy_octave(const uint8_t *above, const uint8_t *below, uint32_t cells,
+                                              uint32_t weight, const uint32_t *v, const uint16_t *u, uint16_t *out,
+                                              int count) {
+  const uint32_t row = *v * cells / 2 >> 16;
+  const uint16_t *first = out;
+  for (const uint16_t *end = out + count; out != end; out++) {
+    const uint32_t y = *v++ * cells / 2;
+    if (y >> 16 != row)
+      break;
+    const uint32_t place = *u++ * cells, a = place >> 16, b = a + 1 == cells ? 0 : a + 1;
+    const int f = kEase.at[place >> 8 & 255], g = kEase.at[y >> 8 & 255];
+    const int top = above[a] * 256 + (above[b] - above[a]) * f, low = below[a] * 256 + (below[b] - below[a]) * f;
+    *out = uint16_t(*out + (uint32_t(top + ((low - top) * g >> 8)) * weight >> 16));
+  }
+  return int(out - first);
+}
+
+}  // namespace
 
 Painter::Weave &Painter::weave_(int cells, int seed, int octaves, int kept) {
   Weave &weave = weaves_[weaves_used_++];
@@ -170,13 +217,7 @@ void Painter::noise_(Weave &weave, uint32_t v, const uint16_t *u, uint16_t *out)
     for (int i = 0; i < cells; i++)  // the row between those of the lattice
       line_[i] = above[i] * (256 - g) + below[i] * g;
     line_[cells] = line_[0];
-    const uint32_t weight = octave.weight;
-    for (int x = 0; x < count_; x++) {
-      const uint32_t place = uint32_t(u[x]) * uint32_t(cells);
-      const int *here = line_ + (place >> 16);
-      const int value = here[0] + ((here[1] - here[0]) * kEase.at[place >> 8 & 255] >> 8);
-      out[x] = uint16_t(out[x] + (uint32_t(value) * weight >> 16));
-    }
+    add_octave(line_, uint32_t(cells), octave.weight, u, out, count_);
   }
 }
 
@@ -185,20 +226,11 @@ void Painter::wavy_noise_(Weave &weave, const uint32_t *v, const uint16_t *u, ui
   std::fill(out, out + count_, uint16_t(0));
   for (int o = 0; o < weave.count; o++) {
     Octave &octave = weave.octaves[o];
-    const int cells = octave.cells;
-    int row = -1;
-    const uint8_t *above = nullptr, *below = nullptr;
-    for (int x = 0; x < count_; x++) {
-      const uint32_t y = v[x] * uint32_t(cells) / 2, place = uint32_t(u[x]) * uint32_t(cells);
-      if (int(y >> 16) != row) {
-        row = int(y >> 16);
-        above = lattice_row_(octave, row);
-        below = lattice_row_(octave, row + 1);
-      }
-      const int a = int(place >> 16), b = a + 1 == cells ? 0 : a + 1;
-      const int f = kEase.at[place >> 8 & 255], g = kEase.at[y >> 8 & 255];
-      const int top = above[a] * 256 + (above[b] - above[a]) * f, low = below[a] * 256 + (below[b] - below[a]) * f;
-      out[x] = uint16_t(out[x] + (uint32_t(top + ((low - top) * g >> 8)) * octave.weight >> 16));
+    const uint32_t cells = uint32_t(octave.cells);
+    for (int x = 0; x < count_;) {
+      const int row = int(v[x] * cells / 2 >> 16);
+      const uint8_t *above = lattice_row_(octave, row), *below = lattice_row_(octave, row + 1);
+      x += add_wavy_octave(above, below, cells, octave.weight, v + x, u + x, out + x, count_ - x);
     }
   }
 }
@@ -440,6 +472,10 @@ void Painter::sample_mars_(uint32_t v) {
   // The volcanoes: where they are and their size
   constexpr float kVolcanoes[4][3] = {{0.13f, 0.4f, 0.03f}, {0.18f, 0.5f, 0.016f}, {0.165f, 0.46f, 0.016f},
                                       {0.2f, 0.46f, 0.016f}};
+  const bool volcanoes = std::any_of(std::begin(kVolcanoes), std::end(kVolcanoes), [&](const auto &volcano) {
+    const float dy = south - volcano[1];
+    return dy * dy < volcano[2] * volcano[2];
+  });
   for (int x = 0; x < count_; x++) {
     const float ground = float(n[x]) / kOne, east = float(u_[x]) / 65536;
     if (q > 0.86f + 0.32f * (ground - 0.5f)) {
@@ -459,13 +495,14 @@ void Painter::sample_mars_(uint32_t v) {
       else if (off < wide + 0.006f)
         shade = 0.95f;
     }
-    for (const auto &volcano : kVolcanoes) {
-      const float dx = (east - volcano[0]) * 2, dy = south - volcano[1], far = dx * dx + dy * dy;
-      if (far < volcano[2] * volcano[2]) {
-        const float d = std::sqrt(far) / volcano[2];
-        shade = d < 0.25f ? -0.7f : 1 - d + shade * d;
+    if (volcanoes)
+      for (const auto &volcano : kVolcanoes) {
+        const float dx = (east - volcano[0]) * 2, dy = south - volcano[1], far = dx * dx + dy * dy;
+        if (far < volcano[2] * volcano[2]) {
+          const float d = std::sqrt(far) / volcano[2];
+          shade = d < 0.25f ? -0.7f : 1 - d + shade * d;
+        }
       }
-    }
     const float level = std::clamp(shade / kMarsShade + kMarsFlat, 0.0f, float(kMarsShades - 1));
     set_(x, part_of(n[x], 0.1f, 1.25f) * 16, int(level * (65536.0f / (kMarsShades - 1))) + 1);
   }
@@ -557,7 +594,7 @@ void Painter::sample_earth_(uint32_t v) {
     shifted_[x] = uint16_t(u_[x] + wind + (m[x] * 1966 >> 12));  // 0.03 of a turn
   noise_(weaves_[4], v * 3 / 2, shifted_, m);
   for (int x = 0; x < count_; x++)
-    cloud_[x] = uint8_t(std::min(part_of(m[x], 0.565f, 7), int(0.94f * kOne)) * 255 >> 12);
+    sky_[x] = uint8_t(std::min(part_of(m[x], 0.565f, 7), int(0.94f * kOne)) * 255 >> 12);
 }
 
 // ======================= from what they are made of to a colour =======================
@@ -604,6 +641,7 @@ uint8_t Painter::tone_(const Matter &matter, int cover, int x, int y) const {
 
 void Painter::paint(int y, uint8_t *ground, uint8_t *clouds) {
   if (fine_) {
+    row_ = matter_, sky_ = cloud_;
     sample_(uint32_t(y) * 256);
     for (int x = 0; x < kWide; x++)
       ground[x] = tone_(matter_[x], 4, x, y);
@@ -615,12 +653,21 @@ void Painter::paint(int y, uint8_t *ground, uint8_t *clouds) {
   // Four samples to a point: two by two
   Matter *first = matter_ + kWide / 2;
   uint8_t *cloud = cloud_ + kWide / 2;
+  row_ = first, sky_ = cloud;
   sample_(uint32_t(y) * 1024 + 128);
-  std::copy(matter_, matter_ + count_, first);
-  std::copy(cloud_, cloud_ + count_, cloud);
+  row_ = matter_, sky_ = cloud_;
   sample_(uint32_t(y) * 1024 + 640);
   for (int x = 0; x < kSmallWide; x++) {
-    const Matter four[4] = {first[x * 2], first[x * 2 + 1], matter_[x * 2], matter_[x * 2 + 1]};
+    if (clouds)
+      clouds[x] = uint8_t((cloud[x * 2] + cloud[x * 2 + 1] + cloud_[x * 2] + cloud_[x * 2 + 1] + 2) / 4);
+    const Matter *up = first + x * 2, *low = matter_ + x * 2;
+    if (up[0].kind == up[1].kind && up[0].kind == low[0].kind && up[0].kind == low[1].kind) {  // the same ground
+      const Matter mean = {(up[0].a + up[1].a + low[0].a + low[1].a) / 4, (up[0].b + up[1].b + low[0].b + low[1].b) / 4,
+                           up[0].kind};
+      ground[x] = tone_(mean, mean.kind == GROUND ? 1 : 4, x, y);
+      continue;
+    }
+    const Matter four[4] = {up[0], up[1], low[0], low[1]};
     // The ground that most of them are; a land, or ice, even when it is only one of them: a coast
     int kind = GROUND, most = 0, cover = 0;
     for (const Matter &matter : four) {
@@ -641,8 +688,6 @@ void Painter::paint(int y, uint8_t *ground, uint8_t *clouds) {
     mean.a /= uint32_t(most);
     mean.b /= uint32_t(most);
     ground[x] = tone_(mean, std::max(cover, 1), x, y);
-    if (clouds)
-      clouds[x] = uint8_t((cloud[x * 2] + cloud[x * 2 + 1] + cloud_[x * 2] + cloud_[x * 2 + 1] + 2) / 4);
   }
 }
 
@@ -693,8 +738,8 @@ void Painter::paint_sun(int y, uint8_t *fire, uint8_t *boil) {
 // ======================= the colours of the maps =======================
 
 void Painter::take_sun_tones(uint32_t *tones) {
-  for (int i = 0; i < 256; i++) {
-    const float light = float(i - kFire) / kFire;
+  for (int i = 0; i < kSunTones; i++) {
+    const float light = float(std::clamp(i - kFireBase, 0, 255) - kFire) / kFire;
     tones[i] = pack(light < 0 ? pen::mixed(kSunFire.dark, kSunSpot, std::min(-light, 1.0f))
                               : mixed(kSunFire, std::min(light, 1.0f)));
   }
@@ -787,56 +832,221 @@ constexpr float kDetailFrom = 4.5f, kDetailTo = 6;  // the radius at which a glo
 constexpr float kFireFrom = 9, kFireTo = 13;        // the same for the Sun
 constexpr float kAir = 2.2f;                        // pixels of air around a globe
 
-// Calls row(y) for each row of a disc on the display, then dot(x, q) for its pixels: x from the middle, in 4096ths of
-// the radius, q its squared distance likewise, up to 4096. dot gives the colour; the edge of the disc is smooth. row
-// takes y as dot takes x.
-template<typename Row, typename Dot>
-void draw_disc(Pen &pen, float cx, float cy, float r, const Row &row, const Dot &dot) {
-  const float scale = 65536 / r, solid = r - 0.5f;
-  const int step = pen::round(scale), one = Sphere::kParts * 4;
+constexpr int kOneRadius = Sphere::kParts * 4;      // the radius of a disc, in the units of a strip
+
+// Pixels of a row of a disc, from left to right. x and y: from the middle, in 4096ths of the radius.
+struct Strip {
+  int y, x16, step, count;  // x16: of the first pixel, in 16ths; step: from a pixel to the next, likewise
+};
+// Their squared distance from the middle, up to 4096.
+inline int far_of(int x, int y) { return std::min((x * x + y * y) >> 12, kOneRadius); }
+
+// A colour in a light of k 256ths, up to 2 of them: red and blue at once.
+inline uint32_t lit(uint32_t c, uint32_t k) {
+  const uint32_t red_blue = c & kRedBlue, green = c & 0xFF00;
+  if (k <= 256)
+    return (red_blue * k >> 8 & kRedBlue) | (green * k >> 8 & 0xFF00);
+  // The colour, and what is over it: a channel past 255 stays at 255
+  const uint32_t more = red_blue + (red_blue * (k - 256) >> 8 & kRedBlue), past = more & 0x1000100;
+  return ((more | (past - (past >> 8))) & kRedBlue) | fx::min(green + (green * (k - 256) >> 8 & 0xFF00), 0xFF00u);
+}
+
+// ---- the loops over the pixels of a strip ----
+
+// Colours from the column x of a row of the canvas on: four pixels are three words, from a column that is a multiple
+// of 4.
+PIXEL_LOOP write_colors(uint8_t *row, int x, const uint32_t *colors, int count) {
+  uint8_t *o = row + x * 3;
+  const uint32_t *end = colors + count;
+  for (; colors != end && (x & 3); x++, o += 3)
+    Pen::write(o, unpack(*colors++));
+  for (const uint32_t *fours = colors + ((end - colors) & ~3); colors != fours; colors += 4, o += 12) {
+    const uint32_t b = colors[1], c = colors[2];
+    fx::store4(o, colors[0] | b << 24);
+    fx::store4(o + 4, b >> 8 | c << 16);
+    fx::store4(o + 8, c >> 16 | colors[3] << 8);
+  }
+  for (; colors != end; o += 3)
+    Pen::write(o, unpack(*colors++));
+}
+
+// Where each pixel looks on the small map of a globe that leans: where its row begins << 16 | the longitude, 65536 a
+// turn.
+PIXEL_LOOP find_places(const Strip &strip, const Sphere &sphere, int sl12, int cl12, uint32_t *places) {
+  static_assert(Painter::kSmallWide * Painter::kSmallHigh <= 65536, "a place holds where a row of the map begins");
+  const uint16_t *turn = sphere.turn, *widen = sphere.widen;
+  const int aside = strip.y * sl12, along = strip.y * cl12, step = strip.step;
+  int across = strip.x16;
+  for (uint32_t *end = places + strip.count; places != end; places++, across += step) {
+    const int x = across >> 4, xr = (x * cl12 + aside) >> 12, yr = (along - x * sl12) >> 12;
+    const int high = std::min(std::abs(yr) >> 2, Sphere::kParts), lat = turn[high] * 2;
+    const int row = std::min((yr < 0 ? 32768 - lat : 32768 + lat) >> 10, Painter::kSmallHigh - 1);
+    const int lon = turn[std::min(std::abs(xr) * widen[high] >> 12, Sphere::kParts)];
+    *places = uint32_t(row * Painter::kSmallWide) << 16 | (uint32_t(xr < 0 ? -lon : lon) & 0xFFFF);
+  }
+}
+
+// The colours of the map there, between its points.
+PIXEL_LOOP read_map(const uint32_t *places, int count, uint32_t turned, const uint8_t *map, const uint32_t *tones,
+                    uint32_t *colors) {
+  constexpr int kLast = Painter::kSmallWide - 1;
+  for (int i = 0; i < count; i++) {
+    const uint32_t place = places[i], u = place + turned;
+    const uint8_t *line = map + (place >> 16);
+    colors[i] = between(tones[line[u >> 9 & kLast]], tones[line[((u >> 9) + 1) & kLast]], u >> 1 & 255);
+  }
+}
+
+PIXEL_LOOP lay_clouds(const uint32_t *places, int count, uint32_t blown, const uint8_t *clouds, uint32_t *colors) {
+  constexpr int kLast = Painter::kSmallWide - 1;
+  for (int i = 0; i < count; i++) {
+    const uint32_t place = places[i], w = place + blown;
+    const uint8_t *sky = clouds + (place >> 16);
+    const int here = sky[w >> 9 & kLast], next = sky[((w >> 9) + 1) & kLast];
+    colors[i] = between(colors[i], 0xFFFFFF, uint32_t(here * 256 + (next - here) * int(w >> 1 & 255)) >> 8);
+  }
+}
+
+// The colours in the light, whose place in the tables goes in `places`: 0 to 512.
+struct Lamp {
+  int x, y, z;  // where it is, in 4096ths
+  const uint16_t *height, *bright;
+};
+PIXEL_LOOP light_up(const Strip &strip, const Lamp &lamp, uint32_t *places, uint32_t *colors) {
+  const uint16_t *height = lamp.height, *bright = lamp.bright;
+  const int lx = lamp.x, lz = lamp.z, down = strip.y * lamp.y + (256 << 16), square = strip.y * strip.y;
+  const int step = strip.step;
+  int across = strip.x16;
+  for (uint32_t *end = colors + strip.count; colors != end; colors++, places++, across += step) {
+    const int x = across >> 4, far = std::min((x * x + square) >> 12, kOneRadius);
+    const int at = std::clamp((x * lx + down + height[far >> 2] * lz) >> 16, 0, 512);
+    *places = uint32_t(at);
+    *colors = lit(*colors, bright[at]);
+  }
+}
+
+// The longitude of each pixel of the Sun.
+PIXEL_LOOP find_lons(const Strip &strip, const uint16_t *turn, int widen, int *lons) {
+  const int step = strip.step;
+  int across = strip.x16;
+  for (int *end = lons + strip.count; lons != end; lons++, across += step) {
+    const int x = across >> 4, lon = turn[std::min(std::abs(x) * widen >> 12, Sphere::kParts)];
+    *lons = x < 0 ? -lon : lon;
+  }
+}
+
+// A map of the Sun along a row of the display, by column: `part` 256ths of the row below.
+PIXEL_LOOP mix_grains(const uint8_t *above, int part, int *out, int count) {
+  for (int i = 0; i < count; i++)
+    out[i] = above[i] * 256 + (above[i + Painter::kSunWide] - above[i]) * part;
+}
+// The other one, whose columns go up and down: `at`, the row, and `up`, in 256ths of a row.
+constexpr int kMostSun = (Painter::kSunHigh - 1) * 256 - 1;
+PIXEL_LOOP mix_bubbles(const uint8_t *map, int at, const int16_t *up, int *out, int count) {
+  static_assert(Painter::kSunWide == 256, "a 256th of a row, a row further");
+  for (int i = 0; i < count; i++, map++) {
+    const int there = std::clamp(at + up[i], 0, kMostSun);
+    const uint8_t *above = map + (there & ~255);
+    out[i] = above[0] * 256 + (above[256] - above[0]) * (there & 255);
+  }
+}
+
+// The colours of the sum of the two: a and b, where the longitude 0 reads them, in 256ths of a column.
+PIXEL_LOOP read_sun(const int *lons, int count, const int *grains, int a, const int *bubbles, int b,
+                    const uint32_t *tones, uint32_t *colors) {
+  b -= a;
+  for (const int *end = lons + count; lons != end; lons++, colors++) {
+    const int one = *lons + a, other = one + b;
+    const int *grain = grains + (one >> 8), *bubble = bubbles + (other >> 8);
+    const int light = ((grain[0] + bubble[0]) * 256 + (grain[1] - grain[0]) * (one & 255) +
+                       (bubble[1] - bubble[0]) * (other & 255)) >> 16;
+    *colors = tones[light];
+  }
+}
+
+// Redder near its edge.
+PIXEL_LOOP redden(const Strip &strip, const uint8_t *ember, uint32_t *colors) {
+  constexpr uint32_t kRed = pack(kSunEdge);
+  const int square = strip.y * strip.y, step = strip.step;
+  int across = strip.x16;
+  for (uint32_t *end = colors + strip.count; colors != end; colors++, across += step) {
+    const int x = across >> 4;
+    *colors = between(*colors, kRed, ember[std::min((x * x + square) >> 12, kOneRadius) >> 2]);
+  }
+}
+
+// Draws a disc whose edge is smooth, but the columns that `hidden` says, a span per row (nullptr: nothing is hidden).
+// fill(strip) puts the colours of a strip in `colors`.
+template<typename Fill>
+void draw_disc(Pen &pen, uint32_t *colors, const Span *hidden, float cx, float cy, float r, const Fill &fill) {
+  const float scale = 65536 / r;
+  const int step = pen::round(scale);
   Pen::rows_of_disc(cx, cy, r + 0.5f, [&](int y, int left, int right) {
-    const float dy = float(y) - cy, inside = solid * solid - dy * dy;
-    const float half = solid > 0 && inside > 0 ? std::sqrt(inside) : -1.0f;
-    const int from = half < 0 ? right + 1 : pen::ceil(cx - half), to = half < 0 ? right : pen::floor(cx + half);
-    const int down = std::clamp(int(dy * scale) / 16, -one, one);
-    row(down);
-    int across = int((float(left) - cx) * scale);
-    uint8_t *o = pen.row(y) + left * 3;
-    for (int x = left; x <= right; x++, o += 3, across += step) {
-      const int dx = across >> 4;
-      const uint32_t c = dot(dx, std::min((dx * dx + down * down) >> 12, one));
-      if (x >= from && x <= to) {
-        o[0] = uint8_t(c >> 16);
-        o[1] = uint8_t(c >> 8);
-        o[2] = uint8_t(c);
-      } else {
-        const float off = float(x) - cx, cover = r + 0.5f - std::sqrt(off * off + dy * dy);
-        if (cover > 0)
-          Pen::blend(o, Rgb(uint8_t(c >> 16), uint8_t(c >> 8), uint8_t(c)), int(std::min(cover, 1.0f) * 256));
+    const float dy = float(y) - cy;
+    const int down = std::clamp(int(dy * scale) / 16, -kOneRadius, kOneRadius);
+    const int across = int((float(left) - cx) * scale);
+    const Span solid = solid_row(cx, cy, r, y);
+    const auto part = [&](int from, int to) {
+      if (from > to)
+        return;
+      fill(Strip{down, across + (from - left) * step, step, to - from + 1});
+      const uint32_t *c = colors;
+      uint8_t *o = pen.row(y) + from * 3;
+      int x = from;
+      const auto edge = [&](int end) {
+        for (; x < end; x++, o += 3, c++) {
+          const float off = float(x) - cx, cover = r + 0.5f - std::sqrt(off * off + dy * dy);
+          if (cover > 0)
+            Pen::blend(o, unpack(*c), int(std::min(cover, 1.0f) * 256));
+        }
+      };
+      edge(std::min(int(solid.left), to + 1));
+      if (const int count = std::min(int(solid.right), to) + 1 - x; count > 0) {
+        write_colors(pen.row(y), x, c, count);
+        x += count, o += count * 3, c += count;
       }
+      edge(to + 1);
+    };
+    if (!hidden || hidden[y].left > hidden[y].right) {
+      part(left, right);
+    } else {
+      part(left, std::min(right, hidden[y].left - 1));
+      part(std::max(left, hidden[y].right + 1), right);
     }
   });
 }
 
 // A point of light between pixels, shared by the four around it.
 void spark(Pen &pen, float x, float y, Rgb c, float k) {
+  if (x <= -1 || x >= kWidth || y <= -1 || y >= kHeight)
+    return;
   const int left = pen::floor(x), top = pen::floor(y);
-  const float u = x - float(left), v = y - float(top);
-  pen.add(left, top, c, int(k * (1 - u) * (1 - v) * 256));
-  pen.add(left + 1, top, c, int(k * u * (1 - v) * 256));
-  pen.add(left, top + 1, c, int(k * (1 - u) * v * 256));
-  pen.add(left + 1, top + 1, c, int(k * u * v * 256));
+  const float u = x - float(left), v = y - float(top), before = k * (1 - u), after = k * u;
+  const int parts[4] = {int(before * (1 - v) * 256), int(after * (1 - v) * 256), int(before * v * 256),
+                        int(after * v * 256)};
+  if (left < 0 || left + 1 >= kWidth || top < 0 || top + 1 >= kHeight) {
+    for (int i = 0; i < 4; i++)
+      pen.add(left + (i & 1), top + (i >> 1), c, parts[i]);
+    return;
+  }
+  uint8_t *o = pen.row(top) + left * 3;
+  Pen::light(o, c, parts[0]);
+  Pen::light(o + 3, c, parts[1]);
+  Pen::light(o + kWidth * 3, c, parts[2]);
+  Pen::light(o + kWidth * 3 + 3, c, parts[3]);
 }
 
 }  // namespace
 
 void Globes::start() {
+  static_assert(kMostPixels == kWidth, "a row of a disc may be as wide as the display");
   painter_ = std::make_unique<Painter>();
   sphere_ = std::make_unique<Sphere>();
   look_ = std::make_unique<Look>();
+  row_ = std::make_unique<Row>();
   maps_.assign(size_t(kPlanets + 1) * kMapBytes, 0);
   sun_.assign(size_t(kSunBytes) * 2, 0);
-  tones_.assign(size_t(kPlanets + 1) * 256, 0);
+  tones_.assign(size_t(kPlanets) * 256 + Painter::kSunTones, 0);
   for (int planet = 0; planet <= kPlanets; planet++) {
     uint32_t *tones = tones_.data() + planet * 256;
     if (planet < kPlanets)
@@ -857,6 +1067,12 @@ void Globes::start() {
     const float q = float(i) / Sphere::kParts, e = std::sqrt(q);
     look_->rim[i] = uint8_t(std::clamp((e - 0.72f) * 1.5f, 0.0f, 0.45f) * 256);
     look_->ember[i] = uint8_t(q * q * e * 0.75f * 255);
+  }
+  for (int i = 0; i <= 256; i++) {
+    const float q = float(i) / 256, wide = 1 - q, near = std::max(1 - q / 0.4356f, 0.0f);
+    const float one = 0.8f * wide * wide, two = 0.5f * near * near;
+    look_->glow[i] = pack(Rgb(fx::channel(255 * one + 255 * two), fx::channel(130 * one + 200 * two),
+                              fx::channel(30 * one + 90 * two)));
   }
   const Ring &ring = kBodies[SATURN].ring;
   for (int i = 0; i < 256; i++) {
@@ -899,15 +1115,20 @@ const uint8_t *Globes::map_of_(Body body) {
   return map_(body - MERCURY);
 }
 
-void Globes::paint_ahead(Body first, int work) {
-  // What a row costs, from the Sun to Pluto
-  constexpr uint8_t kWork[] = {1, 4, 6, 11, 6, 6, 3, 4, 6, 4};
+void Globes::paint_ahead(Body first, int work, bool far) {
+  // What a row costs, from the Sun to Pluto: about 9000 instructions of the ESP32-S3 each, counted
+  constexpr uint8_t kWork[] = {3, 11, 18, 33, 21, 20, 8, 10, 19, 11};
   // In the order the first zoom needs them, whichever it goes to: the largest show their maps from the farthest
   constexpr Body kOrder[] = {SUN, SUN, JUPITER, SATURN, URANUS, NEPTUNE, VENUS, EARTH, MARS, MERCURY, PLUTO};
+  constexpr size_t kSeenEarly = 8;  // the others are too small to show their maps, but when they are the first one
   if (missing_ == 0)
     return;
   work_ += work;
   for (size_t i = 0; i < std::size(kOrder); i++) {
+    if (i == kSeenEarly && !far) {
+      work_ = 0;
+      return;
+    }
     const Body body = i == 1 ? first : kOrder[i];
     if (body > PLUTO)
       continue;
@@ -923,19 +1144,22 @@ void Globes::paint_ahead(Body first, int work) {
   }
 }
 
-void Globes::draw(Pen &pen, float cx, float cy, float r, Body body, float spin, float cloud_lead, const Light &light) {
+void Globes::draw(Pen &pen, float cx, float cy, float r, Body body, float spin, float cloud_lead, const Light &light,
+                  const Span *hidden) {
   const BodyArt &art = kBodies[body];
   const Sphere &sphere = *sphere_;
   const Look &look = *look_;
+  uint32_t *colors = row_->colors, *places = row_->places;
   const float sl = sine(art.lean), cl = cosine(art.lean);
   const int sl12 = int(sl * 4096), cl12 = int(cl * 4096);
-  const int lx = int(light.x * 4096), ly = int(light.y * 4096), lz = int(light.z * 4096);
+  const Lamp lamp = {int(light.x * 4096), int(light.y * 4096), int(light.z * 4096), sphere.height, look.bright};
   const bool air = has_air(art);
   const uint32_t air_color = pack(art.air), tint = pack(art.tint);
 
   // The air around it, on the side of the light
   if (air && r > 6) {
     const float strength = 0.5f * 256 * std::min((r - 6) / 2, 1.0f), solid = r - 0.5f;
+    const float within = (r + 0.5f) * (r + 0.5f) * 0.99999f;
     Pen::rows_of_disc(cx, cy, r + kAir, [&](int y, int left, int right) {
       const float dy = float(y) - cy, inside = solid * solid - dy * dy;
       const float half = inside > 0 ? std::sqrt(inside) : 0;
@@ -943,30 +1167,42 @@ void Globes::draw(Pen &pen, float cx, float cy, float r, Body body, float spin, 
       for (int x = left; x <= right; x++) {
         if (x == from)
           x = to + 1;
-        const float dx = float(x) - cx, far = std::sqrt(dx * dx + dy * dy);
-        const float k = 1 - (far - r) / kAir, day = (dx * light.x + dy * light.y) / far + 0.35f;
+        // Without a root nor a division: the edge of the globe, and the night
+        const float dx = float(x) - cx, square = dx * dx + dy * dy, side = dx * light.x + dy * light.y;
+        if (square < within || (side < 0 && side * side > 0.1296f * square))
+          continue;
+        const float far = std::sqrt(square);
+        const float k = 1 - (far - r) / kAir, day = side / far + 0.35f;
         if (far > r + 0.5f && k > 0 && day > 0 && x <= right)
           Pen::light(pen.row(y) + x * 3, art.air, int(k * day * strength));
       }
     });
   }
 
-  // What the light and the air make of a colour, at a place of the globe
-  int down = 0;
-  const auto shine = [&](uint32_t c, int dx, int q) {
-    const int day = (dx * lx + down * ly + sphere.height[q >> 2] * lz) >> 16;  // -256 to 256
-    const int at = std::clamp(day + 256, 0, 512);
-    const uint32_t bright = look.bright[at];
-    uint32_t red = fx::min((c >> 16) * bright >> 8, 255u), green = fx::min((c >> 8 & 255) * bright >> 8, 255u);
-    uint32_t blue = fx::min((c & 255) * bright >> 8, 255u);
-    c = red << 16 | green << 8 | blue;
-    if (air && look.rim[q >> 2])
-      c = between(c, between(0, air_color, look.lit[at] + 1), look.rim[q >> 2]);
-    return c;
+  // What the light, then the air, make of the colours of a strip
+  const auto shine = [&](const Strip &strip) {
+    light_up(strip, lamp, places, colors);
+    if (!air)
+      return;
+    // The air is seen from a distance of the middle on: from both ends of the strip
+    const auto veil = [&](int i) {
+      const uint32_t k = look.rim[far_of((strip.x16 + i * strip.step) >> 4, strip.y) >> 2];
+      if (k)
+        colors[i] = between(colors[i], between(0, air_color, look.lit[places[i]] + 1), k);
+      return k > 0;
+    };
+    int first = 0, last = strip.count - 1;
+    while (first <= last && veil(first))
+      first++;
+    while (last > first && veil(last))
+      last--;
   };
   const uint32_t detail = uint32_t(std::clamp((r - kDetailFrom) / (kDetailTo - kDetailFrom), 0.0f, 1.0f) * 256);
   if (!detail) {
-    draw_disc(pen, cx, cy, r, [&](int y) { down = y; }, [&](int dx, int q) { return shine(tint, dx, q); });
+    draw_disc(pen, colors, hidden, cx, cy, r, [&](const Strip &strip) {
+      std::fill(colors, colors + strip.count, tint);
+      shine(strip);
+    });
     return;
   }
 
@@ -975,27 +1211,22 @@ void Globes::draw(Pen &pen, float cx, float cy, float r, Body body, float spin, 
   const uint32_t turned = uint32_t(int((spin - fx::floor(spin)) * 65536)) - 256;  // a map is read between its points
   const uint32_t blown = uint32_t(int((cloud_lead - fx::floor(cloud_lead)) * 65536));
   const bool shadow = art.ring.outer > 2;  // that wide rings throw on the globe
-  constexpr int kLast = Painter::kSmallWide - 1;
-  draw_disc(
-      pen, cx, cy, r, [&](int y) { down = y; },
-      [&](int dx, int q) {
-        const int xr = (dx * cl12 + down * sl12) >> 12, yr = (down * cl12 - dx * sl12) >> 12;
-        const int high = std::min(std::abs(yr) >> 2, Sphere::kParts), lat = sphere.turn[high] * 2;
-        const int row = std::min((yr < 0 ? 32768 - lat : 32768 + lat) >> 10, Painter::kSmallHigh - 1);
-        const int wide = std::min(std::abs(xr) * sphere.widen[high] >> 12, Sphere::kParts), lon = sphere.turn[wide];
-        const uint32_t u = turned + uint32_t(xr < 0 ? -lon : lon);
-        const uint8_t *line = map + row * Painter::kSmallWide;
-        uint32_t c = between(tones[line[u >> 9 & kLast]], tones[line[((u >> 9) + 1) & kLast]], u >> 1 & 255);
-        if (clouds) {
-          const uint32_t w = u + blown;
-          const uint8_t *sky = clouds + row * Painter::kSmallWide;
-          const uint32_t f = w >> 1 & 255, cloud = sky[w >> 9 & kLast] * (256 - f) + sky[((w >> 9) + 1) & kLast] * f;
-          c = between(c, 0xFFFFFF, cloud >> 8);
-        }
-        if (shadow && std::abs(yr + 532 + (sphere.height[q >> 2] * 41 >> 8)) < 307)
-          c = c >> 1 & 0x7F7F7F;
-        return shine(detail < 256 ? between(tint, c, detail) : c, dx, q);
-      });
+  draw_disc(pen, colors, hidden, cx, cy, r, [&](const Strip &strip) {
+    find_places(strip, sphere, sl12, cl12, places);
+    read_map(places, strip.count, turned, map, tones, colors);
+    if (clouds)
+      lay_clouds(places, strip.count, turned + blown, clouds, colors);
+    if (shadow)
+      for (int i = 0; i < strip.count; i++) {
+        const int x = (strip.x16 + i * strip.step) >> 4, yr = (strip.y * cl12 - x * sl12) >> 12;
+        if (std::abs(yr + 532 + (sphere.height[far_of(x, strip.y) >> 2] * 41 >> 8)) < 307)
+          colors[i] = colors[i] >> 1 & 0x7F7F7F;
+      }
+    if (detail < 256)
+      for (int i = 0; i < strip.count; i++)
+        colors[i] = between(tint, colors[i], detail);
+    shine(strip);
+  });
 }
 
 void Globes::draw_ring(Pen &pen, float cx, float cy, float r, Body body, const Light &light, int side) const {
@@ -1033,29 +1264,21 @@ void Globes::draw_ring(Pen &pen, float cx, float cy, float r, Body body, const L
       }
       const uint32_t dark = uint32_t(lit * 256);
       if (art.ring.outer <= 2) {  // a thin one
-        const uint32_t color = pack(kUranusRing);
-        Pen::blend(o, Rgb(uint8_t(color >> 16), uint8_t(color >> 8), uint8_t(color)), int(108 * dark >> 8));
+        Pen::blend(o, kUranusRing, int(108 * dark >> 8));
         continue;
       }
       const int at = std::min(int(q / most * 256), 255);
-      const uint32_t color = between(0, look_->rings[at], dark);
-      Pen::blend(o, Rgb(uint8_t(color >> 16), uint8_t(color >> 8), uint8_t(color)), look_->dense[at]);
+      Pen::blend(o, unpack(between(0, look_->rings[at], dark)), look_->dense[at]);
     }
   }
 }
 
 // ======================= the Sun =======================
 
-// Its light around it: not where its disc will be.
-void Globes::draw_glow_(Pen &pen, float cx, float cy, float r) const {
+// Its light around it: not where its disc will be, nor what hides it.
+void Globes::draw_glow_(Pen &pen, float cx, float cy, float r, const Span *hidden) const {
   const float far = r < 8 ? r * 3.6f : std::max(28.8f, r * 1.75f), hole = r - 1;
-  uint32_t light[257];
-  for (int i = 0; i <= 256; i++) {
-    const float q = float(i) / 256, wide = 1 - q, near = std::max(1 - q / 0.4356f, 0.0f);
-    const float one = 0.8f * wide * wide, two = 0.5f * near * near;
-    light[i] = pack(Rgb(fx::channel(255 * one + 255 * two), fx::channel(130 * one + 200 * two),
-                        fx::channel(30 * one + 90 * two)));
-  }
+  const uint32_t *light = look_->glow;
   const int x16 = pen::round(cx * 16), y16 = pen::round(cy * 16), reach = int(far * far * 256);
   const uint32_t inverse = (1u << 31) / uint32_t(reach);
   Pen::rows_of_disc(cx, cy, far, [&](int y, int left, int right) {
@@ -1065,43 +1288,64 @@ void Globes::draw_glow_(Pen &pen, float cx, float cy, float r) const {
       int dx = from * 16 - x16, q = dx * dx + dy * dy;
       for (int x = from; x <= to; x++, o += 3) {
         const uint32_t add = light[fx::min(uint32_t(q) * inverse >> 23, 256u)];
-        o[0] = uint8_t(fx::min(255u, o[0] + (add >> 16)));
+        o[0] = uint8_t(fx::min(255u, o[0] + (add & 255)));
         o[1] = uint8_t(fx::min(255u, o[1] + (add >> 8 & 255)));
-        o[2] = uint8_t(fx::min(255u, o[2] + (add & 255)));
+        o[2] = uint8_t(fx::min(255u, o[2] + (add >> 16)));
         q += 32 * dx + 256;
         dx += 16;
       }
     };
+    const auto seen = [&](int from, int to) {
+      if (!hidden || hidden[y].left > hidden[y].right) {
+        shine(from, to);
+        return;
+      }
+      shine(from, std::min(to, hidden[y].left - 1));
+      shine(std::max(from, hidden[y].right + 1), to);
+    };
     const float off = float(y) - cy, square = hole * hole - off * off;
     if (square <= 0) {
-      shine(left, right);
+      seen(left, right);
       return;
     }
     const float half = std::sqrt(square);
-    shine(left, std::min(right, pen::floor(cx - half)));
-    shine(std::max(left, pen::ceil(cx + half)), right);
+    seen(left, std::min(right, pen::floor(cx - half)));
+    seen(std::max(left, pen::ceil(cx + half)), right);
   });
 }
 
 // Arches of fire on its edge, that rise and fall.
 void Globes::draw_arches_(Pen &pen, float cx, float cy, float r, uint64_t now_ms) const {
+  constexpr int kMostParts = 120;
   const float strength = std::min((r - 12) / 3, 1.0f);
-  const int parts = std::clamp(int(r * 1.5f), 40, 120);
+  const int parts = std::clamp(int(r * 1.5f), 40, kMostParts);
   const float swing = steps_in(now_ms, 2560);  // 0.3, then 0.9 of it: whole turns in 2560 steps
+  float along[kMostParts + 1], rise[kMostParts + 1];  // the same for all of them, worked out for the first one seen
+  bool ready = false;
   for (int i = 0; i < 5; i++) {
     const float middle = float(i * 51 + 20) + 6 * sine(swing * 0.3f + float(i * 40));
     const float height = r * (0.2f + 0.13f * sine(swing * 0.9f + float(i * 77))), wide = float(12 + i * 2);
+    // All of it is this near the middle of its foot
+    const float top = height * 1.1f, reach = top + (r + top) * wide * 0.0123f + 4;
+    const float foot_x = cx + r * cosine(middle), foot_y = cy + r * sine(middle);
+    if (foot_x + reach < 0 || foot_x - reach > kWidth || foot_y + reach < 0 || foot_y - reach > kHeight)
+      continue;
+    for (int k = 0; k <= parts && !ready; k++) {
+      along[k] = float(k) / float(parts);
+      rise[k] = sine(along[k] * 128);
+    }
+    ready = true;
     for (int k = 0; k <= parts; k++) {
-      const float along = float(k) / float(parts), angle = middle + (along - 0.5f) * wide;
-      const float x = cosine(angle), y = sine(angle), far = r - 1 + height * sine(along * 128) * 1.1f;
+      const float angle = middle + (along[k] - 0.5f) * wide;
+      const float x = cosine(angle), y = sine(angle), far = r - 1 + height * rise[k] * 1.1f;
       spark(pen, cx + far * x, cy + far * y, Rgb(255, 110, 50), 0.7f * strength);
       spark(pen, cx + (far - 1) * x, cy + (far - 1) * y, Rgb(255, 190, 110), 0.35f * strength);
     }
   }
 }
 
-void Globes::draw_sun(Pen &pen, float cx, float cy, float r, uint64_t now_ms) {
-  draw_glow_(pen, cx, cy, r);
+void Globes::draw_sun(Pen &pen, float cx, float cy, float r, uint64_t now_ms, const Span *hidden) {
+  draw_glow_(pen, cx, cy, r, hidden);
   if (r > 12)
     draw_arches_(pen, cx, cy, r, now_ms);
 
@@ -1109,56 +1353,61 @@ void Globes::draw_sun(Pen &pen, float cx, float cy, float r, uint64_t now_ms) {
     return;  // only its light is on the display
 
   const Sphere &sphere = *sphere_;
+  uint32_t *colors = row_->colors;
+  int *lons = row_->lons, *grains = row_->grains, *bubbles = row_->bubbles;
   const uint32_t middle = pack(Rgb(255, 255, 230)), edge = pack(Rgb(255, 200, 90));  // from afar: only light
+  const auto from_afar = [&](const Strip &strip, int i) {
+    return between(middle, edge, uint32_t(far_of((strip.x16 + i * strip.step) >> 4, strip.y)) >> 4);
+  };
   if (r <= kFireFrom) {
-    draw_disc(pen, cx, cy, r, [](int) {}, [&](int, int q) { return between(middle, edge, uint32_t(q) >> 4); });
+    draw_disc(pen, colors, hidden, cx, cy, r, [&](const Strip &strip) {
+      for (int i = 0; i < strip.count; i++)
+        colors[i] = from_afar(strip, i);
+    });
     return;
   }
   // Its grains are the sum of two maps; the boiling moves the first one from side to side, row by row, the second one
   // up and down, column by column.
   late_ += Painter::kSunHigh - sun_painted_;
   paint_sun_rows_(Painter::kSunHigh);
-  constexpr int kWide = Painter::kSunWide, kHigh = Painter::kSunHigh, kSeen = kWide / 2 + 8;
+  constexpr int kWide = Painter::kSunWide;
   const uint8_t *fire = sun_.data(), *boil = fire + kSunBytes;
   const uint32_t *tones = tones_.data() + kPlanets * 256;
   const uint32_t spin = uint32_t(int(steps_in(now_ms, 2500) * (65536.0f / 2500)));
   const uint32_t first = ((spin - 16384) >> 8) - 3;  // the first column that is seen, 3 less for the boiling
   const float sway = steps_in(now_ms, 128) * 2, swell = steps_in(now_ms, 2560) * 1.7f;
-  int16_t up[kSeen];
-  for (int i = 0; i < kSeen; i++)
+  int16_t *up = row_->up;
+  for (int i = 0; i < kSunSeen; i++)
     up[i] = int16_t(131 * sine(swell + float((first + uint32_t(i)) & (kWide - 1)) * 5));  // 256ths of a row
   const uint32_t fires = uint32_t(std::clamp((r - kFireFrom) / (kFireTo - kFireFrom), 0.0f, 1.0f) * 256);
-  const uint32_t red = pack(kSunEdge);
 
-  int grains[kSeen], bubbles[kSeen];  // the maps along a row of the display
-  uint32_t aside = 0;
-  int widen = 0;
-  draw_disc(
-      pen, cx, cy, r,
-      [&](int y) {
-        const int high = std::min(std::abs(y) >> 2, Sphere::kParts), lat = sphere.turn[high] * 2;
-        widen = sphere.widen[high];
-        const int v = y < 0 ? 32768 - lat : 32768 + lat, at = std::clamp((v >> 1) - 128, 0, (kHigh - 1) * 256 - 1);
-        const uint8_t *above = fire + (at >> 8) * kWide, *below = above + kWide;
-        for (int i = 0; i < kSeen; i++) {
-          const uint32_t column = (first + uint32_t(i)) & (kWide - 1);
-          grains[i] = above[column] * (256 - (at & 255)) + below[column] * (at & 255);
-          const int there = std::clamp(at + up[i], 0, (kHigh - 1) * 256 - 1);
-          const uint8_t *two = boil + (there >> 8) * kWide + column;
-          bubbles[i] = two[0] * (256 - (there & 255)) + two[kWide] * (there & 255);
-        }
-        aside = uint32_t(int(262 * sine(sway + float(v) * (900.0f / 65536)))) + spin - 128 - (first << 8);
-      },
-      [&](int dx, int q) {
-        const int wide = std::min(std::abs(dx) * widen >> 12, Sphere::kParts), lon = sphere.turn[wide];
-        const uint32_t a = (aside + uint32_t(dx < 0 ? -lon : lon)) & 0xFFFF;
-        const uint32_t b = (spin - 128 - (first << 8) + uint32_t(dx < 0 ? -lon : lon)) & 0xFFFF;
-        const int *one = grains + (a >> 8), *other = bubbles + (b >> 8), f = int(a & 255), g = int(b & 255);
-        const int light = (one[0] * (256 - f) + one[1] * f + other[0] * (256 - g) + other[1] * g) >> 16;
-        uint32_t c = tones[std::clamp(light - kFireBase, 0, 255)];
-        c = between(c, red, look_->ember[q >> 2]);
-        return fires < 256 ? between(between(middle, edge, uint32_t(q) >> 4), c, fires) : c;
-      });
+  draw_disc(pen, colors, hidden, cx, cy, r, [&](const Strip &strip) {
+    const int high = std::min(std::abs(strip.y) >> 2, Sphere::kParts), lat = sphere.turn[high] * 2;
+    const int v = strip.y < 0 ? 32768 - lat : 32768 + lat, at = std::clamp((v >> 1) - 128, 0, kMostSun);
+    const uint32_t still = spin - 128 - (first << 8);
+    const int one = int((uint32_t(int(262 * sine(sway + float(v) * (900.0f / 65536)))) + still) & 0xFFFF);
+    const int other = int(still & 0xFFFF);
+    find_lons(strip, sphere.turn, sphere.widen[high], lons);
+
+    // The two maps, in the columns that the strip sees: mix(i, column, count)
+    const auto columns = [&](int from, const auto &mix) {
+      const int end = ((from + lons[strip.count - 1]) >> 8) + 2;
+      for (int i = (from + lons[0]) >> 8; i < end;) {
+        const int column = int((first + uint32_t(i)) & (kWide - 1)), count = std::min(end - i, kWide - column);
+        mix(i, column, count);
+        i += count;
+      }
+    };
+    columns(one, [&](int i, int column, int count) {
+      mix_grains(fire + (at >> 8) * kWide + column, at & 255, grains + i, count);
+    });
+    columns(other, [&](int i, int column, int count) { mix_bubbles(boil + column, at, up + i, bubbles + i, count); });
+    read_sun(lons, strip.count, grains, one, bubbles, other, tones, colors);
+    redden(strip, look_->ember, colors);
+    if (fires < 256)
+      for (int i = 0; i < strip.count; i++)
+        colors[i] = between(from_afar(strip, i), colors[i], fires);
+  });
 }
 
 }  // namespace orrery

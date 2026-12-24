@@ -50,6 +50,12 @@ class Sky {
     float red, green, blue;
     uint8_t near, rate, phase;
   };
+  struct Pair {  // of columns
+    int16_t middle;       // how far above the display the middle of the milky way is, in eighths of a pixel
+    uint16_t cell, part;  // the place in the lattice of the clouds
+  };
+  void light_pairs_(uint8_t *o, const Pair *pair, const Pair *end, const int *line, int down) const;
+
   Star stars_[kStars];
   uint8_t clouds_[kDown][kAround + 1];  // the lattice of the clouds
   uint8_t wave_[kWaves + 1];            // that of the middle of the milky way

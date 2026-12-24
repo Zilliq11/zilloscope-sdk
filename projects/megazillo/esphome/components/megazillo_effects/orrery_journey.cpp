@@ -46,6 +46,18 @@ float power(float base, float k) {
   return result;
 }
 
+// Distances between two others, by their square, with a pixel more on both sides: what a rounding may change is seen.
+struct Window {
+  float least, most;
+  bool has(float square) const { return square >= least && square <= most; }
+  // Whether it has some of those of an orbit: from 0.287 of its half axis on (kTipPart, kFlatPart).
+  bool meets(float axis_square) const { return least <= axis_square && most >= axis_square * 0.08f; }
+};
+Window window_of(float least, float most) {
+  least = std::max(least - 1, 0.0f), most += 1;
+  return {least * least, most > 0 ? most * most : -1.0f};
+}
+
 }  // namespace
 
 float Journey::way(float at) {
@@ -96,7 +108,7 @@ void Journey::draw(Pen &pen, uint64_t now_ms, int work) {
   now.way = way(now.at);
   now.zoom = zoom(now.body, now.at);
   now.left = now.stop & 1;
-  globes_.paint_ahead(now.body, work);
+  globes_.paint_ahead(now.body, work, now.way < 0.2f);  // nearer, the Sun may fill the display
 
   Spot spots[kStops];
   for (int i = 0; i < kStops; i++)
@@ -106,12 +118,6 @@ void Journey::draw(Pen &pen, uint64_t now_ms, int work) {
   const float x = kMiddleX + target.x + (to_x - kMiddleX - target.x) * now.way, y = kMiddleY + target.y * (1 - now.way);
   const View view = {x - target.x * now.zoom, y - target.y * now.zoom, now.zoom};
 
-  // The stars move with the zoom, and are where they were when a stop ends
-  sky_.draw(pen, now_ms, (kMiddleX + (to_x - kMiddleX - 3 * target.x) * now.way) * 0.1f,
-            (kMiddleY - 3 * target.y * now.way) * 0.1f, true, nullptr);
-  draw_orbits_(pen, now, view, spots);
-  draw_belt_(pen, now, view);
-
   // From the farthest to the nearest
   Body order[kStops];
   for (int i = 0; i < kStops; i++) {
@@ -120,14 +126,41 @@ void Journey::draw(Pen &pen, uint64_t now_ms, int work) {
       order[k] = order[k - 1];
     order[k] = Body(i);
   }
+
+  // What the Sun and the body that is looked at cover for good is drawn only once: seen from near, one or the other
+  // may fill the display
+  Span sun[kHeight], globe[kHeight], both[kHeight];
+  const float sun_x = view.to_x(spots[SUN].x), sun_y = view.to_y(spots[SUN].y);
+  const float globe_x = view.to_x(target.x), globe_y = view.to_y(target.y);
+  for (int j = 0; j < kHeight; j++) {
+    sun[j] = solid_row(sun_x, sun_y, kBodies[SUN].size * now.zoom, j);
+    globe[j] = now.body == SUN ? sun[j] : solid_row(globe_x, globe_y, kBodies[now.body].size * now.zoom, j);
+    const Span &a = sun[j], &b = globe[j];
+    if (a.left <= b.right + 1 && b.left <= a.right + 1)  // they touch: one span
+      both[j] = {std::min(a.left, b.left), std::max(a.right, b.right)};
+    else
+      both[j] = a.right - a.left > b.right - b.left ? a : b;
+  }
+
+  // The stars move with the zoom, and are where they were when a stop ends
+  sky_.draw(pen, now_ms, (kMiddleX + (to_x - kMiddleX - 3 * target.x) * now.way) * 0.1f,
+            (kMiddleY - 3 * target.y * now.way) * 0.1f, true, both);
+  draw_orbits_(pen, now, view, spots);
+  draw_belt_(pen, now, view);
+
+  bool behind = true, before = now.body != SUN;  // the Sun, and the body that is looked at, are still to be drawn
   for (const Body body : order) {
+    if (body == now.body)
+      before = false;
     const float bx = view.to_x(spots[body].x), by = view.to_y(spots[body].y), reach = kBodies[body].size * now.zoom * 4;
+    if (body == SUN)
+      behind = false;
     if (bx + reach < 0 || bx - reach > kWidth || by + reach < 0 || by - reach > kHeight)
       continue;
     if (body == SUN)
-      globes_.draw_sun(pen, bx, by, kBodies[SUN].size * now.zoom, now_ms);
+      globes_.draw_sun(pen, bx, by, kBodies[SUN].size * now.zoom, now_ms, before ? globe : nullptr);
     else
-      draw_planet_(pen, now, view, body, spots[body]);
+      draw_planet_(pen, now, view, body, spots[body], behind ? sun : nullptr);
   }
   if (!hud_)
     return;
@@ -150,6 +183,7 @@ void Journey::draw_orbits_(Pen &pen, const Moment &now, const View &view, const 
     const float across = 1 / wide, down = 1 / high;
     const int near = int(256 * (i == now.body ? chosen : 0.36f)), far = near * 7 / 10;
     const int head = int(spots[i].angle * 256);
+    const Rgb tint = art.tint;
     const auto light = [&](int turn, int strength) {  // at this angle, from the right then down
       const int trail = std::max(kTrail - ((head - turn) & 0xFFFF), 0) >> 6;
       return (kDim + kBright * trail / (kTrail >> 6)) * strength >> 8;
@@ -159,37 +193,51 @@ void Journey::draw_orbits_(Pen &pen, const Moment &now, const View &view, const 
       return s < 0 ? -turn : turn;
     };
 
-    const float flat = wide * kFlatPart;
+    // Only the dots that are on the display: a dot is at a root, `off`, from the middle of the orbit, on both sides of
+    // it; its square says first whether one of them may be seen.
+    const float flat = wide * kFlatPart, highest = high * high;
+    const Window above = window_of(cy - kHeight, cy + 1), below = window_of(-1 - cy, kHeight - cy);
     const int right = pen::floor(std::min(cx + flat, kWidth - 1.0f));
-    for (int x = pen::ceil(std::max(cx - flat, 0.0f)); x <= right; x++) {
-      const float s = (float(x) - cx) * across, off = std::sqrt(1 - s * s) * high;
-      const int turn = 16384 - turn_of(s);
-      const auto dot = [&](float y, int k) {
-        if (y <= -1 || y >= kHeight)
-          return;
-        const int row = pen::floor(y), below = int((y - float(row)) * float(k));
-        pen.add(x, row, art.tint, k - below);
-        pen.add(x, row + 1, art.tint, below);
-      };
-      dot(cy - off, light(-turn, far));
-      dot(cy + off, light(turn, near));
-    }
+    if (above.meets(highest) || below.meets(highest))
+      for (int x = pen::ceil(std::max(cx - flat, 0.0f)); x <= right; x++) {
+        const float s = (float(x) - cx) * across, rest = 1 - s * s;
+        if (!above.has(rest * highest) && !below.has(rest * highest))
+          continue;
+        const float off = std::sqrt(rest) * high;
+        const int turn = 16384 - turn_of(s);
+        const auto dot = [&](float y, int k) {
+          if (y <= -1 || y >= kHeight)
+            return;
+          const int row = pen::floor(y), under = int((y - float(row)) * float(k));
+          if (row >= 0)
+            Pen::light(pen.row(row) + x * 3, tint, k - under);
+          if (row + 1 < kHeight)
+            Pen::light(pen.row(row + 1) + x * 3, tint, under);
+        };
+        dot(cy - off, light(-turn, far));
+        dot(cy + off, light(turn, near));
+      }
 
-    const float tip = high * kTipPart;
+    const float tip = high * kTipPart, widest = wide * wide;
+    const Window after = window_of(-1 - cx, kWidth - cx), before = window_of(cx - kWidth, cx + 1);
     const int bottom = pen::floor(std::min(cy + tip, kHeight - 1.0f));
-    for (int y = pen::ceil(std::max(cy - tip, 0.0f)); y <= bottom; y++) {
-      const float s = (float(y) - cy) * down, off = std::sqrt(1 - s * s) * wide;
-      const int turn = turn_of(s), strength = s < 0 ? far : near;
-      const auto dot = [&](float x, int k) {
-        if (x <= -1 || x >= kWidth)
-          return;
-        const int column = pen::floor(x), after = int((x - float(column)) * float(k));
-        pen.add(column, y, art.tint, k - after);
-        pen.add(column + 1, y, art.tint, after);
-      };
-      dot(cx + off, light(turn, strength));
-      dot(cx - off, light(32768 - turn, strength));
-    }
+    if (after.meets(widest) || before.meets(widest))
+      for (int y = pen::ceil(std::max(cy - tip, 0.0f)); y <= bottom; y++) {
+        const float s = (float(y) - cy) * down, rest = 1 - s * s;
+        if (!after.has(rest * widest) && !before.has(rest * widest))
+          continue;
+        const float off = std::sqrt(rest) * wide;
+        const int turn = turn_of(s), strength = s < 0 ? far : near;
+        const auto dot = [&](float x, int k) {
+          if (x <= -1 || x >= kWidth)
+            return;
+          const int column = pen::floor(x), next = int((x - float(column)) * float(k));
+          pen.add(column, y, tint, k - next);
+          pen.add(column + 1, y, tint, next);
+        };
+        dot(cx + off, light(turn, strength));
+        dot(cx - off, light(32768 - turn, strength));
+      }
   }
 }
 
@@ -221,7 +269,8 @@ void Journey::draw_moon_(Pen &pen, float cx, float cy, float r, Rgb color, const
   });
 }
 
-void Journey::draw_planet_(Pen &pen, const Moment &now, const View &view, Body body, const Spot &spot) {
+void Journey::draw_planet_(Pen &pen, const Moment &now, const View &view, Body body, const Spot &spot,
+                           const Span *hidden) {
   const BodyArt &art = kBodies[body];
   const float x = view.to_x(spot.x), y = view.to_y(spot.y);
   const bool chosen = body == now.body;
@@ -248,7 +297,7 @@ void Journey::draw_planet_(Pen &pen, const Moment &now, const View &view, Body b
   draw_moons(false);
   if (ringed)
     globes_.draw_ring(pen, x, y, std::max(r, 2.2f), body, light, -1);
-  globes_.draw(pen, x, y, r, body, 0.3f + turns, turns / 4 + 0.075f, light);
+  globes_.draw(pen, x, y, r, body, 0.3f + turns, turns / 4 + 0.075f, light, hidden);
   if (ringed)
     globes_.draw_ring(pen, x, y, std::max(r, 2.2f), body, light, 1);
   draw_moons(true);

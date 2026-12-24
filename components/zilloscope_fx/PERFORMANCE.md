@@ -81,7 +81,10 @@ first 10 s left out (they hold the first frame, which builds the tables). No ste
 
 `koi` was over the budget: its night in summer missed 50 steps out of 2 683. It has been made lighter since (items 10 and
 13 below, and the loops of the first stage), to measure again. An estimate, from the instructions counted and these times:
-10.5 ms on a summer night, 11.4 under its shower, 8 by day. `orrery` missed 20 out of 5 146, all in one passage of its journey (14.8 ms over 10 s).
+10.5 ms on a summer night, 11.4 under its shower, 8 by day. `orrery` missed 20 out of 5 146, all in one passage of its
+journey (14.8 ms over 10 s): by the instructions counted, Mercury, with the Sun filling most of the display behind it.
+Lighter since, to measure again: the heaviest step found in 200 journeys went from 2.9 to 1.5 million instructions
+(item 11).
 The first frame of `koi` and of `orrery` in low orbit takes 78 and 124 ms: their tables are built then (`koi` now spreads
 this over its first three steps).
 
@@ -166,9 +169,15 @@ In order of what to try first. Most keep the pixels identical (an optimisation o
    sphere, made in `start()`: the arcsine, the inverse of a parallel's radius, the height by squared distance; a pixel
    of a disc of any size gives with them its latitude, its longitude and its light. When only the ground moves (its low
    orbit), one more table keeps where each pixel of the display looks on the map, and a frame just adds the longitude.
+   Seen from near, one globe hides the others: the columns that the nearest ones cover for good are worked out first,
+   row by row, and neither the sky nor what is behind them is drawn there. A row of a disc goes through short loops,
+   each a function that is not inlined (where it looks, its colours, its light), over a small line of colours: the Sun
+   went from about 180 instructions a pixel to 102. The colours are kept in the order of the canvas's bytes: four pixels
+   are three words.
 12. **A map too long to paint in one frame** is painted ahead: a byte a pixel, an index into a palette, in PSRAM. Each
    step has a budget of work, not of rows (a row of a world with six levels of noise costs more than a row of a bare
-   one), and the maps go in the order in which the scene needs them. A native test counts the maps that come late: none.
+   one: count the instructions of each), and the maps go in the order in which the scene needs them, those that can wait
+   after the heavy steps. A native test counts the maps that come late: none.
    What starts in the middle, a mirror that joins, paints at once what it needs: its first frame is the dear one. The
    display always starts at the beginning: `koi` spreads its first painting over the steps where nothing is seen yet.
 13. **Many layers over the whole display: band after band** (Megazillo's `koi`). The canvas is in PSRAM, behind a data
@@ -235,7 +244,9 @@ types (the bench firmware catches the others: it builds the effects for the chip
    and `xtensa-esp32s3-elf-objdump -d -C`, in the ESP-IDF that ESPHome installs) and count the instructions of a turn.
    Those of the PC flatter the loops of tables: x86 reads a table inside an addition, the ESP32 works out the address,
    then reads, then adds. The bed of `koi`, whose light comes from tables: 90 instructions for 4 pixels on the PC, 121
-   on the chip. What reading its loops taught, at identical pixels:
+   on the chip. To count a whole frame: the chip's emulator (Espressif's QEMU, `-d exec,nochain,in_asm`) runs the code
+   that is compiled for it and lists the blocks it goes through. `orrery`, fitted to its times on the display: about
+   1.75 cycles an instruction, 12 ms for 1.6 million. What reading its loops taught, at identical pixels:
    - the chip has about 14 registers for a loop. One that needs more reads and writes the stack at every turn: two loops
      in a row, with a small buffer on the stack between them, are cheaper than one (the bed and its light: 99);
    - the compiler works ahead: what follows an `if` is computed before the test, whether it is needed or not.

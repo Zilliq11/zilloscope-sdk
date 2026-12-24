@@ -28,14 +28,19 @@ struct Light {
 };
 Light light_from(float x, float y, float z);
 
-// A colour in a word, red << 16 | green << 8 | blue: a product does red and blue at once.
-constexpr uint32_t pack(Rgb c) { return uint32_t(c.r) << 16 | uint32_t(c.g) << 8 | c.b; }
+// The columns of a row of the display that a disc covers for good: what is under them does not need to be drawn.
+Span solid_row(float x, float y, float r, int row);
+
+// A colour in a word, in the order of the canvas's bytes: a product does red and blue at once.
+constexpr uint32_t pack(Rgb c) { return uint32_t(c.b) << 16 | uint32_t(c.g) << 8 | c.r; }
+constexpr Rgb unpack(uint32_t c) { return Rgb(uint8_t(c), uint8_t(c >> 8), uint8_t(c >> 16)); }
 constexpr uint32_t kRedBlue = 0xFF00FF;
-// Between two colours, k 256ths of the second.
+// Between two colours, k 256ths of the second. a * 256 + (b - a) * k is a * (256 - k) + b * k with one product less:
+// what a channel borrows from its neighbour in the difference is given back by the sum.
 inline uint32_t between(uint32_t a, uint32_t b, uint32_t k) {
-  const uint32_t red_blue = ((a & kRedBlue) * (256 - k) + (b & kRedBlue) * k) >> 8 & kRedBlue;
-  const uint32_t green = ((a >> 8 & 255) * (256 - k) + (b >> 8 & 255) * k) >> 8;
-  return red_blue | green << 8;
+  const uint32_t red_blue = a & kRedBlue, green = a >> 8 & 255;
+  return ((red_blue * 256 + ((b & kRedBlue) - red_blue) * k) >> 8 & kRedBlue) |
+         ((green * 256 + ((b >> 8 & 255) - green) * k) & 0xFF00);
 }
 inline bool has_air(const BodyArt &body) { return body.air.r | body.air.g | body.air.b; }
 
@@ -72,6 +77,7 @@ class Painter {
 
   // The 256 colours that a map takes; those of a small map of the Earth are others.
   static void take_tones(Body body, bool fine, uint32_t *tones);
+  static constexpr int kSunTones = 2 * 255 + 1;  // by the sum of the two maps of the Sun
   static void take_sun_tones(uint32_t *tones);
 
  private:
@@ -112,7 +118,7 @@ class Painter {
   void sample_jupiter_(uint32_t v);
   void sample_neptune_(uint32_t v);
   void sample_pluto_(uint32_t v);
-  void set_(int x, int a, int b = 0, int kind = 0) { matter_[x] = {uint32_t(a), uint32_t(b), uint8_t(kind)}; }
+  void set_(int x, int a, int b = 0, int kind = 0) { row_[x] = {uint32_t(a), uint32_t(b), uint8_t(kind)}; }
   uint8_t tone_(const Matter &matter, int cover, int x, int y) const;
   bool land_(int x, int y);
   void fill_mask_(int y);
@@ -132,8 +138,10 @@ class Painter {
   int line_[kMostCells + 1];
   uint16_t noises_[4][kWide];
   uint16_t shade_[kWide];  // of the craters, 256 where there is none
-  Matter matter_[kWide];
-  uint8_t cloud_[kWide];
+  Matter matter_[kWide];   // the samples of a row; of two rows, one after the other, for a small map
+  uint8_t cloud_[kWide];   // likewise
+  Matter *row_{matter_};   // where those of the row that is sampled go
+  uint8_t *sky_{cloud_};
   int16_t mask_held_[kMaskKept];
   uint8_t mask_[kMaskKept][kMaskWide / 8];
 };
@@ -143,20 +151,23 @@ class Globes {
  public:
   void start();
   // Paints rows of the maps that are still missing, first those of the Sun and of `first`, then those that come into
-  // sight early; work: how much, 1 for a row of the Sun. A map that is not ready when it is to be drawn is painted at
-  // once.
-  void paint_ahead(Body first, int work);
+  // sight early; work: how much, 3 for a row of the Sun; far: the view is from afar, it leaves time for the maps that a
+  // zoom to `first` does not show. A map that is not ready when it is to be drawn is painted at once.
+  void paint_ahead(Body first, int work, bool far);
   bool ready() const { return missing_ == 0; }
   size_t bytes() const { return maps_.size() + sun_.size(); }
   // How many rows of maps had to be painted at once because they were not ready, since the start.
   int late() const { return late_; }
   const Sphere &sphere() const { return *sphere_; }
 
-  // spin: how far it has turned on itself, in turns; cloud_lead: how far its clouds are ahead of the ground.
-  void draw(Pen &pen, float x, float y, float r, Body body, float spin, float cloud_lead, const Light &light);
+  // spin: how far it has turned on itself, in turns; cloud_lead: how far its clouds are ahead of the ground; hidden:
+  // what the Sun will cover for good, a span per row, or nullptr.
+  void draw(Pen &pen, float x, float y, float r, Body body, float spin, float cloud_lead, const Light &light,
+            const Span *hidden);
   // The half of the rings that is behind (side -1) or before (1) the globe, which throws its shadow on them.
   void draw_ring(Pen &pen, float x, float y, float r, Body body, const Light &light, int side) const;
-  void draw_sun(Pen &pen, float x, float y, float r, uint64_t now_ms);
+  // hidden: what a globe before it will cover for good, likewise.
+  void draw_sun(Pen &pen, float x, float y, float r, uint64_t now_ms, const Span *hidden);
 
  private:
   static constexpr int kPlanets = PLUTO - MERCURY + 1;
@@ -169,18 +180,29 @@ class Globes {
     uint8_t ember[Sphere::kParts + 1];    // how red the Sun is, likewise
     uint32_t rings[256];                  // the colours of the rings of Saturn, by the squared distance
     uint8_t dense[256];                   // how much they hide
+    uint32_t glow[257];                   // the light around the Sun, by the squared distance
+  };
+  static constexpr int kSunSeen = Painter::kSunWide / 2 + 8;  // columns of the maps of the Sun
+  static constexpr int kMostPixels = 192;                     // in a row of the display
+  struct Row {  // of a disc that is drawn: its pixels, from the first one
+    uint32_t colors[kMostPixels];
+    uint32_t places[kMostPixels];  // where they look on the map of a globe, then their light
+    int lons[kMostPixels];         // their longitudes on the Sun
+    int grains[kSunSeen], bubbles[kSunSeen];  // the maps of the Sun, by column
+    int16_t up[kSunSeen];                     // how far the second one is moved
   };
 
   uint8_t *map_(int planet) { return maps_.data() + size_t(planet) * kMapBytes; }
   void paint_rows_(int planet, int rows);
   void paint_sun_rows_(int rows);
   const uint8_t *map_of_(Body body);
-  void draw_glow_(Pen &pen, float x, float y, float r) const;
+  void draw_glow_(Pen &pen, float x, float y, float r, const Span *hidden) const;
   void draw_arches_(Pen &pen, float x, float y, float r, uint64_t now_ms) const;
 
   std::unique_ptr<Painter> painter_;
   std::unique_ptr<Sphere> sphere_;
   std::unique_ptr<Look> look_;
+  std::unique_ptr<Row> row_;
   std::vector<uint8_t> maps_;  // a small map per planet, then the clouds of the Earth
   std::vector<uint8_t> sun_;   // its two maps
   std::vector<uint32_t> tones_;  // 256 per planet, then those of the Sun

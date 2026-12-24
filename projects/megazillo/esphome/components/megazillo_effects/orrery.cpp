@@ -17,7 +17,7 @@ using namespace orrery;
 
 namespace {
 
-constexpr int kWork = 28;  // on the maps of the journey, a step: they are all painted in the first four seconds
+constexpr int kWork = 84;  // on the maps of the journey, a step: those of the first zoom are ready when it needs them
 
 // The body that the option names, for the style; kTour when it names none that this style has.
 int body_of(const Params &params, bool low) {
