@@ -1,6 +1,7 @@
 // Native tests of the drawing kit: the text's UTF-8 decoding (Latin-1 letters, French typography, other or truncated
 // sequences), its alignments and its clipping at the edges, a font without '?', the generator's reference sequence and
-// bounds, the colour helpers, the interpolated sine, the shapes' clipping, and the gradient with fewer than two stops.
+// bounds, the colour helpers, the interpolated sine, the shapes' clipping, the gradient with fewer than two stops, and
+// the drawings in letters.
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -14,6 +15,7 @@
 #include "../components/zilloscope_fx/fx.h"
 #include "../components/zilloscope_gfx/angle.h"
 #include "../components/zilloscope_gfx/canvas.h"
+#include "../components/zilloscope_gfx/drawing.h"
 #include "../components/zilloscope_gfx/rng.h"
 #include "../components/zilloscope_gfx/scroll.h"
 
@@ -366,7 +368,42 @@ void test_fx_helpers() {
         "fx: channel, rounded once and bounded");
 }
 
+// A drawing in letters (drawing.h): its size read from its rows, the colours of its letters, a variant of them, and what
+// DRAWING_CHECK asks at build time, from any namespace.
+constexpr const char *const kBoat[] = {
+    ".S.",
+    "SSS",
+    "HHH",
+};
+constexpr Ink kBoatInks[] = {{'S', Rgb(250, 250, 250)}, {'H', Rgb(120, 60, 20)}};
+DRAWING_CHECK(kBoat, kBoatInks);
+namespace elsewhere {
+DRAWING_CHECK(kBoat, kBoatInks);
+}  // namespace elsewhere
+constexpr const char *const kUneven[] = {"SS", "S"};
+constexpr Ink kHullOnly[] = {{'H', Rgb(1, 2, 3)}};
+static_assert(!rows_even(kUneven), "drawing: rows of different lengths are refused");
+static_assert(!rows_inked(kBoat, kHullOnly), "drawing: a letter without a colour is refused");
+static_assert(rows_inked(kUneven, kBoatInks) && row_length("") == 0 && row_length(kBoat[0]) == 3,
+              "drawing: the letters of a table, the length of a row");
+
+void test_drawing() {
+  constexpr Drawing boat = drawing(kBoat);
+  static_assert(boat.w == 3 && boat.h == 3, "drawing: its size is that of its rows");
+  constexpr Inks inks = make_inks(kBoatInks);
+  constexpr Ink kRedSail[] = {{'S', Rgb(200, 0, 0)}};
+  constexpr Inks red = change_inks(inks, kRedSail);
+  check(boat.rows == kBoat && boat.rows[0][1] == 'S' && boat.rows[0][0] == '.', "drawing: its rows, as written");
+  check(inks.of[uint8_t('S')] == Rgb(250, 250, 250) && inks.of[uint8_t('H')] == Rgb(120, 60, 20) &&
+            inks.of[uint8_t('.')] == Rgb() && inks.of[uint8_t('Z')] == Rgb(),
+        "drawing: each letter its colour, black for the others");
+  check(red.of[uint8_t('S')] == Rgb(200, 0, 0) && red.of[uint8_t('H')] == inks.of[uint8_t('H')] &&
+            inks.of[uint8_t('S')] == Rgb(250, 250, 250),
+        "drawing: a variant changes its letters only, and leaves the first table as it was");
+}
+
 int main() {
+  test_drawing();
   test_fx_helpers();
   test_scrolled_text();
   test_angles();

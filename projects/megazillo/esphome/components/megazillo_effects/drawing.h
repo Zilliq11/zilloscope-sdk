@@ -1,75 +1,18 @@
 #pragma once
 // What the drawings of an effect are made of when they have a header of their own (shooter_art.h, shooter_bosses.h):
-// rows of letters, one letter per pixel, '.' transparent, and a table that gives each letter its colour. To change a
-// drawing, change its letters: its size is the size of its rows, never written elsewhere. DRAWING_CHECK, under the
-// drawings, stops the build at rows of different lengths or at a letter without a colour, and names the drawing.
-#include <cstddef>
-#include <cstdint>
-
-#include "../zilloscope_gfx/color.h"
+// the core's drawings in letters (zilloscope_gfx/drawing.h), under the names of these effects.
+#include "../zilloscope_gfx/drawing.h"
 
 namespace megazillo {
 
-// The letter and its colour.
-struct Ink {
-  char key;
-  zilloscope::Rgb color;
-};
-
-// The colour of every letter, ready to be read for each pixel.
-struct Inks {
-  zilloscope::Rgb of[128];
-};
-
-// A drawing, kept in flash.
-struct Drawing {
-  int16_t w, h;
-  const char *const *rows;
-};
-
-constexpr int row_length(const char *row) {
-  int n = 0;
-  while (row[n])
-    n++;
-  return n;
-}
-
-template<size_t H> constexpr Drawing drawing(const char *const (&rows)[H]) {
-  return {int16_t(row_length(rows[0])), int16_t(H), rows};
-}
-
-// Some letters of a table given another colour.
-template<size_t N> constexpr Inks change_inks(Inks inks, const Ink (&table)[N]) {
-  for (size_t i = 0; i < N; i++)
-    inks.of[uint8_t(table[i].key) & 127] = table[i].color;
-  return inks;
-}
-
-template<size_t N> constexpr Inks make_inks(const Ink (&table)[N]) { return change_inks(Inks{}, table); }
-
-// ---- what DRAWING_CHECK asks ----
-
-template<size_t H> constexpr bool rows_even(const char *const (&rows)[H]) {
-  for (size_t y = 1; y < H; y++)
-    if (row_length(rows[y]) != row_length(rows[0]))
-      return false;
-  return true;
-}
-
-template<size_t H, size_t N> constexpr bool rows_inked(const char *const (&rows)[H], const Ink (&table)[N]) {
-  bool known[128] = {};
-  known[uint8_t('.')] = true;
-  for (size_t i = 0; i < N; i++)
-    known[uint8_t(table[i].key) & 127] = true;
-  for (size_t y = 0; y < H; y++)
-    for (const char *key = rows[y]; *key; key++)
-      if (!known[uint8_t(*key) & 127])
-        return false;
-  return true;
-}
-
-#define DRAWING_CHECK(rows, inks) \
-  static_assert(rows_even(rows), #rows ": its rows do not all have the same length"); \
-  static_assert(rows_inked(rows, inks), #rows ": a letter that has no colour in " #inks)
+using zilloscope::change_inks;
+using zilloscope::Drawing;
+using zilloscope::drawing;
+using zilloscope::Ink;
+using zilloscope::Inks;
+using zilloscope::make_inks;
+using zilloscope::row_length;
+using zilloscope::rows_even;
+using zilloscope::rows_inked;
 
 }  // namespace megazillo
