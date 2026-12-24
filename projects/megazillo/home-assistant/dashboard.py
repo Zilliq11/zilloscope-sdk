@@ -135,6 +135,8 @@ EFFECT_ICONS = {
     "fretboard": "mdi:guitar-electric",
     "fretboard_horizontal": "mdi:guitar-pick",
     "war_room": "mdi:nuke",
+    "war_room_cinema": "mdi:rocket-launch",
+    "war_room_archive": "mdi:filmstrip",
 }
 
 

@@ -2,6 +2,7 @@
 #include "war_room.h"
 
 #include <cstdio>
+#include <string>
 
 #include "cycles.h"
 #include "war_room_art.h"
@@ -17,37 +18,6 @@ constexpr int kWidth = Pen::kWidth, kHeight = Pen::kHeight;
 constexpr int kMapRows = int(sizeof(kMap) / sizeof(kMap[0]));
 constexpr int kGround = 58;  // the row where the cloud stands
 
-// e^-x for x >= 0, the same float everywhere: a table for the whole part, a polynomial for the rest.
-float decay(float x) {
-  static constexpr float kWhole[] = {1.0f,          0.36787944f,   0.13533528f,   0.04978707f,
-                                     0.01831564f,   0.006737947f,  0.002478752f,  0.000911882f};
-  if (!(x > 0))
-    return 1;
-  if (x >= 8)
-    return 0;
-  const int whole = int(x);
-  const float f = x - float(whole);
-  return kWhole[whole] * (1 - f * (1 - f * (0.5f - f * (0.16666667f - f * (0.04166667f - f * 0.008f)))));
-}
-// From 0 to 1, at first quickly.
-float ease(float t, float tau) { return 1 - decay(t / tau); }
-
-float unit01(float v) { return std::clamp(v, 0.0f, 1.0f); }
-
-// The angle of a vector, 256 a turn, clockwise from the right (y goes down): at start() only.
-uint8_t angle_of(int x, int y) {
-  if (x == 0 && y == 0)
-    return 0;
-  const float ax = float(std::abs(x)), ay = float(std::abs(y));
-  const float q = std::min(ax, ay) / std::max(ax, ay);
-  float a = q * (0.9953545f + q * q * (-0.2887679f + q * q * 0.0793392f)) * fx::kUnits;  // an arctangent, to 0.05 degree
-  if (ay > ax)
-    a = 64 - a;
-  if (x < 0)
-    a = 128 - a;
-  return uint8_t(fx::round_js(y < 0 ? 256 - a : a) & 255);
-}
-
 // The cloud's heat (0 cold, 1 white) as the phosphor shows it.
 Rgb phosphor(float heat) {
   static constexpr struct {
@@ -60,10 +30,6 @@ Rgb phosphor(float heat) {
   const float v = kStops[i - 1].light + (kStops[i].light - kStops[i - 1].light) * part;
   return Rgb(fx::channel(v * 0.16f + std::max(0.0f, v - 190) * 2), fx::channel(v * 1.05f),
              fx::channel(v * 0.5f + std::max(0.0f, v - 200)));
-}
-
-void write(fx::Fb &fb, int x, int y, const char *text, Rgb c, int scale = 1) {
-  fb.text(float(x), float(y), text, c.r, c.g, c.b, scale, scale);
 }
 
 }  // namespace
@@ -103,8 +69,18 @@ WarRoomEffect::Missile WarRoomEffect::missile_of(uint32_t seed, int index) {
   return missile;
 }
 
+WarRoomEffect::WarRoomEffect(const Params &params) : pace_(params) {
+  const std::string style = param_text(params, "style", "phosphor");
+  if (style == "cinema" || style == "archive")
+    film_ = std::make_unique<Film>(style == "archive");
+}
+
 void WarRoomEffect::start(Canvas &, Rng &rng) {
   seed_ = rng.next();
+  if (film_) {
+    film_->start(seed_);
+    return;
+  }
   angles_.assign(kSide * kSide, 0);
   kinds_.assign(kSide * kSide, 0);
   for (int y = -kRadar; y <= kRadar; y++)
@@ -112,7 +88,7 @@ void WarRoomEffect::start(Canvas &, Rng &rng) {
       const int at = (y + kRadar) * kSide + x + kRadar, square = x * x + y * y;
       if (square > kRadar * kRadar)
         continue;
-      angles_[at] = angle_of(x, y);
+      angles_[at] = uint8_t(fx::round_js(direction(x, y)) & 255);
       const float away = std::sqrt(float(square));
       const bool line = x == 0 || y == 0 || std::fabs(away - 27.5f) < 0.6f || std::fabs(away - 14) < 0.5f;
       kinds_[at] = line ? 2 : 1;
@@ -229,63 +205,8 @@ void WarRoomEffect::launches_(Pen &pen, fx::Fb &fb, uint32_t t, uint32_t seed) c
     pen.veil(0, 0, kWidth, kHeight, kFlash, int(256 * flash));
 }
 
-// The mushroom cloud, s seconds after the blast: puffs of smoke, the farthest first. Its cap is a ring of them that
-// rolls, over its stem and the dust at its foot. A puff is hotter below: one colour a row.
-void WarRoomEffect::cloud_(Pen &pen, float s, uint32_t seed) const {
-  constexpr int kDust = 26, kStem = 20, kAround = 16, kAcross = 6, kTop = 9;
-  constexpr int kPuffs = kDust + kStem + kAround * kAcross + kTop;
-  constexpr float kX = 96;
-  struct Puff {
-    float depth, x, y, r, heat;
-  } puffs[kPuffs];
-  int count = 0;
-  const float heat = decay(s / 6.5f), wide = ease(s, 4), thick = ease(s, 3);
-  const float cap = kGround - 9 - 25 * ease(s, 3.2f), ring = 4 + 25 * ease(s, 4.5f), roll = 5 + 5.5f * thick;
-  for (int i = 0; i < kDust; i++) {
-    const float side = unit(seed, 3, uint32_t(i)) * 2 - 1, high = unit(seed, 4, uint32_t(i)) * 4;
-    puffs[count++] = {float(i - 40), kX + side * (8 + 78 * wide), kGround - 1 - high,
-                      3 + 5 * thick * (1.2f - std::fabs(side)), heat * 0.75f * (1 - std::fabs(side) * 0.5f)};
-  }
-  for (int i = 0; i < kStem; i++) {  // smoke that goes up
-    const float up = fx::wrapf(float(i) / kStem + s * 0.16f, 1), bend = up - 0.45f;
-    const float r = 3 + 4 * wide * (1 + 2.24f * bend * bend);
-    puffs[count++] = {up - 10, kX + fx::wave(float(i * 97) + s * 20) * r * 0.55f, kGround - up * (kGround - cap), r,
-                      heat * (1.15f - 0.4f * up)};
-  }
-  for (int a = 0; a < kAround; a++)
-    for (int b = 0; b < kAcross; b++) {
-      const uint32_t id = uint32_t(a * kAcross + b);
-      const float around = (float(a) + 0.5f * float(b & 1)) * 16 + unit(seed, 5, id) * 6;
-      const float across = float(b) * 42.7f - s * 26 + unit(seed, 6, id) * 14;
-      const float out = fx::wave(across), down = fx::wave(across + 64);
-      const float away = ring + roll * 0.8f * out, depth = away * fx::wave(around);
-      puffs[count++] = {depth, kX + away * fx::wave(around + 64), cap + roll * 0.75f * down + depth * 0.13f,
-                        roll * (0.62f + 0.25f * unit(seed, 7, id)), heat * (0.78f + 0.3f * down - 0.2f * out)};
-    }
-  for (int i = 0; i < kTop; i++) {
-    const float side = float(i - 4) / 4;
-    puffs[count++] = {ring * 0.35f + float(i), kX + side * ring * 0.72f,
-                      cap - roll * 0.62f - (1 - side * side) * roll * 0.6f, roll * 0.85f, heat * 0.72f};
-  }
-  uint8_t order[kPuffs];
-  for (int i = 0; i < kPuffs; i++)
-    order[i] = uint8_t(i);
-  // Two of the same depth stay in their order: the same picture whatever the library's sort.
-  std::sort(order, order + kPuffs, [&](uint8_t a, uint8_t b) {
-    return puffs[a].depth != puffs[b].depth ? puffs[a].depth < puffs[b].depth : a < b;
-  });
-  for (const uint8_t i : order) {
-    const Puff &p = puffs[i];
-    const float slope = 0.5625f / p.r;
-    Pen::rows_of_disc(p.x, p.y, p.r, [&](int y, int left, int right) {
-      const float below = unit01(0.5f + (float(y) - p.y) * slope);
-      pen.span(left, right, y, heat_[int(255 * unit01(p.heat - 0.16f + 0.36f * below))]);
-    });
-  }
-}
-
 // The explosion, then the last line.
-void WarRoomEffect::blast_(Pen &pen, fx::Fb &fb, uint32_t t, uint32_t seed) const {
+void WarRoomEffect::blast_(Pen &pen, fx::Fb &fb, uint32_t t, uint32_t seed) {
   constexpr uint32_t kDark = 10500, kType = 10600;  // ms: the cloud is gone, the line is typed
   if (t < kDark) {
     constexpr Rgb kGrid{6, 66, 32};
@@ -293,7 +214,7 @@ void WarRoomEffect::blast_(Pen &pen, fx::Fb &fb, uint32_t t, uint32_t seed) cons
       pen.span(0, kWidth - 1, kGround - 1 + i * i / 8, kGrid);
     for (int i = -12; i <= 12; i++)
       fb.line(float(96 + i * 9), kGround - 1, float(96 + i * 26), kHeight - 1, kGrid.r, kGrid.g, kGrid.b, fx::Blend::SET);
-    cloud_(pen, float(t) / 1000, seed);
+    cloud_.draw(pen, float(t) / 1000, kGround, seed, heat_);
     if (t > kDark - 1000)
       pen.veil(0, 0, kWidth, kHeight, Rgb(0, 0, 0), int((t - (kDark - 1000)) * 256 / 1000));
   } else if (t >= kType) {
@@ -311,10 +232,14 @@ void WarRoomEffect::blast_(Pen &pen, fx::Fb &fb, uint32_t t, uint32_t seed) cons
 }
 
 void WarRoomEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) {
-  const CycleAt round = cycle_at(pace_.at(elapsed_ms), kRound, 0);
+  const CycleAt round = cycle_at(pace_.at(elapsed_ms), film_ ? film_->length() : kRound, 0);
   const uint32_t seed = hash32(seed_, round.index);
   Pen pen(canvas.data());
   fx::Fb fb(canvas);
+  if (film_) {
+    film_->draw(pen, fb, round.at, seed);
+    return;
+  }
   pen.rect(0, 0, kWidth, kHeight, kScreen);
   if (round.at < kAlert)
     alert_(pen, fb, round.at, seed);

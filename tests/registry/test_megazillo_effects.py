@@ -267,8 +267,12 @@ class WarRoom(unittest.TestCase):
     def test_options(self):
         self.assertEqual(self.war_room.schema({}), {})
         self.assertEqual(self.war_room.schema({"speed": 2}), {"speed": 2})
-        with self.assertRaises(cv.Invalid):
-            self.war_room.schema({"level": 1})
+        for style in ("phosphor", "cinema", "archive"):
+            with self.subTest(style=style):
+                self.assertEqual(self.war_room.schema({"style": style}), {"style": style})
+        for wrong in ({"level": 1}, {"style": "tour"}):
+            with self.subTest(wrong=wrong), self.assertRaises(cv.Invalid):
+                self.war_room.schema(wrong)
 
     def test_sources(self):
         self.assertEqual(sorted(self.war_room.sources), sorted(path.name for path in EFFECTS.glob("war_room*")))

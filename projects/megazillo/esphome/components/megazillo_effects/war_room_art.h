@@ -1,7 +1,9 @@
 #pragma once
-// The map of the war room (war_room.cpp) and its colours. No code of the effect here. To change the map, change its
-// letters: 'o' a coast, '#' the land inside it, '.' the sea, a letter per pixel, from the top of the display. The build
-// stops when a row does not have the length of the others. Drawn for this display, from rough outlines.
+// The drawings and the colours of the war room: the map and the screen of its phosphor style (war_room.cpp), the sign,
+// the missile and the scenes of its film (war_room_film.cpp). No code of the effect here. To change a drawing, change its
+// letters, one per pixel, '.' where nothing is drawn; the build stops when a row does not have the length of the others.
+// The map, from the top of the display: 'o' a coast, '#' the land inside it, '.' the sea. Drawn for this display, from
+// rough outlines.
 #include "drawing.h"
 
 namespace megazillo {
@@ -79,6 +81,118 @@ inline constexpr const char *kMap[] = {
 };
 DRAWING_CHECK(kMap, kMapInks);
 static_assert(row_length(kMap[0]) == 192, "the map is as wide as the display");
+
+// ---- the film (styles cinema and archive) ----
+
+// The sign of the radiations, a blade down.
+inline constexpr Ink kSignInks[] = {{'y', {255, 190, 0}}, {'k', {10, 8, 0}}};
+inline constexpr const char *kSign[] = {
+    "............yyyyy............",
+    ".........yyyyyyyyyyy.........",
+    ".......yyyyyyyyyyyyyyy.......",
+    ".....yyyyyyyyyyyyyyyyyyy.....",
+    "....yyykkyyyyyyyyyyykkyyy....",
+    "...yyykkkyyyyyyyyyyykkkyyy...",
+    "...yykkkkkyyyyyyyyykkkkkyy...",
+    "..yykkkkkkyyyyyyyyykkkkkkyy..",
+    "..yykkkkkkkyyyyyyykkkkkkkyy..",
+    ".yykkkkkkkkkyyyyykkkkkkkkkyy.",
+    ".yykkkkkkkkkyyyyykkkkkkkkkyy.",
+    ".ykkkkkkkkkyyyyyyykkkkkkkkky.",
+    "yykkkkkkkkyykkkkkyykkkkkkkkyy",
+    "yykkkkkkkkyykkkkkyykkkkkkkkyy",
+    "yyyyyyyyyyyykkkkkyyyyyyyyyyyy",
+    "yyyyyyyyyyyykkkkkyyyyyyyyyyyy",
+    "yyyyyyyyyyyykkkkkyyyyyyyyyyyy",
+    ".yyyyyyyyyyyyyyyyyyyyyyyyyyy.",
+    ".yyyyyyyyyyyyyyyyyyyyyyyyyyy.",
+    ".yyyyyyyyyyykkkkkyyyyyyyyyyy.",
+    "..yyyyyyyyykkkkkkkyyyyyyyyy..",
+    "..yyyyyyyykkkkkkkkkyyyyyyyy..",
+    "...yyyyyyykkkkkkkkkyyyyyyy...",
+    "...yyyyyykkkkkkkkkkkyyyyyy...",
+    "....yyyyykkkkkkkkkkkyyyyy....",
+    ".....yyyykkkkkkkkkkkyyyy.....",
+    ".......yyyykkkkkkkyyyy.......",
+    ".........yyyyyyyyyyy.........",
+    "............yyyyy............",
+};
+DRAWING_CHECK(kSign, kSignInks);
+
+// The missile, its nozzle on the last row: the metal from 1 (light) to 6, the red nose from A to F, its bands, its fins,
+// some hazard tape around it.
+inline constexpr Ink kMissileInks[] = {
+    {'1', {218, 221, 228}}, {'2', {185, 187, 193}}, {'3', {151, 153, 158}}, {'4', {118, 119, 123}}, {'5', {84, 85, 88}},
+    {'6', {50, 51, 53}},    {'A', {204, 32, 24}},   {'B', {173, 27, 20}},   {'C', {141, 22, 17}},   {'D', {110, 17, 13}},
+    {'E', {79, 12, 9}},     {'F', {47, 7, 6}},      {'b', {40, 42, 50}},    {'f', {150, 26, 22}},   {'y', {255, 196, 0}},
+    {'k', {20, 16, 0}},
+};
+inline constexpr const char *kMissile[] = {
+    ".........ABC.........",
+    ".........ABC.........",
+    "........AABCD........",
+    "........AABCD........",
+    ".......BAABCDE.......",
+    ".......BAABCDE.......",
+    "......CBAABCDEF......",
+    "......321123456......",
+    "......321123456......",
+    "......321123456......",
+    "......bbbbbbbbb......",
+    "......321123456......",
+    "......321123456......",
+    "......321123456......",
+    "......yykkyykky......",
+    "......ykkyykkyy......",
+    "......kkyykkyyk......",
+    "......kyykkyykk......",
+    "......321123456......",
+    "......321123456......",
+    "......321123456......",
+    "......321123456......",
+    "......321123456......",
+    ".....fbbbbbbbbbf.....",
+    "....ff321123456ff....",
+    "....ff321123456ff....",
+    "...fff321123456fff...",
+    "...fff321123456fff...",
+    "..ffff321123456ffff..",
+    ".fffff321123456fffff.",
+    ".fffff321123456fffff.",
+    "ffffff321123456ffffff",
+};
+DRAWING_CHECK(kMissile, kMissileInks);
+
+// The alert.
+inline constexpr Rgb kStripe{255, 176, 0}, kStripeDark{8, 6, 0};  // the hazard tape
+inline constexpr Rgb kAmber{255, 200, 40}, kWhite{255, 255, 255}, kBlack{0, 0, 0};
+inline constexpr Rgb kCount{255, 30, 10};                          // the digits of the countdown
+inline constexpr Rgb kLeft{255, 170, 0}, kLeftLast{255, 40, 0}, kLeftOff{40, 10, 0};  // the seconds left, a bar each
+
+// Fire and smoke, from cold to hot: the position of each colour, from 0 to 1.
+struct Heat {
+  float at;
+  Rgb color;
+};
+inline constexpr Heat kHeat[] = {{0, {38, 28, 30}},       {0.18f, {76, 44, 38}},   {0.35f, {150, 52, 22}},
+                                 {0.55f, {240, 106, 20}}, {0.78f, {255, 196, 70}}, {1, {255, 250, 220}}};
+
+// The launch, by night: the sky at the top and at the bottom, then as high as the missile goes.
+inline constexpr Rgb kNight{8, 14, 42}, kNightLow{44, 24, 60}, kSpace{5, 5, 18};
+inline constexpr Rgb kHills{14, 16, 34}, kSoil{30, 26, 34}, kPad{110, 112, 122};
+inline constexpr Rgb kTower{120, 50, 40}, kLattice{90, 40, 34}, kLamp{255, 20, 10}, kSearchlight{190, 200, 230};
+inline constexpr Rgb kSmoke{60, 56, 70}, kSmokeLit{255, 190, 90}, kSmokeHot{200, 80, 30}, kFlame{255, 120, 30};
+
+// The city: its sky before the blast and in its light, top and bottom.
+inline constexpr Rgb kDusk{8, 10, 32}, kDuskLow{48, 26, 62}, kBurning{90, 22, 10}, kBurningLow{255, 130, 40};
+inline constexpr Rgb kWall{10, 10, 20}, kEdge{24, 14, 16}, kEdgeLit{255, 150, 50};  // a building, its edge to the fire
+inline constexpr Rgb kWindow{255, 196, 90}, kEmber{230, 80, 10};
+inline constexpr Rgb kDust{60, 34, 34}, kDustLit{170, 90, 50};  // of a building that falls
+inline constexpr Rgb kWarhead{255, 200, 120}, kShock{255, 230, 190}, kBlastWhite{255, 255, 250};
+
+// The old film: its greys before the print turns them brown, its scratches, its specks.
+inline constexpr Rgb kLeaderSwept{105, 105, 105}, kLeaderPaper{185, 185, 185}, kLeaderLine{30, 30, 30};
+inline constexpr Rgb kLeaderInk{18, 18, 18}, kScratch{235, 215, 175}, kSpeck{12, 9, 6};
 
 }  // namespace war_room
 }  // namespace megazillo
