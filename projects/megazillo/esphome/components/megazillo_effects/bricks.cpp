@@ -6,6 +6,7 @@
 #include <cstdlib>
 
 #include "cycles.h"
+#include "pen.h"
 
 namespace megazillo {
 
@@ -125,28 +126,28 @@ void picture_wall(BrickGame &game, uint32_t level) {
 
 // ---- the drawing ----
 
-void add(fx::Fb &fb, float x, float y, Rgb c, float a) {
-  fb.add(x, y, int(float(c.r) * a), int(float(c.g) * a), int(float(c.b) * a));
+void add(Pen &pen, float x, float y, Rgb c, float a) {
+  pen.add(x, y, int(float(c.r) * a), int(float(c.g) * a), int(float(c.b) * a));
 }
 
 // A ball: 3 x 3 pixels, its corners faint.
-void draw_ball(fx::Fb &fb, const float *p, Rgb c, float a) {
+void draw_ball(Pen &pen, const float *p, Rgb c, float a) {
   const int x = fx::round_js(p[0] - 1.5f), y = fx::round_js(p[1] - 1.5f);
   for (int j = 0; j < 3; j++)
     for (int i = 0; i < 3; i++)
-      add(fb, float(x + i), float(y + j), c, i != 1 && j != 1 ? a * 0.3f : a);
+      add(pen, float(x + i), float(y + j), c, i != 1 && j != 1 ? a * 0.3f : a);
 }
 
 // Two digits of 3 x 5 cells of 4 x 4 pixels: a player's score, dim behind the game.
 constexpr uint16_t kDigits[10] = {0b111101101101111, 0b010110010010111, 0b111001111100111, 0b111001011001111,
                                   0b101101111001001, 0b111100111001111, 0b111100111101111, 0b111001010010010,
                                   0b111101111101111, 0b111101111001111};
-void draw_score(fx::Fb &fb, int score, int x, int y, Rgb c) {
+void draw_score(Pen &pen, int score, int x, int y, Rgb c) {
   const int digits[2] = {score / 10 % 10, score % 10};
   for (int n = 0; n < 2; n++)
     for (int cell = 0; cell < 15; cell++)
       if (kDigits[digits[n]] >> (14 - cell) & 1)
-        fb.fill_rect(float(x + n * 16 + cell % 3 * 4), float(y + cell / 3 * 4), 4, 4, c.r, c.g, c.b);
+        pen.fill_rect(float(x + n * 16 + cell % 3 * 4), float(y + cell / 3 * 4), 4, 4, c.r, c.g, c.b);
 }
 
 }  // namespace
@@ -177,7 +178,7 @@ void BricksEffect::begin_(uint32_t level) {
 }
 
 // They fall into place one after the other, in a diagonal; a glint crosses the wall now and then.
-void BricksEffect::draw_bricks_(fx::Fb &fb) const {
+void BricksEffect::draw_bricks_(Pen &pen) const {
   const int step = game_.steps(), glint_at = step * 3 % (kWidth * 3);
   for (const BrickGame::Brick &b : game_.bricks()) {
     if (!b.hits)
@@ -195,7 +196,7 @@ void BricksEffect::draw_bricks_(fx::Fb &fb) const {
       const int m = j == 0 ? 256 : j == b.h - 1 ? 115 : 184;  // a lit top edge, a darker bottom one
       const int plus = lit + (b.hits > 1 && j == 0 ? 60 : 0);
       const int red = (b.color.r * m >> 8) + plus, green = (b.color.g * m >> 8) + plus, blue = (b.color.b * m >> 8) + plus;
-      uint8_t *o = fb.data() + (y * kWidth + b.x) * 3;
+      uint8_t *o = pen.data() + (y * kWidth + b.x) * 3;
       for (int i = 0; i < b.w; i++, o += 3) {
         const int d = std::abs(b.x + i + b.y + j - glint_at), glint = d < 8 ? 70 - d * 70 / 8 : 0;
         o[0] = uint8_t(std::min(255, red + glint));
@@ -207,7 +208,7 @@ void BricksEffect::draw_bricks_(fx::Fb &fb) const {
 }
 
 // The bricks just broken: a flash, then shards that fall.
-void BricksEffect::draw_bursts_(fx::Fb &fb) const {
+void BricksEffect::draw_bursts_(Pen &pen) const {
   for (int n = 0; n < game_.burst_count(); n++) {
     const BrickGame::Burst &burst = game_.burst(n);
     const int age = game_.steps() - burst.step;
@@ -215,7 +216,7 @@ void BricksEffect::draw_bursts_(fx::Fb &fb) const {
       continue;
     const BrickGame::Brick &b = game_.bricks()[burst.brick];
     if (age < 2)
-      fb.fill_rect(b.x, b.y, b.w, b.h, 200, 200, 200);
+      pen.fill_rect(b.x, b.y, b.w, b.h, 200, 200, 200);
     Rng rng(burst.seed);
     const float t = float(age), fade = 1 - t / 17;
     for (int i = 0; i < 7; i++) {
@@ -223,13 +224,13 @@ void BricksEffect::draw_bursts_(fx::Fb &fb) const {
       const float vy = fx::rangef(rng, -0.9f, 0.5f);
       const float x = fx::rangef(rng, 0, b.w);
       const float y = fx::rangef(rng, 0, b.h);
-      add(fb, float(b.x) + x + vx * t, float(b.y) + y + vy * t + 0.05f * t * t, b.color, fade);
+      add(pen, float(b.x) + x + vx * t, float(b.y) + y + vy * t + 0.05f * t * t, b.color, fade);
     }
   }
 }
 
 // The paddles, the balls and their trails, the capsules, the lasers.
-void BricksEffect::draw_players_(fx::Fb &fb) const {
+void BricksEffect::draw_players_(Pen &pen) const {
   const int step = game_.steps(), over = game_.cleared() ? step - game_.cleared() : 0;
   if (step < BrickGame::kIntro - 24 || over >= 20)
     return;
@@ -246,7 +247,7 @@ void BricksEffect::draw_players_(fx::Fb &fb) const {
       for (int j = 0; j < kThick; j++) {
         const float m = j ? 0.55f * a : a;
         const float across = float(pad.out > 0 ? pad.line + j : pad.line - 1 - j), along = float(first + i);
-        fb.add(pad.normal ? along : across, pad.normal ? across : along, int(float(c.r) * m + hot),
+        pen.add(pad.normal ? along : across, pad.normal ? across : along, int(float(c.r) * m + hot),
                int(float(c.g) * m + hot), int(float(c.b) * m + hot));
       }
     }
@@ -254,7 +255,7 @@ void BricksEffect::draw_players_(fx::Fb &fb) const {
       float p[2];
       p[pad.normal] = float(pad.line) - float(pad.out) * 1.5f;
       p[1 - pad.normal] = pad.pos;
-      draw_ball(fb, p, kWhite, a);
+      draw_ball(pen, p, kWhite, a);
     }
   }
   const bool fire = game_.fire();
@@ -263,16 +264,16 @@ void BricksEffect::draw_players_(fx::Fb &fb) const {
     const Rgb trail = rules.pads > 1 ? colors[ball.owner] : fire ? Rgb(255, 90, 10) : Rgb(80, 150, 255);
     for (int i = 0; i < ball.trail_count; i += 2) {
       const float k = 1 - float(i) / float(ball.trail_count);
-      draw_ball(fb, ball.behind(i), trail, a * 0.4f * k * k);
+      draw_ball(pen, ball.behind(i), trail, a * 0.4f * k * k);
     }
-    draw_ball(fb, ball.p, fire ? Rgb(255, 220, 120) : kWhite, a);
+    draw_ball(pen, ball.p, fire ? Rgb(255, 220, 120) : kWhite, a);
   }
   for (int n = 0; n < game_.drop_count(); n++) {
     const BrickGame::Drop &drop = game_.drop(n);
     const float on = (step >> 2) % 2 ? 1.0f : 0.7f;
     for (int j = -1; j <= 1; j++)
       for (int i = -2; i <= 2; i++)
-        add(fb, drop.p[0] + float(i), drop.p[1] + float(j), i || j ? kPowers[int(drop.power)] : kWhite, on);
+        add(pen, drop.p[0] + float(i), drop.p[1] + float(j), i || j ? kPowers[int(drop.power)] : kWhite, on);
   }
   for (int n = 0; n < game_.bolt_count(); n++) {
     const BrickGame::Bolt &bolt = game_.bolt(n);
@@ -280,13 +281,13 @@ void BricksEffect::draw_players_(fx::Fb &fb) const {
     for (int i = 0; i < 4; i++) {
       float p[2] = {float(bolt.p[0]), float(bolt.p[1])};
       p[pad.normal] += float(pad.out * i);
-      add(fb, p[0], p[1], kLaser, 1 - float(i) * 0.22f);
+      add(pen, p[0], p[1], kLaser, 1 - float(i) * 0.22f);
     }
   }
 }
 
 // The wall is down: a ring of light leaves the last brick, then fireworks until the next level.
-void BricksEffect::draw_fireworks_(fx::Fb &fb) const {
+void BricksEffect::draw_fireworks_(Pen &pen) const {
   const int over = game_.steps() - game_.cleared();
   const float cx = game_.last_brick()[0], cy = game_.last_brick()[1], radius = float(over) * 3.2f;
   const float light = std::min(1.0f, 1.2f - radius / kWidth);
@@ -294,7 +295,7 @@ void BricksEffect::draw_fireworks_(fx::Fb &fb) const {
     const float inner = std::max(0.0f, radius - 5), outer = radius + 5;
     for (int y = 0; y < kHeight; y++) {
       const float dy = float(y) - cy;
-      uint8_t *o = fb.data() + y * kWidth * 3;
+      uint8_t *o = pen.data() + y * kWidth * 3;
       for (int x = 0; x < kWidth; x++, o += 3) {
         const float dx = float(x) - cx, square = dx * dx + dy * dy;
         if (square <= inner * inner || square >= outer * outer)
@@ -319,7 +320,7 @@ void BricksEffect::draw_fireworks_(fx::Fb &fb) const {
     for (int i = 0; i < 34; i++) {
       const int angle = int(rng.below(256));
       const float speed = fx::rangef(rng, 0.3f, 1.1f);
-      add(fb, x + fx::icos(angle) * speed * reach, y + fx::isin(angle) * speed * reach + fall,
+      add(pen, x + fx::icos(angle) * speed * reach, y + fx::isin(angle) * speed * reach + fall,
           hues_[(hue + i % 3 * 10) & 255], fade);
     }
   }
@@ -334,27 +335,27 @@ void BricksEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) 
   while (game_.steps() < at)  // one step, or the level so far for a mirror that joins
     game_.step();
 
-  fx::Fb fb(canvas);
-  fb.fill(0);
+  Pen pen(canvas.data());
+  pen.fill(0);
   for (int x = 0; x < kWidth; x++) {  // the walls the balls bounce off
-    fb.set(float(x), 0, 16, 20, 34);
+    pen.set(float(x), 0, 16, 20, 34);
     if (style_ == Style::DUEL)
-      fb.set(float(x), kHeight - 1, 16, 20, 34);
+      pen.set(float(x), kHeight - 1, 16, 20, 34);
   }
   if (style_ == Style::DUEL) {
-    draw_score(fb, game_.pad(0).score, 18, 22, Rgb(6, 26, 36));
-    draw_score(fb, game_.pad(1).score, 144, 22, Rgb(36, 16, 4));
+    draw_score(pen, game_.pad(0).score, 18, 22, Rgb(6, 26, 36));
+    draw_score(pen, game_.pad(1).score, 144, 22, Rgb(36, 16, 4));
   } else {
     for (int y = 1; y < kHeight; y++) {
-      fb.set(0, float(y), 16, 20, 34);
-      fb.set(kWidth - 1, float(y), 16, 20, 34);
+      pen.set(0, float(y), 16, 20, 34);
+      pen.set(kWidth - 1, float(y), 16, 20, 34);
     }
   }
-  draw_bricks_(fb);
-  draw_bursts_(fb);
-  draw_players_(fb);
+  draw_bricks_(pen);
+  draw_bursts_(pen);
+  draw_players_(pen);
   if (game_.cleared())
-    draw_fireworks_(fb);
+    draw_fireworks_(pen);
 }
 
 void register_bricks(Registry &registry) { registry.effects().add<BricksEffect>("bricks"); }

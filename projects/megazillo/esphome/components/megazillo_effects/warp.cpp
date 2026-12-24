@@ -6,6 +6,7 @@
 #include <cstdio>
 
 #include "tour.h"
+#include "pen.h"
 
 namespace megazillo {
 
@@ -84,7 +85,7 @@ void WarpEffect::start(Canvas &canvas, Rng &rng) {
       }
     light_.resize((size_t(farthest) + 1) * 3);
   }
-  fx::Fb(canvas).fill(0);
+  Pen(canvas.data()).fill(0);
 }
 
 void WarpEffect::tunnel_(Canvas &canvas, uint64_t now, double depth, float jump) {
@@ -126,9 +127,9 @@ void WarpEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) {
     ludicrous_->render(canvas, now_ms, stars_);
     return;
   }
-  fx::Fb fb(canvas);
+  Pen pen(canvas.data());
   const float sp = speed_at(now_ms), jump = (sp - kCruise) / (kJump - kCruise);
-  WarpStars::draw_sky(fb, jump);
+  WarpStars::draw_sky(pen, jump);
   const double depth = flown(now_ms);
   if (tunnel_on_ && jump > 0.02f)
     tunnel_(canvas, now_ms, depth, jump);
@@ -138,7 +139,7 @@ void WarpEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) {
     const double span = 1.0 - stars_.exit(i), travelled = depth + stars_.offset(i) * span;
     const uint32_t flight = uint32_t(travelled / span);
     const float z = float(1.0 - (travelled - double(flight) * span));
-    stars_.draw(fb, i, {flight, z}, WarpStars::kCenterX, WarpStars::kCenterY, sp * WarpStars::kTail,
+    stars_.draw(pen, i, {flight, z}, WarpStars::kCenterX, WarpStars::kCenterY, sp * WarpStars::kTail,
                 [&](float edge, float bri, WarpStars::Light &light) {
                   if (!colors_ || !(jump > 0))
                     return;
@@ -155,17 +156,17 @@ void WarpEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) {
   static const int kCorners[4][4] = {{84, 24, 1, 1}, {108, 24, -1, 1}, {84, 40, 1, -1}, {108, 40, -1, -1}};
   for (const auto &c : kCorners)
     for (int k = 0; k < 4; k++) {
-      fb.set(c[0] + c[2] * k, c[1], 140, 128, 70);
-      fb.set(c[0], c[1] + c[3] * k, 140, 128, 70);
+      pen.set(c[0] + c[2] * k, c[1], 140, 128, 70);
+      pen.set(c[0], c[1] + c[3] * k, 140, 128, 70);
     }
-  fb.set(96, 32, 200, 60, 40);
+  pen.set(96, 32, 200, 60, 40);
   const float wf = 1 + jump * 8;
   const int wi = int(wf), wd = int((wf - wi) * 10);
   char text[16];
   std::snprintf(text, sizeof(text), "WARP %d.%d", wi, wd);
-  fb.text(2, 56, text, 255, 176, 48);
+  pen.text(2, 56, text, 255, 176, 48);
   std::snprintf(text, sizeof(text), "HDG 0%d", int(42 + (now_ms / 2000) % 3));
-  fb.text(149, 56, text, 140, 128, 70);
+  pen.text(149, 56, text, 140, 128, 70);
 }
 
 void register_warp(Registry &registry) {

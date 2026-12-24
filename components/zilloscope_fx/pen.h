@@ -10,6 +10,7 @@
 #include <cstring>
 
 #include "../zilloscope_gfx/drawing.h"
+#include "../zilloscope_gfx/raster.h"
 #include "fx.h"
 
 namespace zilloscope {
@@ -300,7 +301,118 @@ template<int W, int H> class Pen {
     text(str, x, y, c, scale);
   }
 
+  // A drawing stretched to wide x high pixels, its top left corner at (x, y): each pixel takes the letter it falls on.
+  void draw_scaled(const Drawing &drawing, int x, int y, int wide, int high, const Inks &inks, bool mirrored = false) {
+    for (int ty = 0; ty < high; ty++) {
+      const char *keys = drawing.rows[ty * drawing.h / high];
+      for (int tx = 0; tx < wide; tx++) {
+        const int column = tx * drawing.w / wide;
+        const char key = keys[mirrored ? drawing.w - 1 - column : column];
+        if (key != '.')
+          put(x + tx, y + ty, inks.of[uint8_t(key)]);
+      }
+    }
+  }
+
+  // ======================= with the coordinates of an animation written in floats =======================
+  //
+  // For an effect ported line by line from such an animation (Megazillo's animation lab, design/animations/ in its
+  // original repository): a coordinate is cut toward zero like the lab's "| 0" (-0.5 is outside), a channel is a whole
+  // number, bounded to 0..255, and a coordinate that is not a number (an effect's division by zero) is outside: every
+  // comparison with NaN is false, and int(NaN) would point anywhere. New drawings use the whole pixels above.
+
+  uint8_t *data() { return pixels_; }
+  static constexpr int width() { return W; }
+  static constexpr int height() { return H; }
+  static constexpr int size() { return W * H * 3; }
+
+  void fill(uint8_t v) { std::memset(pixels_, v, size_t(size())); }
+  void set(float x, float y, int r, int g, int b) {
+    if (uint8_t *q = spot_(x, y)) {
+      q[0] = pen::byte(r);
+      q[1] = pen::byte(g);
+      q[2] = pen::byte(b);
+    }
+  }
+  void add(float x, float y, int r, int g, int b) {
+    if (uint8_t *q = spot_(x, y)) {
+      q[0] = pen::byte(q[0] + r);
+      q[1] = pen::byte(q[1] + g);
+      q[2] = pen::byte(q[2] + b);
+    }
+  }
+  void max(float x, float y, int r, int g, int b) {
+    if (uint8_t *q = spot_(x, y)) {
+      if (r > q[0])
+        q[0] = pen::byte(r);
+      if (g > q[1])
+        q[1] = pen::byte(g);
+      if (b > q[2])
+        q[2] = pen::byte(b);
+    }
+  }
+  void plot(float x, float y, int r, int g, int b, Blend blend) {
+    if (blend == Blend::ADD)
+      add(x, y, r, g, b);
+    else if (blend == Blend::MAX)
+      max(x, y, r, g, b);
+    else
+      set(x, y, r, g, b);
+  }
+  void fill_rect(float x, float y, float w, float h, int r, int g, int b) {
+    int x0 = int(x), y0 = int(y), x1 = x0 + int(w), y1 = y0 + int(h);
+    if (x0 < 0)
+      x0 = 0;
+    if (y0 < 0)
+      y0 = 0;
+    if (x1 > W)
+      x1 = W;
+    if (y1 > H)
+      y1 = H;
+    for (int yy = y0; yy < y1; yy++)
+      for (int xx = x0; xx < x1; xx++) {
+        uint8_t *q = pixels_ + (yy * W + xx) * 3;
+        q[0] = pen::byte(r);
+        q[1] = pen::byte(g);
+        q[2] = pen::byte(b);
+      }
+  }
+  // Its ends rounded to the nearest pixel; a line stops after 512 pixels.
+  void line(float x0, float y0, float x1, float y1, int r, int g, int b, Blend blend) {
+    for_line(
+        round_js(x0), round_js(y0), round_js(x1), round_js(y1),
+        [&](int x, int y) { plot(float(x), float(y), r, g, b, blend); }, 512);
+  }
+  void circle(float cx, float cy, int rad, int r, int g, int b, Blend blend) {
+    for_circle(round_js(cx), round_js(cy), rad, [&](int x, int y) { plot(float(x), float(y), r, g, b, blend); });
+  }
+  void fill_circle(float cx, float cy, int rad, int r, int g, int b, Blend blend) {
+    for_disc(round_js(cx), round_js(cy), rad, [&](int x0, int x1, int y) {
+      for (int x = x0; x <= x1; x++)
+        plot(float(x), float(y), r, g, b, blend);
+    });
+  }
+  // The 5 x 7 font of the kit (fx.h: text_pixels, text_width), 6 px advance, each of its pixels sx x sy. Returns x
+  // after the last advance.
+  int text(float x, float y, const char *str, int r, int g, int b, int sx = 1, int sy = 0) {
+    return text_pixels(x, y, str, sx, sy, [&](int px, int py) {
+      if (px >= 0 && py >= 0 && px < W && py < H) {
+        uint8_t *q = pixels_ + (py * W + px) * 3;
+        q[0] = pen::byte(r);
+        q[1] = pen::byte(g);
+        q[2] = pen::byte(b);
+      }
+    });
+  }
+
  private:
+  // The pixel at (x, y) cut toward zero, nullptr outside (compared as floats).
+  uint8_t *spot_(float x, float y) {
+    if (!(x >= 0 && y >= 0 && x < W && y < H))
+      return nullptr;
+    return pixels_ + (int(y) * W + int(x)) * 3;
+  }
+
   uint8_t *pixels_;
 };
 

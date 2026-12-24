@@ -3,7 +3,6 @@
 #include <cmath>
 #include <cstring>
 
-#include "../zilloscope_gfx/raster.h"
 #include "mini_font.h"
 
 namespace zilloscope {
@@ -67,47 +66,16 @@ constexpr int8_t kSin8[256] = {
     -49, -46, -43, -40, -37, -34, -31, -28, -25, -22, -19, -16, -12, -9, -6, -3,
 };
 
+}  // namespace
+
+int8_t isin8(int a) { return kSin8[a & 255]; }
+
 int glyph_index(char c) {
   if (c >= 'a' && c <= 'z')
     c = char(c - 32);
   const char *p = std::strchr(MINI_FONT_CHARS, c);
   return p != nullptr && c != '\0' ? int(p - MINI_FONT_CHARS) : -1;
 }
-
-// The lab's x | 0: truncation toward zero, then bounds checked by the caller.
-inline int trunc_i(float v) { return int(v); }
-
-template<typename Put> int draw_text(float x, float y, const char *str, int sx, int sy, Put put) {
-  if (sx < 1)
-    sx = 1;
-  if (sy < 1)
-    sy = sx;
-  const int x0 = round_js(x), y0 = round_js(y);
-  int cx = x0;
-  for (const char *s = str; *s; s++) {
-    const int gi = glyph_index(*s);
-    if (gi > 0) {
-      for (int row = 0; row < 7; row++) {
-        const uint8_t bits = MINI_FONT_DATA[gi * 7 + row];
-        if (!bits)
-          continue;
-        for (int col = 0; col < 5; col++) {
-          if (!(bits & (16 >> col)))
-            continue;
-          for (int yy = 0; yy < sy; yy++)
-            for (int xx = 0; xx < sx; xx++)
-              put(cx + col * sx + xx, y0 + row * sy + yy);
-        }
-      }
-    }
-    cx += 6 * sx;
-  }
-  return cx;
-}
-
-}  // namespace
-
-int8_t isin8(int a) { return kSin8[a & 255]; }
 
 namespace {
 // The table at u / 65536 of a step (u < 256 << 16), interpolated linearly.
@@ -158,121 +126,8 @@ std::vector<uint8_t> gradient(std::initializer_list<Stop> stops_list, int n) {
   return lut;
 }
 
-Sprite make_sprite(std::initializer_list<const char *> rows, std::initializer_list<Key> colors) {
-  Sprite s;
-  for (const Key &k : colors) {
-    s.keys.push_back(k.key);
-    s.palette.insert(s.palette.end(), {k.r, k.g, k.b});
-  }
-  s.h = int(rows.size());
-  s.w = s.h ? int(std::strlen(*rows.begin())) : 0;
-  s.data.assign(size_t(s.w) * s.h, 0);
-  int y = 0;
-  for (const char *row : rows) {
-    for (int x = 0; x < s.w && row[x]; x++) {
-      if (row[x] == '.')
-        continue;
-      for (size_t k = 0; k < s.keys.size(); k++)
-        if (s.keys[k] == row[x])
-          s.data[size_t(y) * s.w + x] = uint8_t(k + 1);
-    }
-    y++;
-  }
-  return s;
-}
-
-std::vector<uint8_t> make_palette(const Sprite &sprite, std::initializer_list<Key> colors) {
-  std::vector<uint8_t> pal = sprite.palette;
-  for (const Key &c : colors)
-    for (size_t k = 0; k < sprite.keys.size(); k++)
-      if (sprite.keys[k] == c.key) {
-        pal[k * 3] = c.r;
-        pal[k * 3 + 1] = c.g;
-        pal[k * 3 + 2] = c.b;
-      }
-  return pal;
-}
-
-void Fb::fill(uint8_t v) { std::memset(p_, v, size_t(size())); }
-
-void Fb::fill_rect(float x, float y, float w, float h, int r, int g, int b) {
-  int x0 = trunc_i(x), y0 = trunc_i(y), x1 = x0 + trunc_i(w), y1 = y0 + trunc_i(h);
-  if (x0 < 0) x0 = 0;
-  if (y0 < 0) y0 = 0;
-  if (x1 > w_) x1 = w_;
-  if (y1 > h_) y1 = h_;
-  for (int yy = y0; yy < y1; yy++)
-    for (int xx = x0; xx < x1; xx++) {
-      uint8_t *q = p_ + (yy * w_ + xx) * 3;
-      q[0] = clamp_(r);
-      q[1] = clamp_(g);
-      q[2] = clamp_(b);
-    }
-}
-
-void Fb::line(float fx0, float fy0, float fx1, float fy1, int r, int g, int b, Blend blend) {
-  for_line(round_js(fx0), round_js(fy0), round_js(fx1), round_js(fy1),
-           [&](int x, int y) { plot(float(x), float(y), r, g, b, blend); }, 512);
-}
-
-void Fb::circle(float fcx, float fcy, int rad, int r, int g, int b, Blend blend) {
-  for_circle(round_js(fcx), round_js(fcy), rad,
-             [&](int x, int y) { plot(float(x), float(y), r, g, b, blend); });
-}
-
-void Fb::fill_circle(float fcx, float fcy, int rad, int r, int g, int b, Blend blend) {
-  for_disc(round_js(fcx), round_js(fcy), rad, [&](int x0, int x1, int y) {
-    for (int x = x0; x <= x1; x++)
-      plot(float(x), float(y), r, g, b, blend);
-  });
-}
-
-void Fb::blit(const Sprite &s, float fx, float fy, bool flip_x, const uint8_t *pal) {
-  if (pal == nullptr)
-    pal = s.palette.data();
-  const int x = round_js(fx), y = round_js(fy);
-  for (int sy = 0; sy < s.h; sy++)
-    for (int sx = 0; sx < s.w; sx++) {
-      const uint8_t v = s.data[size_t(sy) * s.w + sx];
-      if (!v)
-        continue;
-      const int c = (v - 1) * 3;
-      set(float(x + (flip_x ? s.w - 1 - sx : sx)), float(y + sy), pal[c], pal[c + 1], pal[c + 2]);
-    }
-}
-
-void Fb::blit_scaled(const Sprite &s, float fx, float fy, int dw, int dh, bool flip_x, const uint8_t *pal) {
-  if (pal == nullptr)
-    pal = s.palette.data();
-  const int x = round_js(fx), y = round_js(fy);
-  for (int ty = 0; ty < dh; ty++) {
-    const int sy = ty * s.h / dh;
-    for (int tx = 0; tx < dw; tx++) {
-      int sx = tx * s.w / dw;
-      if (flip_x)
-        sx = s.w - 1 - sx;
-      const uint8_t v = s.data[size_t(sy) * s.w + sx];
-      if (!v)
-        continue;
-      const int c = (v - 1) * 3;
-      set(float(x + tx), float(y + ty), pal[c], pal[c + 1], pal[c + 2]);
-    }
-  }
-}
-
-int Fb::text(float x, float y, const char *str, int r, int g, int b, int sx, int sy) {
-  return draw_text(x, y, str, sx, sy, [&](int px, int py) {
-    if (px >= 0 && py >= 0 && px < w_ && py < h_) {
-      uint8_t *q = p_ + (py * w_ + px) * 3;
-      q[0] = clamp_(r);
-      q[1] = clamp_(g);
-      q[2] = clamp_(b);
-    }
-  });
-}
-
 int mask_text(uint8_t *mask, int w, int h, float x, float y, const char *str, uint8_t v, int sx, int sy) {
-  return draw_text(x, y, str, sx, sy, [&](int px, int py) {
+  return text_pixels(x, y, str, sx, sy, [&](int px, int py) {
     if (px >= 0 && py >= 0 && px < w && py < h)
       mask[py * w + px] = v;
   });

@@ -98,7 +98,7 @@ void WarRoomEffect::start(Canvas &, Rng &rng) {
 }
 
 // The alert: the radar at the left, the five levels at the right.
-void WarRoomEffect::alert_(Pen &pen, fx::Fb &fb, uint32_t t, uint32_t seed) const {
+void WarRoomEffect::alert_(Pen &pen, uint32_t t, uint32_t seed) const {
   constexpr int kTurn = 2600, kEach = 1900;  // ms: a turn of the beam, a level
   constexpr int kMiddle = 32, kLeft = 70;
   const int beam = fx::turn(t, kTurn);
@@ -127,7 +127,7 @@ void WarRoomEffect::alert_(Pen &pen, fx::Fb &fb, uint32_t t, uint32_t seed) cons
   }
 
   const int level = std::max(1, 5 - int(t / kEach));
-  write(fb, kLeft, 5, "DEFCON", kPhosphor, 2);
+  write(pen, kLeft, 5, "DEFCON", kPhosphor, 2);
   for (int n = 5; n >= 1; n--) {
     const int x = kLeft + (5 - n) * 24;
     const bool on = n == level;
@@ -136,16 +136,16 @@ void WarRoomEffect::alert_(Pen &pen, fx::Fb &fb, uint32_t t, uint32_t seed) cons
       c = pen::scaled(c, 0.45f);
     pen.rect(x, 24, 21, 25, on ? c : pen::scaled(c, 0.2f));
     const char digit[2] = {char('0' + n), 0};
-    write(fb, x + 6, 30, digit, on ? Rgb(0, 0, 0) : pen::scaled(c, 0.5f), 2);
+    write(pen, x + 6, 30, digit, on ? Rgb(0, 0, 0) : pen::scaled(c, 0.5f), 2);
   }
   if (level > 1)
-    write(fb, kLeft, 54, "TRACKING...", kDim);
+    write(pen, kLeft, 54, "TRACKING...", kDim);
   else if (t % 660 < 430)
-    write(fb, 76, 54, "MISSILES INCOMING", kAlarm);
+    write(pen, 76, 54, "MISSILES INCOMING", kAlarm);
 }
 
 // The launches: the ways of the missiles over the world, the impacts that stay red.
-void WarRoomEffect::launches_(Pen &pen, fx::Fb &fb, uint32_t t, uint32_t seed) const {
+void WarRoomEffect::launches_(Pen &pen, uint32_t t, uint32_t seed) const {
   constexpr Inks kColors = make_inks(kMapInks);
   for (int y = 0; y < kMapRows; y++) {
     uint8_t *q = pen.row(y);
@@ -197,23 +197,23 @@ void WarRoomEffect::launches_(Pen &pen, fx::Fb &fb, uint32_t t, uint32_t seed) c
   pen.rect(0, 56, kWidth, 8, Rgb(0, 0, 0));
   char text[24];
   std::snprintf(text, sizeof(text), "IMPACTS %02d", impacts);
-  write(fb, 2, 57, text, kAlarm);
+  write(pen, 2, 57, text, kAlarm);
   std::snprintf(text, sizeof(text), "T-%02d", int((kLaunches - t + 999) / 1000));
-  write(fb, kWidth - 26, 57, text, kPhosphor);
+  write(pen, kWidth - 26, 57, text, kPhosphor);
   const float flash = fx::smoothstep(float(kLaunches - 900), float(kLaunches), float(t));
   if (flash > 0)
     pen.veil(0, 0, kWidth, kHeight, kFlash, int(256 * flash));
 }
 
 // The explosion, then the last line.
-void WarRoomEffect::blast_(Pen &pen, fx::Fb &fb, uint32_t t, uint32_t seed) {
+void WarRoomEffect::blast_(Pen &pen, uint32_t t, uint32_t seed) {
   constexpr uint32_t kDark = 10500, kType = 10600;  // ms: the cloud is gone, the line is typed
   if (t < kDark) {
     constexpr Rgb kGrid{6, 66, 32};
     for (int i = 0; i < 8; i++)
       pen.span(0, kWidth - 1, kGround - 1 + i * i / 8, kGrid);
     for (int i = -12; i <= 12; i++)
-      fb.line(float(96 + i * 9), kGround - 1, float(96 + i * 26), kHeight - 1, kGrid.r, kGrid.g, kGrid.b, fx::Blend::SET);
+      pen.line(float(96 + i * 9), kGround - 1, float(96 + i * 26), kHeight - 1, kGrid.r, kGrid.g, kGrid.b, fx::Blend::SET);
     cloud_.draw(pen, float(t) / 1000, kGround, seed, heat_);
     if (t > kDark - 1000)
       pen.veil(0, 0, kWidth, kHeight, Rgb(0, 0, 0), int((t - (kDark - 1000)) * 256 / 1000));
@@ -224,7 +224,7 @@ void WarRoomEffect::blast_(Pen &pen, fx::Fb &fb, uint32_t t, uint32_t seed) {
     std::memcpy(text, kLast, size_t(typed));
     text[typed] = t % 600 < 300 ? '_' : ' ';
     text[typed + 1] = 0;
-    write(fb, 7, 21, text, kPhosphor, 3);
+    write(pen, 7, 21, text, kPhosphor, 3);
   }
   const int flash = int(256 * decay(float(t) / 600));
   if (flash > 0)
@@ -235,18 +235,17 @@ void WarRoomEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &)
   const CycleAt round = cycle_at(pace_.at(elapsed_ms), film_ ? film_->length() : kRound, 0);
   const uint32_t seed = hash32(seed_, round.index);
   Pen pen(canvas.data());
-  fx::Fb fb(canvas);
   if (film_) {
-    film_->draw(pen, fb, round.at, seed);
+    film_->draw(pen, round.at, seed);
     return;
   }
   pen.rect(0, 0, kWidth, kHeight, kScreen);
   if (round.at < kAlert)
-    alert_(pen, fb, round.at, seed);
+    alert_(pen, round.at, seed);
   else if (round.at < kAlert + kLaunches)
-    launches_(pen, fb, round.at - kAlert, seed);
+    launches_(pen, round.at - kAlert, seed);
   else
-    blast_(pen, fb, round.at - kAlert - kLaunches, seed);
+    blast_(pen, round.at - kAlert - kLaunches, seed);
   for (int y = 0; y < kHeight; y += 2) {  // the lines of the screen
     uint8_t *q = pen.row(y);
     for (int i = 0; i < kWidth * 3; i++)

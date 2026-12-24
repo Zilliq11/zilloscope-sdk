@@ -6,6 +6,7 @@
 #include <string>
 
 #include "cycles.h"
+#include "pen.h"
 
 namespace megazillo {
 
@@ -70,15 +71,15 @@ void SunsetEffect::start(Canvas &canvas, Rng &rng) {
   }
   if (city_on_)
     city_seed_ = rng.next();  // drawn last, and only for the city: the other draws are unchanged
-  fx::Fb(canvas).fill(0);
+  Pen(canvas.data()).fill(0);
 }
 
 void SunsetEffect::city_(Canvas &canvas, uint64_t now) {
   // A skyline: buildings 8 to 15 pixels wide, lower under the sun (4 to 10 pixels) than elsewhere (8 to 29); windows
   // of 2 x 2 pixels on floors every 4 pixels, each lit or not for 4 s at a time, from a hash of its building, its
   // place and its 4 s slot.
-  fx::Fb fb(canvas);
-  const int W = fb.width();
+  Pen pen(canvas.data());
+  const int W = pen.width();
   for (int x = 0, b = 0; x < W; b++) {
     const int bw = 8 + int(hash32(city_seed_, b, 1) % 8);
     const bool middle = std::abs(2 * x + bw - 192) < 60;  // |x + bw / 2 - 96| < 30: under the sun and its glow
@@ -92,14 +93,14 @@ void SunsetEffect::city_(Canvas &canvas, uint64_t now) {
           const uint32_t cell = uint32_t(column / 3 * 16 + floor / 4);
           const uint64_t slot = (now + hash32(city_seed_, b, 100 + cell) % 4000) / 4000;
           if (hash32(city_seed_ ^ uint32_t(slot), b, 200 + cell) < 1932735283u) {  // 0.45 of them
-            fb.set(i, y, 255, 190, 90);
+            pen.set(i, y, 255, 190, 90);
             continue;
           }
         }
         if (y == top)
-          fb.set(i, y, 90, 30, 110);
+          pen.set(i, y, 90, 30, 110);
         else
-          fb.set(i, y, 14, 4, 26);
+          pen.set(i, y, 14, 4, 26);
       }
     x += bw + (hash32(city_seed_, b, 3) % 10 < 3 ? 2 : 0);
   }
@@ -137,9 +138,9 @@ void SunsetEffect::sea_(Canvas &canvas, uint64_t now, float dusk, float dim) {
 
 void SunsetEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t dt_ms, Rng &rng) {
   const uint64_t now_ms = pace_.at(elapsed_ms);
-  fx::Fb fb(canvas);
-  const int W = fb.width(), H = fb.height();
-  uint8_t *p = fb.data();
+  Pen pen(canvas.data());
+  const int W = pen.width(), H = pen.height();
+  uint8_t *p = pen.data();
   const uint8_t *sun_glow = glow().v;
   // cycle: dusk is 0 with the sun up, 1 when it is down, over 90 s; without it, 0 and every term below as before
   const float dusk = cycle_ ? 0.5f - 0.5f * fx::wave(float(now_ms % 90000) * 256 / 90000 + 64) : 0.0f;
@@ -179,25 +180,25 @@ void SunsetEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t dt_ms, R
   const int twinkle = int(fx::tmul(now_ms, 9, 100));
   for (int i = 0; i < kStars; i++) {
     const float v = (90 + 80 * fx::isin(stars_[i * 3 + 2] + twinkle)) * (1 + 0.6f * dusk);  // brighter at night
-    fb.add(stars_[i * 3], stars_[i * 3 + 1], int(v), int(v * 0.85f), int(v));
+    pen.add(stars_[i * 3], stars_[i * 3 + 1], int(v), int(v * 0.85f), int(v));
   }
   if (city_on_)
     city_(canvas, now_ms);
   for (int x = 0; x < W && !city_on_; x++) {
     for (int y = hf_[x]; y < HZ; y++)
-      fb.set(x, y, 40, 10, 64);
+      pen.set(x, y, 40, 10, 64);
     if (hf_[x] < HZ)
-      fb.set(x, hf_[x], 230, 80, 160);
+      pen.set(x, hf_[x], 230, 80, 160);
     for (int y = hn_[x]; y < HZ; y++)
-      fb.set(x, y, 16, 3, 30);
+      pen.set(x, y, 16, 3, 30);
     if (hn_[x] < HZ)
-      fb.set(x, hn_[x], 130, 36, 120);
+      pen.set(x, hn_[x], 130, 36, 120);
   }
   for (int x = 0; x < W; x++)
     if (sea_on_)
-      fb.set(x, HZ, 255, 110, 150);
+      pen.set(x, HZ, 255, 110, 150);
     else
-      fb.set(x, HZ, 255, 130, 170);
+      pen.set(x, HZ, 255, 130, 170);
   if (sea_on_) {
     sea_(canvas, now_ms, dusk, dim);
     return;

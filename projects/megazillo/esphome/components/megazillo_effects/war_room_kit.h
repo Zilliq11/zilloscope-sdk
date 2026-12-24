@@ -16,8 +16,8 @@ inline float ease(float t, float tau) { return 1 - decay(t / tau); }
 
 inline float unit01(float v) { return std::clamp(v, 0.0f, 1.0f); }
 
-inline void write(zilloscope::fx::Fb &fb, int x, int y, const char *text, zilloscope::Rgb c, int scale = 1) {
-  fb.text(float(x), float(y), text, c.r, c.g, c.b, scale, scale);
+inline void write(Pen &pen, int x, int y, const char *text, zilloscope::Rgb c, int scale = 1) {
+  pen.text(float(x), float(y), text, c.r, c.g, c.b, scale, scale);
 }
 
 // The mushroom cloud: puffs of smoke, the farthest first. Its cap is a ring of them that rolls, over its stem and the dust

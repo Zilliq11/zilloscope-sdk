@@ -3,6 +3,7 @@
 #include "../zilloscope/params.h"
 #include "../zilloscope/registry.h"
 #include "../zilloscope_fx/fx.h"
+#include "pen.h"
 #include "cycles.h"
 
 namespace megazillo {
@@ -21,7 +22,7 @@ class SnowEffect : public zilloscope::Effect {
   void render(zilloscope::Canvas &canvas, uint64_t now_ms, uint32_t dt_ms, zilloscope::Rng &rng) override;
 
  private:
-  void sleigh_(zilloscope::fx::Fb &fb, uint64_t now_ms);
+  void sleigh_(Pen &pen, uint64_t now_ms);
 
   static constexpr int kFlakes = 150, kStars = 36;
   zilloscope::fx::Pace pace_;  // the speed option, in thousandths

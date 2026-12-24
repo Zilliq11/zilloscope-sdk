@@ -1,6 +1,7 @@
 #include "../zilloscope_fx/hot.h"  // first: -O2 in a -Os firmware
 // The fire effect algorithm is Liemmerle's; see fire.h.
 #include "fire.h"
+#include "pen.h"
 
 #include <cmath>
 
@@ -28,14 +29,14 @@ void FireEffect::start(Canvas &canvas, Rng &rng) {
                          {0.84f, 255, 210, 40}, {1, 255, 255, 190}},
                         256);
   seed_ = rng.next();
-  fx::Fb fb(canvas);
-  fb.fill(0);
+  Pen pen(canvas.data());
+  pen.fill(0);
   // Pre-heat so that the first frame is lit: the steps before the start, as a late mirror runs them.
   for (int64_t n = -int64_t(fh_) - 2; n <= 0; n++)
     step_(uint32_t(n));
   last_step_ = 0;
   now_ms_ = 0;
-  draw_(fb);
+  draw_(pen);
 }
 
 // Step n (from the effect's start, at rate_ per second): the heat at that time, from step n's own draws.
@@ -83,10 +84,10 @@ void FireEffect::step_(uint32_t n) {
   }
 }
 
-void FireEffect::draw_(fx::Fb &fb) {
+void FireEffect::draw_(Pen &pen) {
   const uint8_t *heat = heat_.data(), *lut = lut_.data();
-  uint8_t *p = fb.data();
-  const int w = fb.width();
+  uint8_t *p = pen.data();
+  const int w = pen.width();
   for (int cy = 0; cy < fh_; cy++)
     for (int cx = 0; cx < fw_; cx++) {
       const uint8_t *c = lut + heat[cy * fw_ + cx] * 3;
@@ -113,7 +114,7 @@ void FireEffect::draw_(fx::Fb &fb) {
     const float x = float(rng.below(uint32_t(width))), y = float(height - 4 - int(rng.below(10)));
     const float vx = float(wind >> 5) + fx::rangef(rng, -3, 3), vy = -fx::rangef(rng, 18, 34);
     const float k = std::min(1.0f, (life - age) / 900.0f);
-    fb.add(x + vx * age / 1000, y + vy * age / 1000, int(255 * k), int(150 * k * k), int(40 * k * k));
+    pen.add(x + vx * age / 1000, y + vy * age / 1000, int(255 * k), int(150 * k * k), int(40 * k * k));
   }
 }
 
@@ -128,8 +129,8 @@ void FireEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) {
     step_(uint32_t(++last_step_));
   now_ms_ = now_ms;
   if (stepped) {
-    fx::Fb fb(canvas);
-    draw_(fb);
+    Pen pen(canvas.data());
+    draw_(pen);
   }
 }
 

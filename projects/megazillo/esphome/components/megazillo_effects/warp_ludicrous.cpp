@@ -245,8 +245,8 @@ void LudicrousJump::draw_cloth_(Canvas &canvas, int at, uint64_t depth, int ox, 
 void LudicrousJump::draw_stars_(Canvas &canvas, int at, uint64_t depth, float pace, float ox, float oy,
                                 const WarpStars &stars) const {
   constexpr float kOne = 1 << kDepthBits;
-  fx::Fb fb(canvas);
-  WarpStars::draw_sky(fb, std::clamp((pace - kCruise) / (kLight - kCruise), 0.0f, 1.0f));
+  Pen pen(canvas.data());
+  WarpStars::draw_sky(pen, std::clamp((pace - kCruise) / (kLight - kCruise), 0.0f, 1.0f));
   // From ridiculous speed on, the streaks take the colours of the cloth, until the ship stops.
   const float dyed = at < kStopAt ? std::clamp(float(at - kRidiculousAt) / 60, 0.0f, 1.0f) : 0.0f;
   const auto dye = [this, dyed](float edge, float bri, WarpStars::Light &light) {
@@ -263,7 +263,7 @@ void LudicrousJump::draw_stars_(Canvas &canvas, int at, uint64_t depth, float pa
     const uint32_t whole = uint32_t(span);
     const uint64_t far = depth + uint32_t(stars.offset(i) * span), flight = far / whole;
     const float z = 1 - float(uint32_t(far - flight * whole)) / kOne;
-    stars.draw(fb, i, {uint32_t(flight), z}, cx, cy, tail, dye);
+    stars.draw(pen, i, {uint32_t(flight), z}, cx, cy, tail, dye);
   }
 }
 

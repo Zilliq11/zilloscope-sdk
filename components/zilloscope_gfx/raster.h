@@ -1,5 +1,5 @@
 #pragma once
-// The pixels of a line, a circle and a disc, once for every drawing kit (Canvas, fx::Fb, paint): each calls `put`
+// The pixels of a line, a circle and a disc, once for every drawing kit (Canvas, fx::Pen, paint): each calls `put`
 // with the coordinates and writes them its own way.
 #include <climits>
 #include <cstdlib>

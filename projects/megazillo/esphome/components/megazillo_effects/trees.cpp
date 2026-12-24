@@ -1,6 +1,7 @@
 #include "../zilloscope_fx/hot.h"  // first: -O2 in a -Os firmware
 #include "trees.h"
 #include "palette.h"
+#include "pen.h"
 
 #include <algorithm>
 #include <cmath>
@@ -13,12 +14,24 @@ using namespace zilloscope;
 
 namespace {
 
+// The star at the top of the tall tree: a letter per pixel, '.' transparent.
+constexpr const char *const kStar[] = {
+    "...Y...",
+    "..YYY..",
+    "YYYWYYY",
+    ".YYWYY.",
+    "..YYY..",
+    ".YY.YY.",
+    "Y.....Y",
+};
+constexpr Ink kStarInks[] = {{'Y', {255, 205, 50}}, {'W', {255, 255, 220}}};
+DRAWING_CHECK(kStar, kStarInks);
+constexpr Drawing kStarBody = drawing(kStar);
+constexpr Inks kStarColors = make_inks(kStarInks);
+
 struct TreesAssets {
-  fx::Sprite star;
   uint8_t halo[13 * 13];  // radial falloff of the star's glow
   TreesAssets() {
-    star = fx::make_sprite({"...Y...", "..YYY..", "YYYWYYY", ".YYWYY.", "..YYY..", ".YY.YY.", "Y.....Y"},
-                           {{'Y', 255, 205, 50}, {'W', 255, 255, 220}});
     for (int y = 0; y < 13; y++)
       for (int x = 0; x < 13; x++) {
         const float d = std::sqrt(float((x - 6) * (x - 6) + (y - 6) * (y - 6)));
@@ -35,7 +48,7 @@ const TreesAssets &assets() {
 
 }  // namespace
 
-int TreesEffect::tree_(fx::Fb &bg, int cx, int h, int hw, int tiers, int trunk_h, float shade, Rng &rng) {
+int TreesEffect::tree_(Pen &bg, int cx, int h, int hw, int tiers, int trunk_h, float shade, Rng &rng) {
   const int top_y = 58 - trunk_h - h;
   const float tier_len = float(h) / float(tiers);
   auto width_at = [&](int ry) {
@@ -98,7 +111,7 @@ void TreesEffect::start(Canvas &canvas, Rng &rng) {
   n_ = 0;
   tin_ = 0;
   bg_.assign(size_t(W) * H * 3, 0);
-  fx::Fb bg(bg_.data(), W, H);
+  Pen bg(bg_.data());
   const std::vector<uint8_t> sky = fx::gradient({{0, 2, 4, 16}, {0.65f, 10, 18, 44}, {1, 16, 24, 54}}, H);
   for (int y = 0; y < H; y++)
     for (int x = 0; x < W; x++)
@@ -144,16 +157,16 @@ void TreesEffect::start(Canvas &canvas, Rng &rng) {
 
 void TreesEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) {
   const uint64_t now_ms = pace_.at(elapsed_ms);  // the speed option
-  fx::Fb fb(canvas);
-  const int W = fb.width(), H = fb.height();
-  std::memcpy(fb.data(), bg_.data(), bg_.size());
+  Pen pen(canvas.data());
+  const int W = pen.width(), H = pen.height();
+  std::memcpy(pen.data(), bg_.data(), bg_.size());
   const uint32_t mode = (now_ms / 8000) % 3, chase = now_ms / 120, shift = now_ms / 400;
   const int tw = int(fx::tmul(now_ms, 12, 100));
   // Tinsel glints: three a frame, from the frame's number.
   const uint32_t frame_number = now_ms / kStepMs;
   for (int k = 0; k < 3; k++) {
     const int i = tin_ ? int(hash32(seed_, frame_number, k) % uint32_t(tin_)) : 0;
-    fb.add(tin_x_[i], tin_y_[i], 120, 110, 70);
+    pen.add(tin_x_[i], tin_y_[i], 120, 110, 70);
   }
   for (int i = 0; i < n_; i++) {
     float b;
@@ -169,14 +182,14 @@ void TreesEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) {
     }
     const uint8_t *c = kLegacy[ci];
     const int x = lx_[i], y = ly_[i];
-    fb.set(x, y, int(c[0] * b), int(c[1] * b), int(c[2] * b));
+    pen.set(x, y, int(c[0] * b), int(c[1] * b), int(c[2] * b));
     if (b > 0.6f) {
       const float g = (b - 0.6f) * 0.55f;
       const int r = int(c[0] * g), gg = int(c[1] * g), bb = int(c[2] * g);
-      fb.add(x - 1, y, r, gg, bb);
-      fb.add(x + 1, y, r, gg, bb);
-      fb.add(x, y - 1, r, gg, bb);
-      fb.add(x, y + 1, r, gg, bb);
+      pen.add(x - 1, y, r, gg, bb);
+      pen.add(x + 1, y, r, gg, bb);
+      pen.add(x, y - 1, r, gg, bb);
+      pen.add(x, y + 1, r, gg, bb);
     }
   }
   // Star with a pulsing halo on the big tree, small stars on the medium trees.
@@ -189,17 +202,17 @@ void TreesEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) {
       if (!h)
         continue;
       const float k = h * pulse;
-      fb.add(90 + x, cy - 6 + y, int(k * 0.45f), int(k * 0.36f), int(k * 0.1f));
+      pen.add(90 + x, cy - 6 + y, int(k * 0.45f), int(k * 0.36f), int(k * 0.1f));
     }
-  fb.blit(as.star, 93, float(cy - 3));
+  pen.draw(kStarBody, 93, cy - 3, kStarColors);
   const int tops[2][2] = {{50, m_top1_ - 1}, {144, m_top2_ - 1}};
   for (const auto &top : tops) {
     const int sx = top[0], sy = top[1];
-    fb.set(sx, sy, 255, 220, 90);
+    pen.set(sx, sy, 255, 220, 90);
     const int v = int(90 * pulse), v8 = int(v * 0.8f);
-    fb.add(sx - 1, sy, v, v8, 10);
-    fb.add(sx + 1, sy, v, v8, 10);
-    fb.add(sx, sy - 1, v, v8, 10);
+    pen.add(sx - 1, sy, v, v8, 10);
+    pen.add(sx + 1, sy, v, v8, 10);
+    pen.add(sx, sy - 1, v, v8, 10);
   }
   // Flakes: from their place at the start, falling from the top again at another place each time.
   const int drift = int(fx::tmul(now_ms, 5, 100));
@@ -208,7 +221,7 @@ void TreesEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) {
     const uint32_t fall = uint32_t(fallen / (H + 1));
     const float y = float(fallen - double(fall) * (H + 1)) - 1;
     const float x = fall == 0 ? fx_[i] : float(hash32(seed_, i, fall) % uint32_t(W));
-    fb.max(x + fx::isin(i * 37 + drift) * 1.2f, y, 190, 200, 220);
+    pen.max(x + fx::isin(i * 37 + drift) * 1.2f, y, 190, 200, 220);
   }
 }
 

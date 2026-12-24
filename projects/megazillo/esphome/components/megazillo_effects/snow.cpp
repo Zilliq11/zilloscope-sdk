@@ -1,5 +1,6 @@
 #include "../zilloscope_fx/hot.h"  // first: -O2 in a -Os firmware
 #include "snow.h"
+#include "pen.h"
 
 #include <algorithm>
 #include <cmath>
@@ -11,47 +12,58 @@ using namespace zilloscope;
 
 namespace {
 
-struct SnowSprites {
-  fx::Sprite deer_a, deer_b, sleigh;
-  SnowSprites() {
-    const std::initializer_list<fx::Key> deer = {{'a', 190, 160, 110}, {'b', 140, 85, 40}, {'d', 60, 30, 15},
-                                                 {'k', 25, 14, 8},     {'w', 230, 225, 210}, {'g', 235, 185, 40}};
-    deer_a = fx::make_sprite({"..........a..a", "..........aaa.", "..........bkbb", "..........bbbd", ".........bb...",
-                              ".wbbbbbbbbb...", "..bggbbbbbbb..", "..bbbbbbbbbb..", "..b..b...b..b.", ".k...k..k....k"},
-                             deer);
-    deer_b = fx::make_sprite({"..........a..a", "..........aaa.", "..........bkbb", "..........bbbd", ".........bb...",
-                              ".wbbbbbbbbb...", "..bggbbbbbbb..", "..bbbbbbbbbb..", "...bb....bb...", "....k.....k..."},
-                             deer);
-    sleigh = fx::make_sprite(
-        {
-            "..........w...........",
-            ".........rr...........",
-            "........rrr...........",
-            "........wwww..........",
-            "..nnn...sks...........",
-            ".nnnnn..wwww..........",
-            ".nnnnn.rrwwrr.......g.",
-            "RRRRRRRRRRRRRRRRRR..g.",
-            "RYYYYYYYYYYYYYYYYR..g.",
-            ".RRRRRRRRRRRRRRRRR.g..",
-            "...g.....g.....g..g...",
-            "..gggggggggggggggg....",
-        },
-        {{'w', 240, 240, 240},
-         {'r', 220, 30, 30},
-         {'s', 240, 180, 140},
-         {'k', 20, 10, 10},
-         {'n', 150, 110, 60},
-         {'R', 170, 20, 30},
-         {'Y', 240, 190, 50},
-         {'g', 200, 160, 60}});
-  }
+// The reindeer and the sleigh: a letter per pixel, '.' transparent, and the colour of each letter.
+constexpr const char *const kDeerA[] = {
+    "..........a..a",
+    "..........aaa.",
+    "..........bkbb",
+    "..........bbbd",
+    ".........bb...",
+    ".wbbbbbbbbb...",
+    "..bggbbbbbbb..",
+    "..bbbbbbbbbb..",
+    "..b..b...b..b.",
+    ".k...k..k....k",
 };
-
-const SnowSprites &sprites() {
-  static const SnowSprites s;
-  return s;
-}
+constexpr const char *const kDeerB[] = {
+    "..........a..a",
+    "..........aaa.",
+    "..........bkbb",
+    "..........bbbd",
+    ".........bb...",
+    ".wbbbbbbbbb...",
+    "..bggbbbbbbb..",
+    "..bbbbbbbbbb..",
+    "...bb....bb...",
+    "....k.....k...",
+};
+constexpr Ink kDeerInks[] = {
+    {'a', {190, 160, 110}}, {'b', {140, 85, 40}}, {'d', {60, 30, 15}}, {'k', {25, 14, 8}}, {'w', {230, 225, 210}},
+    {'g', {235, 185, 40}}
+};
+constexpr const char *const kSleigh[] = {
+    "..........w...........",
+    ".........rr...........",
+    "........rrr...........",
+    "........wwww..........",
+    "..nnn...sks...........",
+    ".nnnnn..wwww..........",
+    ".nnnnn.rrwwrr.......g.",
+    "RRRRRRRRRRRRRRRRRR..g.",
+    "RYYYYYYYYYYYYYYYYR..g.",
+    ".RRRRRRRRRRRRRRRRR.g..",
+    "...g.....g.....g..g...",
+    "..gggggggggggggggg....",
+};
+constexpr Ink kSleighInks[] = {
+    {'w', {240, 240, 240}}, {'r', {220, 30, 30}}, {'s', {240, 180, 140}}, {'k', {20, 10, 10}}, {'n', {150, 110, 60}},
+    {'R', {170, 20, 30}}, {'Y', {240, 190, 50}}, {'g', {200, 160, 60}}
+};
+DRAWING_CHECK(kDeerA, kDeerInks);
+DRAWING_CHECK(kDeerB, kDeerInks);
+DRAWING_CHECK(kSleigh, kSleighInks);
+constexpr Drawing kDeerBodyA = drawing(kDeerA), kDeerBodyB = drawing(kDeerB), kSleighBody = drawing(kSleigh);
+constexpr Inks kDeerColors = make_inks(kDeerInks), kSleighColors = make_inks(kSleighInks);
 
 }  // namespace
 
@@ -66,9 +78,8 @@ SnowEffect::SnowEffect(const Params &params)
 
 void SnowEffect::start(Canvas &canvas, Rng &rng) {
   const int W = canvas.width(), H = canvas.height();
-  sprites();
   bg_.assign(size_t(W) * H * 3, 0);
-  fx::Fb bg(bg_.data(), W, H);
+  Pen bg(bg_.data());
   const std::vector<uint8_t> night = fx::gradient({{0, 2, 4, 16}, {0.65f, 10, 18, 44}, {1, 16, 24, 54}}, H);
   for (int y = 0; y < H; y++)
     for (int x = 0; x < W; x++)
@@ -152,7 +163,7 @@ void SnowEffect::start(Canvas &canvas, Rng &rng) {
 }
 
 // The sleigh crosses once per cycle, from a time of its cycle (the first at 2.5 s), with its trail of sparkles.
-void SnowEffect::sleigh_(fx::Fb &fb, uint64_t now_ms) {
+void SnowEffect::sleigh_(Pen &pen, uint64_t now_ms) {
   constexpr float kFrom = -96, kSpeed = 34;  // px, px/s
   constexpr uint32_t kCrossing = 8800, kEmitMs = 25, kTrailLife = 1300;
   const uint32_t cycle = now_ms / kSleighCycle, in = now_ms % kSleighCycle;
@@ -167,7 +178,6 @@ void SnowEffect::sleigh_(fx::Fb &fb, uint64_t now_ms) {
     return fx::round_js(base_y + fx::isin(int(fx::tmul(ms, 25, 100)) - 40) * 1.2f);
   };
   const bool on = x_at(t) <= 200;
-  const SnowSprites &sp = sprites();
   if (on) {
     const float x = x_at(t);
     const int bob = int(fx::tmul(now_ms, 25, 100)), sy = y_at(now_ms);
@@ -176,12 +186,12 @@ void SnowEffect::sleigh_(fx::Fb &fb, uint64_t now_ms) {
     for (int k = 0; k < 4; k++) {
       const int rx = fx::round_js(x + 27 + k * 17);
       const int ry = fx::round_js(base_y + 2 + fx::isin(bob + k * 48) * 1.5f);
-      fb.line(px, py, float(rx + 3), float(ry + 6), 170, 130, 50, fx::Blend::SET);
-      fb.blit(((gallop + k) & 1) ? sp.deer_a : sp.deer_b, float(rx), float(ry));
+      pen.line(px, py, float(rx + 3), float(ry + 6), 170, 130, 50, fx::Blend::SET);
+      pen.draw(((gallop + k) & 1) ? kDeerBodyA : kDeerBodyB, rx, ry, kDeerColors);
       px = float(rx + 10);
       py = float(ry + 6);
     }
-    fb.blit(sp.sleigh, x, float(sy));
+    pen.draw(kSleighBody, fx::round_js(x), sy, kSleighColors);
   }
   // Sparkles: one every kEmitMs while the sleigh flies, each with its own draws; the last ones still alive.
   const uint32_t last = std::min(t, kCrossing) / kEmitMs, first = t > kTrailLife ? (t - kTrailLife) / kEmitMs : 1;
@@ -198,22 +208,22 @@ void SnowEffect::sleigh_(fx::Fb &fb, uint64_t now_ms) {
     if (age >= life || !(hash32(seed_, frame, e, cycle) & 3))
       continue;
     const float k = (life - age) / life;
-    fb.add(x0 + vx * age / 1000, y0 + vy * age / 1000, int(255 * k), int(210 * k), int(90 * k));
+    pen.add(x0 + vx * age / 1000, y0 + vy * age / 1000, int(255 * k), int(210 * k), int(90 * k));
   }
 }
 
 void SnowEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) {
   const uint64_t now_ms = pace_.at(elapsed_ms);
-  fx::Fb fb(canvas);
-  const int W = fb.width(), H = fb.height();
-  std::memcpy(fb.data(), bg_.data(), bg_.size());
+  Pen pen(canvas.data());
+  const int W = pen.width(), H = pen.height();
+  std::memcpy(pen.data(), bg_.data(), bg_.size());
   const int twinkle = int(fx::tmul(now_ms, 6, 100));
   for (int i = 0; i < kStars; i++) {
     const float v = 90 + 80 * fx::isin(sp_[i] + twinkle);
     if (v > 20)
-      fb.max(sx_[i], sy_[i], int(v), int(v), int(v * 1.1f > 255 ? 255 : v * 1.1f));
+      pen.max(sx_[i], sy_[i], int(v), int(v), int(v * 1.1f > 255 ? 255 : v * 1.1f));
   }
-  sleigh_(fb, now_ms);
+  sleigh_(pen, now_ms);
   // Snow: each flake falls at its speed, and from the top again at another place; the wind pushes it sideways by
   // the wind's integral since the start (a slow sine, by 500 ms slots, plus 2 px/s).
   const uint32_t slot = now_ms / 500;
@@ -233,14 +243,14 @@ void SnowEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) {
       xs += span;
     const float x = float(xs) - 2 + fx::isin(fp_[i] + drift) * 1.5f;
     if (l == 0) {
-      fb.max(x, y, 110, 120, 140);
+      pen.max(x, y, 110, 120, 140);
     } else if (l == 1) {
-      fb.max(x, y, 185, 195, 215);
+      pen.max(x, y, 185, 195, 215);
     } else {
-      fb.set(x, y, 255, 255, 255);
-      fb.max(x + 1, y, 170, 175, 190);
-      fb.max(x, y + 1, 170, 175, 190);
-      fb.max(x + 1, y + 1, 120, 125, 140);
+      pen.set(x, y, 255, 255, 255);
+      pen.max(x + 1, y, 170, 175, 190);
+      pen.max(x, y + 1, 170, 175, 190);
+      pen.max(x + 1, y + 1, 120, 125, 140);
     }
   }
 }

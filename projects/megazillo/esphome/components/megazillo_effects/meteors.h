@@ -6,6 +6,7 @@
 #include "../zilloscope/params.h"
 #include "../zilloscope/registry.h"
 #include "../zilloscope_fx/fx.h"
+#include "pen.h"
 #include "../zilloscope_fx/rock_game.h"
 
 namespace megazillo {
@@ -49,15 +50,15 @@ class MeteorsEffect : public zilloscope::Effect {
   bool hidden_(const Game::Ship &ship) const;
   float flung_at_(int age) const { return flung_[age < kFlung ? age : kFlung - 1]; }
 
-  void draw_arcade_(zilloscope::fx::Fb &fb) const;
-  void draw_neon_(zilloscope::fx::Fb &fb);
-  void draw_grid_(zilloscope::fx::Fb &fb);
-  void draw_relief_(zilloscope::fx::Fb &fb) const;
-  void draw_sky_(zilloscope::fx::Fb &fb) const;
-  void draw_rock_(zilloscope::fx::Fb &fb, const Game::Rock &rock, float x, float y) const;
-  void draw_blast_(zilloscope::fx::Fb &fb, const Game::Burst &burst) const;
-  void draw_radar_(zilloscope::fx::Fb &fb) const;
-  void draw_hud_(zilloscope::fx::Fb &fb, const zilloscope::Rgb (&colors)[2], int light) const;
+  void draw_arcade_(Pen &pen) const;
+  void draw_neon_(Pen &pen);
+  void draw_grid_(Pen &pen);
+  void draw_relief_(Pen &pen) const;
+  void draw_sky_(Pen &pen) const;
+  void draw_rock_(Pen &pen, const Game::Rock &rock, float x, float y) const;
+  void draw_blast_(Pen &pen, const Game::Burst &burst) const;
+  void draw_radar_(Pen &pen) const;
+  void draw_hud_(Pen &pen, const zilloscope::Rgb (&colors)[2], int light) const;
 
   Style style_;
   int ships_;

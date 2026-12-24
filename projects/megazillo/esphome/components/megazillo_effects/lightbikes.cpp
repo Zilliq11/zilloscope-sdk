@@ -1103,11 +1103,10 @@ void LightbikesEffect::map_(Pen &pen, int followed) const {
 // ======================= the frame =======================
 
 // The countdown, then the name of the winner, their top at row y.
-void LightbikesEffect::words_(Pen &pen, Canvas &canvas, int y) const {
-  fx::Fb fb(canvas);
+void LightbikesEffect::words_(Pen &pen, int y) const {
   const auto write = [&](const char *text, float middle, int top, Rgb c, int scale) {
     const float left = middle - float(fx::text_width(text, scale)) / 2;
-    fb.text(float(pen::round(left)), float(top), text, c.r, c.g, c.b, scale);
+    pen.text(float(pen::round(left)), float(top), text, c.r, c.g, c.b, scale);
   };
   const int at = round_.at();
   if (at < Round::kStart) {
@@ -1160,7 +1159,7 @@ void LightbikesEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng
     behind_(pen);
     words = round_.over() ? 5 : 24;  // above the winner
   }
-  words_(pen, canvas, words);
+  words_(pen, words);
   fade_(pen);
 }
 

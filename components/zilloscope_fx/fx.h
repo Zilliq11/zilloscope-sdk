@@ -1,8 +1,8 @@
 #pragma once
-// Drawing kit of the effects, ported from the animation lab of Megazillo (design/animations/ in Megazillo's original
-// repository) so that its animations port line by line: the same pixel helpers (set, saturating add, per-channel max), Bresenham line,
-// midpoint circles, string sprites with palettes, gradient tables, the 256-step sine table and the 5x7 font.
-// Everything works on the RGB888 buffer of a Canvas, or on a one-byte mask for text.
+// The effects' kit: the maths that give the same float on the device, natively and in WebAssembly (the 256-step sine
+// table, the arctangents, e^-x), the time of an effect, colours in floats and in one word, gradient tables and the
+// 5 x 7 font. It began as a port of Megazillo's animation lab (design/animations/ in its original repository), so that
+// its animations port line by line. What draws is the pen (pen.h): on the RGB888 bytes of a canvas.
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -14,6 +14,7 @@
 #include "../zilloscope/params.h"
 #include "../zilloscope_gfx/canvas.h"
 #include "../zilloscope_gfx/rng.h"
+#include "mini_font.h"
 
 namespace zilloscope {
 namespace fx {
@@ -227,94 +228,40 @@ struct Stop {
 };
 std::vector<uint8_t> gradient(std::initializer_list<Stop> stops, int n);
 
-// String rows + one colour per key; '.' is transparent.
-struct Sprite {
-  int w{0}, h{0};
-  std::vector<uint8_t> data;     // 0 = transparent, else palette index + 1
-  std::vector<uint8_t> palette;  // RGB triplets
-  std::vector<char> keys;
-};
-struct Key {
-  char key;
-  uint8_t r, g, b;
-};
-Sprite make_sprite(std::initializer_list<const char *> rows, std::initializer_list<Key> colors);
-// Same keys, some colours replaced (colour variants).
-std::vector<uint8_t> make_palette(const Sprite &sprite, std::initializer_list<Key> colors);
-
 // How a pixel meets the one already there: replaced, added (saturating), or the brighter of each channel.
 enum class Blend : uint8_t { SET, ADD, MAX };
 
-// The framebuffer of a canvas, with the lab's helpers. Coordinates are rounded down like the lab's "| 0"; colour
-// channels outside 0..255 are clamped.
-class Fb {
- public:
-  explicit Fb(Canvas &canvas) : p_(canvas.data()), w_(canvas.width()), h_(canvas.height()) {}
-  // Any RGB888 buffer of w x h pixels (static backgrounds built once).
-  Fb(uint8_t *pixels, int w, int h) : p_(pixels), w_(w), h_(h) {}
-  uint8_t *data() { return p_; }
-  int width() const { return w_; }
-  int height() const { return h_; }
-  int size() const { return w_ * h_ * 3; }
-
-  void fill(uint8_t v);
-  void set(float x, float y, int r, int g, int b) {
-    if (uint8_t *q = at_(x, y)) {
-      q[0] = clamp_(r);
-      q[1] = clamp_(g);
-      q[2] = clamp_(b);
+// The glyph of a character in the 5 x 7 font (mini_font.h), lower case as upper case; -1 for none.
+int glyph_index(char c);
+// The pixels of a text in the 5 x 7 font, 6 px advance, each font pixel sx x sy (sy 0: as sx): put(x, y) for each, on
+// any surface. The pen is rounded to the nearest pixel. Returns x after the last advance (the lab's drawText).
+template<typename Put> int text_pixels(float x, float y, const char *str, int sx, int sy, Put put) {
+  if (sx < 1)
+    sx = 1;
+  if (sy < 1)
+    sy = sx;
+  const int x0 = round_js(x), y0 = round_js(y);
+  int cx = x0;
+  for (const char *s = str; *s; s++) {
+    const int gi = glyph_index(*s);
+    if (gi > 0) {
+      for (int row = 0; row < 7; row++) {
+        const uint8_t bits = MINI_FONT_DATA[gi * 7 + row];
+        if (!bits)
+          continue;
+        for (int col = 0; col < 5; col++) {
+          if (!(bits & (16 >> col)))
+            continue;
+          for (int yy = 0; yy < sy; yy++)
+            for (int xx = 0; xx < sx; xx++)
+              put(cx + col * sx + xx, y0 + row * sy + yy);
+        }
+      }
     }
+    cx += 6 * sx;
   }
-  void add(float x, float y, int r, int g, int b) {
-    if (uint8_t *q = at_(x, y)) {
-      q[0] = clamp_(q[0] + r);
-      q[1] = clamp_(q[1] + g);
-      q[2] = clamp_(q[2] + b);
-    }
-  }
-  void max(float x, float y, int r, int g, int b) {
-    if (uint8_t *q = at_(x, y)) {
-      if (r > q[0])
-        q[0] = clamp_(r);
-      if (g > q[1])
-        q[1] = clamp_(g);
-      if (b > q[2])
-        q[2] = clamp_(b);
-    }
-  }
-  void plot(float x, float y, int r, int g, int b, Blend blend) {
-    if (blend == Blend::ADD)
-      add(x, y, r, g, b);
-    else if (blend == Blend::MAX)
-      max(x, y, r, g, b);
-    else
-      set(x, y, r, g, b);
-  }
-  void fill_rect(float x, float y, float w, float h, int r, int g, int b);
-  // Rounded to the nearest pixel; a line stops after 512 pixels.
-  void line(float x0, float y0, float x1, float y1, int r, int g, int b, Blend blend);
-  void circle(float cx, float cy, int rad, int r, int g, int b, Blend blend);
-  void fill_circle(float cx, float cy, int rad, int r, int g, int b, Blend blend);
-  void blit(const Sprite &sprite, float x, float y, bool flip_x = false, const uint8_t *palette = nullptr);
-  void blit_scaled(const Sprite &sprite, float x, float y, int dw, int dh, bool flip_x = false,
-                   const uint8_t *palette = nullptr);
-  // 5x7 font, 6 px advance, scale sx x sy. Returns x after the last advance (the lab's drawText).
-  int text(float x, float y, const char *str, int r, int g, int b, int sx = 1, int sy = 0);
-
- private:
-  // The pixel at (x, y) truncated, nullptr outside (compared as floats: -0.5 is outside, as in the lab). Written so
-  // that a coordinate that is not a number (an effect's division by zero) is outside too: every comparison with NaN
-  // is false, and int(NaN) would point anywhere.
-  uint8_t *at_(float x, float y) {
-    if (!(x >= 0 && y >= 0 && x < w_ && y < h_))
-      return nullptr;
-    return p_ + (int(y) * w_ + int(x)) * 3;
-  }
-  static uint8_t clamp_(int v) { return uint8_t(v < 0 ? 0 : v > 255 ? 255 : v); }
-
-  uint8_t *p_;
-  int w_, h_;
-};
+  return cx;
+}
 
 // Text into a one-byte mask (value written = v), as the lab's drawText with channels = 1.
 int mask_text(uint8_t *mask, int w, int h, float x, float y, const char *str, uint8_t v, int sx = 1, int sy = 0);

@@ -252,11 +252,12 @@ void test_draw_glyph() {
 
 }  // namespace
 
-// fx::Fb: what falls outside is not drawn, a coordinate that is not a number nor finite included (an effect's
-// division by zero); -0.5 is outside, as in the lab.
+// The pen with the coordinates of an animation in floats: what falls outside is not drawn, a coordinate that is not a
+// number nor finite included (an effect's division by zero); -0.5 is outside, as in the lab. Then its shapes, its
+// 5 x 7 text and a drawing stretched.
 void test_fx_bounds() {
   zilloscope::Canvas canvas(35, 25);
-  zilloscope::fx::Fb fb(canvas);
+  zilloscope::fx::Pen<35, 25> fb(canvas.data());
   const float bad[] = {std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity(),
                        -std::numeric_limits<float>::infinity()};
   for (float v : bad) {
@@ -273,6 +274,54 @@ void test_fx_bounds() {
   check(dark, "fx bounds: nothing drawn for NaN, infinities, -0.5 and the width");
   fb.set(34.9f, 24.9f, 255, 0, 0);
   check(canvas.data()[(24 * 35 + 34) * 3] == 255, "fx bounds: the last pixel, truncated");
+
+  const auto lit = [&] {
+    int count = 0;
+    for (int y = 0; y < 25; y++)
+      for (int x = 0; x < 35; x++)
+        count += !(canvas.get(x, y) == Rgb());
+    return count;
+  };
+  fb.fill(0);
+  fb.set(2, 2, 300, -5, 128);
+  fb.add(2, 2, -100, 40, 200);
+  fb.max(2, 2, 10, 90, 0);
+  check(canvas.get(2, 2) == Rgb(155, 90, 255), "pen in floats: channels bounded, add in both ways, max by channel");
+  fb.fill(0);
+  fb.fill_rect(-3.5f, 22.9f, 6.2f, 9, 1, 2, 3);
+  check(lit() == 3 * 3 && canvas.get(0, 22) == Rgb(1, 2, 3) && canvas.get(2, 24) == Rgb(1, 2, 3),
+        "pen in floats: a rectangle cut toward zero, then at the edges");
+  fb.fill(0);
+  fb.line(1.4f, 1.6f, 6.4f, 1.6f, 9, 9, 9, fx::Blend::SET);
+  fb.line(-600, 10, 600, 10, 5, 5, 5, fx::Blend::ADD);
+  check(canvas.get(1, 2) == Rgb(9, 9, 9) && canvas.get(6, 2) == Rgb(9, 9, 9) && canvas.get(7, 2) == Rgb() &&
+            canvas.get(0, 10) == Rgb() && lit() == 6,
+        "pen in floats: a line between its rounded ends; one that stops after 512 pixels");
+  fb.fill(0);
+  fb.circle(10, 10, 3, 4, 4, 4, fx::Blend::SET);
+  const int ring = lit();
+  fb.fill_circle(10, 10, 3, 4, 4, 4, fx::Blend::MAX);
+  check(ring == 16 && lit() > ring && canvas.get(10, 10) == Rgb(4, 4, 4) && canvas.get(13, 10) == Rgb(4, 4, 4) &&
+            canvas.get(14, 10) == Rgb(),
+        "pen in floats: a circle and its disc");
+  fb.fill(0);
+  const int after = fb.text(1.4f, 2, "I1", 7, 8, 9), after_big = fb.text(30, 20, "W", 1, 1, 1, 2);
+  check(after == 13 && after_big == 42 && canvas.get(2, 2) == Rgb(7, 8, 9) && canvas.get(1, 2) == Rgb() &&
+            fx::text_width("I1") == 11 && fx::glyph_index('i') == fx::glyph_index('I') && fx::glyph_index('~') == -1,
+        "pen in floats: the 5 x 7 text, its advance, lower case as upper case");
+  static constexpr const char *const kDotRows[] = {
+      "A.",
+      ".B",
+  };
+  static constexpr Ink kDotInks[] = {{'A', Rgb(10, 0, 0)}, {'B', Rgb(0, 20, 0)}};
+  DRAWING_CHECK(kDotRows, kDotInks);
+  fb.fill(0);
+  fb.draw_scaled(drawing(kDotRows), 33, 23, 4, 4, make_inks(kDotInks));
+  fb.draw_scaled(drawing(kDotRows), 4, 4, 4, 2, make_inks(kDotInks), true);
+  check(canvas.get(33, 23) == Rgb(10, 0, 0) && canvas.get(34, 24) == Rgb(10, 0, 0) && canvas.get(6, 4) == Rgb(10, 0, 0) &&
+            canvas.get(7, 4) == Rgb(10, 0, 0) && canvas.get(4, 5) == Rgb(0, 20, 0) && canvas.get(4, 4) == Rgb() &&
+            lit() == 4 + 4,
+        "pen: a drawing stretched, cut at the corner, and in a mirror");
 }
 
 // The integer angles (angle.h): the same on every platform, so plain values.

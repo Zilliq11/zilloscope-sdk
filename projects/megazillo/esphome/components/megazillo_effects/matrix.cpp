@@ -1,5 +1,6 @@
 #include "../zilloscope_fx/hot.h"  // first: -O2 in a -Os firmware
 #include "matrix.h"
+#include "pen.h"
 
 #include <algorithm>
 #include <cmath>
@@ -65,7 +66,7 @@ void MatrixEffect::start(Canvas &canvas, Rng &rng) {
     period_[c] = 3000 + hash32(seed_, c, 1) % 5000;
     offset_[c] = hash32(seed_, c, 2) % period_[c];
   }
-  fx::Fb(canvas).fill(0);
+  Pen(canvas.data()).fill(0);
 }
 
 // The fall of column c in a cycle: it ends below the screen (row R + 6) within the column's period.
@@ -129,8 +130,8 @@ void MatrixEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) 
     return;
   }
   const int C = kCols, R = kRows;
-  fx::Fb fb(canvas);
-  fb.fill(0);
+  Pen pen(canvas.data());
+  pen.fill(0);
   const uint8_t *table = lut().c;
   for (int c = 0; c < C; c++) {
     const CycleAt at = cycle_at(now_ms, period_[c], offset_[c]);
@@ -161,7 +162,7 @@ void MatrixEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) 
       const int x0 = c * 4, y0 = r * 6;
       for (int bit = 0; bit < 15; bit++)
         if (g & (1u << (14 - bit)))
-          fb.set(float(x0 + bit % 3), float(y0 + bit / 3), cr, cgr, cbl);
+          pen.set(float(x0 + bit % 3), float(y0 + bit / 3), cr, cgr, cbl);
     }
   }
 }

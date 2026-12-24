@@ -1,5 +1,6 @@
 #include "../zilloscope_fx/hot.h"  // first: -O2 in a -Os firmware
 #include "bubbles.h"
+#include "pen.h"
 
 #include <cmath>
 
@@ -44,9 +45,9 @@ void BubblesEffect::start(Canvas &canvas, Rng &rng) {
 
 void BubblesEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) {
   const uint64_t now_ms = pace_.at(elapsed_ms);  // the speed option
-  fx::Fb fb(canvas);
-  const int W = fb.width(), H = fb.height();
-  uint8_t *p = fb.data();
+  Pen pen(canvas.data());
+  const int W = pen.width(), H = pen.height();
+  uint8_t *p = pen.data();
   const int t1 = int(fx::tmul(now_ms, 2, 100) & 255), t2 = int(fx::tmul(now_ms, 13, 1000) & 255),
             t3 = int(fx::tmul(now_ms, 5, 100) & 255);
   for (int y = 0; y < H; y++) {
@@ -91,9 +92,9 @@ void BubblesEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &)
     for (int j = 0; j < h; j++) {
       const float off = fx::isin(wp_[k] + j * 10 - sway) * (float(j) / float(h)) * 3;
       const float x = wx_[k] + off, y = float(60 - j);
-      fb.set(x, y, 30, 140, 70);
+      pen.set(x, y, 30, 140, 70);
       if (j < h * 0.7f)
-        fb.set(x + 1, y, 12, 80, 44);
+        pen.set(x + 1, y, 12, 80, 44);
     }
   }
   // Bubbles: each rises from below the floor (bottom) to the surface (top), then again; it pops there for kPopMs.
@@ -109,13 +110,13 @@ void BubblesEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &)
       const float kk = 1 - into / bv_[i] * 1000 / kPopMs;
       const int v = int(200 * kk), x2 = v >> 1;
       const float x = x_of_(i, rise - 1, W);
-      fb.add(x, 1, v, v, v);
-      fb.add(x - 1, 1, x2, x2, x2);
-      fb.add(x + 1, 1, x2, x2, x2);
-      fb.add(x, 0, x2, x2, x2);
+      pen.add(x, 1, v, v, v);
+      pen.add(x - 1, 1, x2, x2, x2);
+      pen.add(x + 1, 1, x2, x2, x2);
+      pen.add(x, 0, x2, x2, x2);
       if (kk < 0.5f) {
-        fb.add(x - 2, 0, v, v, v);
-        fb.add(x + 2, 0, v, v, v);
+        pen.add(x - 2, 0, v, v, v);
+        pen.add(x + 2, 0, v, v, v);
       }
     }
     const float y = bottom - into;
@@ -123,14 +124,14 @@ void BubblesEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &)
       continue;
     const float x = x_of_(i, rise, W) + fx::isin(int(hash32(seed_, 100 + i, rise) & 255) + wobble) * bw_[i];
     if (r == 0) {
-      fb.add(x, y, 70, 150, 200);
+      pen.add(x, y, 70, 150, 200);
       continue;
     }
     if (r >= 2)
-      fb.fill_circle(x, y, r - 1, 8, 18, 26, fx::Blend::ADD);
-    fb.circle(x, y, r, 110, 200, 235, fx::Blend::MAX);
+      pen.fill_circle(x, y, r - 1, 8, 18, 26, fx::Blend::ADD);
+    pen.circle(x, y, r, 110, 200, 235, fx::Blend::MAX);
     const int d = (r >> 1) + (r > 2 ? 1 : 0);
-    fb.add(x - d, y - d, 140, 150, 150);
+    pen.add(x - d, y - d, 140, 150, 150);
   }
 }
 

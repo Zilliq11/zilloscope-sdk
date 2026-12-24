@@ -1,6 +1,7 @@
 #include "../zilloscope_fx/hot.h"  // first: -O2 in a -Os firmware
 #include "aliens.h"
 #include "palette.h"
+#include "pen.h"
 
 #include <algorithm>
 #include <cmath>
@@ -15,61 +16,119 @@ namespace {
 
 constexpr int kPlants[5][2] = {{8, 7}, {58, 10}, {100, 6}, {140, 9}, {186, 8}};  // {x, height}
 
-struct AlienSprites {
-  fx::Sprite blorb, blorb_blink, krik_a, krik_b, zib_a, zib_b, saucer;
-  std::vector<uint8_t> blorb_gold;
-  AlienSprites() {
-    const std::initializer_list<fx::Key> blorb_colors = {{'h', 150, 255, 150}, {'g', 60, 200, 80}, {'d', 20, 110, 40},
-                                                         {'w', 255, 255, 255}, {'k', 10, 20, 10},  {'m', 10, 60, 20}};
-    blorb = fx::make_sprite({"....hhhh....", "..hhggggdd..", ".hggwwwwggd.", ".hgwwwwwwgd.", "hggwwkkwwggd",
-                             "hggwwkkwwggd", "hgggwwwwgggd", ".gggggggggd.", ".gggmmmmggd.", "..dd....dd.."},
-                            blorb_colors);
-    blorb_blink = fx::make_sprite({"....hhhh....", "..hhggggdd..", ".hggggggggd.", ".hggggggggd.", "hggkkkkkkggd",
-                                   "hgggggggggdd", "hgggggggggdd", ".gggggggggd.", ".gggmmmmggd.", "..dd....dd.."},
-                                  blorb_colors);
-    blorb_gold = fx::make_palette(blorb, {{'h', 255, 240, 150}, {'g', 235, 185, 30}, {'d', 150, 90, 10}, {'m', 90, 50, 0}});
-    const std::initializer_list<fx::Key> krik_colors = {
-        {'w', 255, 255, 255}, {'k', 0, 0, 0}, {'o', 230, 110, 30}, {'O', 255, 170, 70}};
-    krik_a = fx::make_sprite({"..wk..wwk...wk.", "...o...o....o..", "...o...o....o..", "..ooooooooooo..",
-                              ".oOOOOOOOOOOOo.", "ooOOOOOOOOOOOoo", "ooooooooooooooo", ".o..o.....o..o.",
-                              "o..o.......o..o"},
-                             krik_colors);
-    krik_b = fx::make_sprite({"..wk..wwk...wk.", "...o...o....o..", "...o...o....o..", "..ooooooooooo..",
-                              ".oOOOOOOOOOOOo.", "ooOOOOOOOOOOOoo", "ooooooooooooooo", "..o..o...o..o..",
-                              "..o..o...o..o.."},
-                             krik_colors);
-    const std::initializer_list<fx::Key> zib_colors = {{'p', 130, 50, 200}, {'P', 190, 120, 255}, {'w', 255, 255, 255},
-                                                       {'k', 0, 0, 0},      {'m', 70, 20, 110},   {'t', 255, 97, 178}};
-    zib_a = fx::make_sprite({"...ppppp...", ".pPPPPPPPp.", "pPPwkPwkPPp", "pPPPPPPPPPp", "pPPPmmmPPPp", ".ppppppppp.",
-                             ".t.t.t.t.t.", "t.t.t.t.t.t", ".t.t.t.t.t.", "t...t.t...t"},
-                            zib_colors);
-    zib_b = fx::make_sprite({"...ppppp...", ".pPPPPPPPp.", "pPPwkPwkPPp", "pPPPPPPPPPp", "pPPPmmmPPPp", ".ppppppppp.",
-                             ".t.t.t.t.t.", ".t.t.t.t.t.", "t.t.t.t.t.t", ".t...t...t."},
-                            zib_colors);
-    // Lights '1'..'7' are palette entries 6..12, recoloured every frame.
-    saucer = fx::make_sprite({".........cccccc.........", ".......ccCCCCCCcc.......", "......cCCCaCCaCCCc......",
-                              "...ssssssssssssssssss...", ".sSSSSSSSSSSSSSSSSSSSSs.", "sSS1SS2SS3SS4SS5SS6SS7Ss",
-                              ".ssssssssssssssssssssss.", ".....dddddddddddddd....."},
-                             {{'c', 120, 220, 255},
-                              {'C', 50, 120, 190},
-                              {'a', 120, 255, 120},
-                              {'s', 150, 150, 165},
-                              {'S', 205, 205, 220},
-                              {'d', 70, 70, 85},
-                              {'1', 0, 0, 0},
-                              {'2', 0, 0, 0},
-                              {'3', 0, 0, 0},
-                              {'4', 0, 0, 0},
-                              {'5', 0, 0, 0},
-                              {'6', 0, 0, 0},
-                              {'7', 0, 0, 0}});
-  }
+// The creatures: a letter per pixel, '.' transparent, and the colour of each letter.
+constexpr const char *const kBlorb[] = {
+    "....hhhh....",
+    "..hhggggdd..",
+    ".hggwwwwggd.",
+    ".hgwwwwwwgd.",
+    "hggwwkkwwggd",
+    "hggwwkkwwggd",
+    "hgggwwwwgggd",
+    ".gggggggggd.",
+    ".gggmmmmggd.",
+    "..dd....dd..",
 };
-
-const AlienSprites &sprites() {
-  static const AlienSprites s;
-  return s;
-}
+constexpr const char *const kBlorbBlink[] = {
+    "....hhhh....",
+    "..hhggggdd..",
+    ".hggggggggd.",
+    ".hggggggggd.",
+    "hggkkkkkkggd",
+    "hgggggggggdd",
+    "hgggggggggdd",
+    ".gggggggggd.",
+    ".gggmmmmggd.",
+    "..dd....dd..",
+};
+constexpr Ink kBlorbInks[] = {
+    {'h', {150, 255, 150}}, {'g', {60, 200, 80}}, {'d', {20, 110, 40}}, {'w', {255, 255, 255}}, {'k', {10, 20, 10}},
+    {'m', {10, 60, 20}}
+};
+constexpr Ink kGoldInks[] = {
+    {'h', {255, 240, 150}}, {'g', {235, 185, 30}}, {'d', {150, 90, 10}}, {'m', {90, 50, 0}}
+};
+constexpr const char *const kKrikA[] = {
+    "..wk..wwk...wk.",
+    "...o...o....o..",
+    "...o...o....o..",
+    "..ooooooooooo..",
+    ".oOOOOOOOOOOOo.",
+    "ooOOOOOOOOOOOoo",
+    "ooooooooooooooo",
+    ".o..o.....o..o.",
+    "o..o.......o..o",
+};
+constexpr const char *const kKrikB[] = {
+    "..wk..wwk...wk.",
+    "...o...o....o..",
+    "...o...o....o..",
+    "..ooooooooooo..",
+    ".oOOOOOOOOOOOo.",
+    "ooOOOOOOOOOOOoo",
+    "ooooooooooooooo",
+    "..o..o...o..o..",
+    "..o..o...o..o..",
+};
+constexpr Ink kKrikInks[] = {
+    {'w', {255, 255, 255}}, {'k', {0, 0, 0}}, {'o', {230, 110, 30}}, {'O', {255, 170, 70}}
+};
+constexpr const char *const kZibA[] = {
+    "...ppppp...",
+    ".pPPPPPPPp.",
+    "pPPwkPwkPPp",
+    "pPPPPPPPPPp",
+    "pPPPmmmPPPp",
+    ".ppppppppp.",
+    ".t.t.t.t.t.",
+    "t.t.t.t.t.t",
+    ".t.t.t.t.t.",
+    "t...t.t...t",
+};
+constexpr const char *const kZibB[] = {
+    "...ppppp...",
+    ".pPPPPPPPp.",
+    "pPPwkPwkPPp",
+    "pPPPPPPPPPp",
+    "pPPPmmmPPPp",
+    ".ppppppppp.",
+    ".t.t.t.t.t.",
+    ".t.t.t.t.t.",
+    "t.t.t.t.t.t",
+    ".t...t...t.",
+};
+constexpr Ink kZibInks[] = {
+    {'p', {130, 50, 200}}, {'P', {190, 120, 255}}, {'w', {255, 255, 255}}, {'k', {0, 0, 0}}, {'m', {70, 20, 110}},
+    {'t', {255, 97, 178}}
+};
+// The lights '1' to '7' are recoloured at every frame.
+constexpr const char *const kSaucer[] = {
+    ".........cccccc.........",
+    ".......ccCCCCCCcc.......",
+    "......cCCCaCCaCCCc......",
+    "...ssssssssssssssssss...",
+    ".sSSSSSSSSSSSSSSSSSSSSs.",
+    "sSS1SS2SS3SS4SS5SS6SS7Ss",
+    ".ssssssssssssssssssssss.",
+    ".....dddddddddddddd.....",
+};
+constexpr Ink kSaucerInks[] = {
+    {'c', {120, 220, 255}}, {'C', {50, 120, 190}}, {'a', {120, 255, 120}}, {'s', {150, 150, 165}},
+    {'S', {205, 205, 220}}, {'d', {70, 70, 85}}, {'1', {0, 0, 0}}, {'2', {0, 0, 0}}, {'3', {0, 0, 0}},
+    {'4', {0, 0, 0}}, {'5', {0, 0, 0}}, {'6', {0, 0, 0}}, {'7', {0, 0, 0}}
+};
+DRAWING_CHECK(kBlorb, kBlorbInks);
+DRAWING_CHECK(kBlorbBlink, kBlorbInks);
+DRAWING_CHECK(kKrikA, kKrikInks);
+DRAWING_CHECK(kKrikB, kKrikInks);
+DRAWING_CHECK(kZibA, kZibInks);
+DRAWING_CHECK(kZibB, kZibInks);
+DRAWING_CHECK(kSaucer, kSaucerInks);
+constexpr Drawing kBlorbBody = drawing(kBlorb), kBlorbBlinkBody = drawing(kBlorbBlink), kKrikBodyA = drawing(kKrikA),
+                  kKrikBodyB = drawing(kKrikB), kZibBodyA = drawing(kZibA), kZibBodyB = drawing(kZibB),
+                  kSaucerBody = drawing(kSaucer);
+constexpr Inks kBlorbColors = make_inks(kBlorbInks), kBlorbGold = change_inks(kBlorbColors, kGoldInks),
+               kKrikColors = make_inks(kKrikInks), kZibColors = make_inks(kZibInks), kSaucerColors = make_inks(kSaucerInks);
 
 // x moved into [low, high): a creature leaving one side comes back from the other.
 float wrap(double x, int low, int high) {
@@ -86,11 +145,10 @@ AliensEffect::AliensEffect(const Params &params) : pace_(params) {}
 
 void AliensEffect::start(Canvas &canvas, Rng &rng) {
   const int W = canvas.width(), H = canvas.height();
-  const AlienSprites &sp = sprites();
-  saucer_pal_ = sp.saucer.palette;
+  saucer_inks_ = kSaucerColors;
   bg_.assign(size_t(W) * H * 3, 0);
   gy_.assign(W, 0);
-  fx::Fb bg(bg_.data(), W, H);
+  Pen bg(bg_.data());
   const std::vector<uint8_t> sky =
       fx::gradient({{0, 6, 2, 22}, {0.6f, 26, 10, 50}, {0.85f, 48, 18, 66}, {1, 60, 24, 70}}, 56);
   for (int y = 0; y < H; y++) {
@@ -174,33 +232,32 @@ float AliensEffect::krik_spot_(int i, uint32_t cycle) const {
 
 void AliensEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) {
   const uint64_t now_ms = pace_.at(elapsed_ms);  // the speed option
-  fx::Fb fb(canvas);
-  const int W = fb.width(), H = fb.height();
-  const AlienSprites &sp = sprites();
+  Pen pen(canvas.data());
+  const int W = pen.width(), H = pen.height();
   const uint8_t *gy = gy_.data();
-  std::memcpy(fb.data(), bg_.data(), bg_.size());
+  std::memcpy(pen.data(), bg_.data(), bg_.size());
   const int twinkle = int(fx::tmul(now_ms, 7, 100));
   for (int i = 0; i < kStars; i++) {
     const float v = 100 + 90 * fx::isin(stars_[i * 3 + 2] + twinkle);
-    fb.max(stars_[i * 3], stars_[i * 3 + 1], int(v), int(v), int(v * 0.9f));
+    pen.max(stars_[i * 3], stars_[i * 3 + 1], int(v), int(v), int(v * 0.9f));
   }
   const int glow = int(fx::tmul(now_ms, 1, 10));
   for (int p = 0; p < 5; p++) {
     const int x = kPlants[p][0], h = kPlants[p][1];
     const float v = 0.5f + 0.5f * fx::isin(p * 50 + glow);
     const int y = gy[x] - h;
-    fb.set(x + 1, y, int(97 * v + 40), int(211 * v + 40), int(227 * v + 28));
+    pen.set(x + 1, y, int(97 * v + 40), int(211 * v + 40), int(227 * v + 28));
     const int r = int(40 * v), g = int(90 * v), b = int(100 * v);
-    fb.add(x, y, r, g, b);
-    fb.add(x + 2, y, r, g, b);
-    fb.add(x + 1, y - 1, r, g, b);
+    pen.add(x, y, r, g, b);
+    pen.add(x + 2, y, r, g, b);
+    pen.add(x + 1, y - 1, r, g, b);
   }
   // Zibs.
   const int bob = int(fx::tmul(now_ms, 8, 100));
   for (int i = 0; i < 2; i++) {
     const float x = wrap(double(zx_[i]) + zd_[i] * 6.0 * now_ms / 1000, -12, W + 12);
     const float y = zy_[i] + fx::isin(zp_[i] + bob) * 4;
-    fb.blit(((now_ms / 300 + i) & 1) ? sp.zib_a : sp.zib_b, x, y);
+    pen.draw(((now_ms / 300 + i) & 1) ? kZibBodyA : kZibBodyB, fx::round_js(x), fx::round_js(y), kZibColors);
   }
   // Kriks: in each cycle, a pause, then a walk (12 px/s) to the next spot, then a pause until the cycle's end.
   for (int i = 0; i < 2; i++) {
@@ -216,8 +273,8 @@ void AliensEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) 
     const float x = at < pause ? from : walking ? from + facing(cycle) * 12.0f * float(at - pause) / 1000 : to;
     const int dir = at < pause && cycle > 0 ? facing(cycle - 1) : facing(cycle);
     const int cx = std::min(W - 1, std::max(0, int(x + 7)));
-    const fx::Sprite &frame = walking && ((now_ms / 120) & 1) ? sp.krik_a : sp.krik_b;
-    fb.blit(frame, x, float(gy[cx] - 8), dir < 0);
+    const Drawing &frame = walking && ((now_ms / 120) & 1) ? kKrikBodyA : kKrikBodyB;
+    pen.draw(frame, fx::round_js(x), gy[cx] - 8, kKrikColors, dir < 0);
   }
   // Blorbs.
   // Blorbs: a hop of 700 ms (moving) then 300 ms on the ground, again and again; a blink once per cycle.
@@ -229,21 +286,21 @@ void AliensEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) 
                           -16, W + 6);
     const CycleAt blink = cycle_at(now_ms, kBlinkCycle, hash32(seed_, 30 + i) % kBlinkCycle);
     const uint32_t blink_at = hash32(seed_, 40 + i, blink.index) % (kBlinkCycle - 130);
-    const fx::Sprite &spr = blink.at >= blink_at && blink.at < blink_at + 130 ? sp.blorb_blink : sp.blorb;
-    const uint8_t *pal = i == 1 ? sp.blorb_gold.data() : nullptr;
+    const Drawing &body = blink.at >= blink_at && blink.at < blink_at + 130 ? kBlorbBlinkBody : kBlorbBody;
+    const Inks &inks = i == 1 ? kBlorbGold : kBlorbColors;
     const int cx = std::min(W - 1, std::max(0, int(bx + 6)));
     const int ground = gy[cx] - 10 + 1;
     const bool flip = bd_[i] < 0;
     if (ph < 700) {
       const float u = ph / 700, hop = 9 * 4 * u * (1 - u);
       if (u < 0.5f)
-        fb.blit_scaled(spr, bx + 1, ground - hop - 1, 10, 11, flip, pal);
+        pen.draw_scaled(body, fx::round_js(bx + 1), fx::round_js(ground - hop - 1), 10, 11, inks, flip);
       else
-        fb.blit(spr, bx, ground - hop, flip, pal);
+        pen.draw(body, fx::round_js(bx), fx::round_js(ground - hop), inks, flip);
     } else if (ph < 850) {
-      fb.blit_scaled(spr, bx - 1, float(ground + 2), 14, 8, flip, pal);
+      pen.draw_scaled(body, fx::round_js(bx - 1), ground + 2, 14, 8, inks, flip);
     } else {
-      fb.blit(spr, bx, float(ground), flip, pal);
+      pen.draw(body, fx::round_js(bx), ground, inks, flip);
     }
   }
   // Saucer.
@@ -258,7 +315,7 @@ void AliensEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) 
     const uint32_t li = now_ms / 90;
     for (int k = 0; k < 7; k++) {
       const uint8_t *c = kLegacy[(k + li) % 7];
-      std::memcpy(&saucer_pal_[(6 + k) * 3], c, 3);
+      saucer_inks_.of['1' + k] = Rgb(c[0], c[1], c[2]);
     }
     if (ux > 50 && ux < 120) {
       const float flick = 0.75f + 0.25f * fx::isin(int(now_ms / 2));
@@ -270,10 +327,10 @@ void AliensEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) 
         const float k = flick * stripe * (y < gy[beam_x] + 2 ? 1.0f : 0.4f);
         const int r = int(14 * k), g = int(60 * k), b = int(52 * k);
         for (int x = int(std::ceil(ux + 12 - half)); x <= ux + 12 + half; x++)
-          fb.add(x, y, r, g, b);
+          pen.add(x, y, r, g, b);
       }
     }
-    fb.blit(sp.saucer, ux, uy, false, saucer_pal_.data());
+    pen.draw(kSaucerBody, fx::round_js(ux), fx::round_js(uy), saucer_inks_);
   }
 }
 

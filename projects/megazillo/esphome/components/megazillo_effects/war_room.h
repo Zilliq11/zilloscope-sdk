@@ -49,9 +49,9 @@ class WarRoomEffect : public zilloscope::Effect {
   static constexpr int kRadar = 28;  // its radius
   static constexpr int kSide = 2 * kRadar + 1;
 
-  void alert_(Pen &pen, zilloscope::fx::Fb &fb, uint32_t t, uint32_t seed) const;
-  void launches_(Pen &pen, zilloscope::fx::Fb &fb, uint32_t t, uint32_t seed) const;
-  void blast_(Pen &pen, zilloscope::fx::Fb &fb, uint32_t t, uint32_t seed);
+  void alert_(Pen &pen, uint32_t t, uint32_t seed) const;
+  void launches_(Pen &pen, uint32_t t, uint32_t seed) const;
+  void blast_(Pen &pen, uint32_t t, uint32_t seed);
 
   zilloscope::fx::Pace pace_;
   uint32_t seed_{0};

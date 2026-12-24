@@ -88,7 +88,7 @@ void Film::start(uint32_t seed) {
 // ======================= the openings =======================
 
 // Red, two beams that turn, hazard tape: the alert, then the seconds before the launch.
-void Film::alert_(Pen &pen, fx::Fb &fb, uint32_t t) const {
+void Film::alert_(Pen &pen, uint32_t t) const {
   constexpr int kTape = 7;                    // rows, at the top and at the bottom
   constexpr uint32_t kCountdown = kAlert - 10000;  // ten seconds of it
   Rgb colors[256];                            // by the angle
@@ -119,7 +119,7 @@ void Film::alert_(Pen &pen, fx::Fb &fb, uint32_t t) const {
     picture(pen, kDrawing, kInks, 18 - kDrawing.w / 2, 32 - kDrawing.h / 2);
     picture(pen, kDrawing, kInks, 173 - kDrawing.w / 2, 32 - kDrawing.h / 2);
     if (blink)
-      write(fb, centered("ALERT", 4), 13, "ALERT", kWhite, 4);
+      write(pen, centered("ALERT", 4), 13, "ALERT", kWhite, 4);
     static constexpr char kMessage[] = "NUCLEAR LAUNCH DETECTED";
     if (t >= 690) {
       char text[sizeof(kMessage)];
@@ -127,7 +127,7 @@ void Film::alert_(Pen &pen, fx::Fb &fb, uint32_t t) const {
       std::memcpy(text, kMessage, size_t(typed));
       text[typed] = 0;
       pen.veil(24, 45, 144, 11, kBlack, 218);
-      write(fb, 28, 47, text, kAmber);
+      write(pen, 28, 47, text, kAmber);
     }
     return;
   }
@@ -137,19 +137,19 @@ void Film::alert_(Pen &pen, fx::Fb &fb, uint32_t t) const {
   char digits[12];
   std::snprintf(digits, sizeof(digits), "%02d", left);
   pen.veil(58, 9, 76, 46, kBlack, 225);
-  write(fb, 64, 11, digits, pen::mixed(kCount, kWhite, std::max(0.0f, fresh - 0.75f) * 4), 6);
-  write(fb, 12, 18, "LAUNCH", kAmber);
-  write(fb, 24, 28, "IN", kAmber);
+  write(pen, 64, 11, digits, pen::mixed(kCount, kWhite, std::max(0.0f, fresh - 0.75f) * 4), 6);
+  write(pen, 12, 18, "LAUNCH", kAmber);
+  write(pen, 24, 28, "IN", kAmber);
   if (blink) {
-    write(fb, 151, 18, "TAKE", kWhite);
-    write(fb, 148, 28, "COVER", kWhite);
+    write(pen, 151, 18, "TAKE", kWhite);
+    write(pen, 148, 28, "COVER", kWhite);
   }
   for (int i = 0; i < 10; i++)
     pen.rect(60 + i * 7, 55, 6, 2, i >= left ? kLeftOff : left <= 3 ? kLeftLast : kLeft);
 }
 
 // The leader of a reel: 5 to 1, a hand that sweeps the picture once for each.
-void Film::leader_(Pen &pen, fx::Fb &fb, uint32_t t) const {
+void Film::leader_(Pen &pen, uint32_t t) const {
   constexpr uint32_t kEach = kLeader / 5;
   constexpr int kRow = kHeight / 2;
   const float turn = float(t % kEach) * 256 / kEach;  // clockwise from the top
@@ -183,11 +183,11 @@ void Film::leader_(Pen &pen, fx::Fb &fb, uint32_t t) const {
     });
   }
   const char digit[2] = {char('5' - t / kEach), 0};
-  write(fb, 82, 12, digit, kLeaderInk, 6);
-  write(fb, 12, 12, "CIVIL", kLeaderInk);
-  write(fb, 12, 22, "DEFENSE", kLeaderInk);
-  write(fb, 150, 12, "TOP", kLeaderInk);
-  write(fb, 150, 22, "SECRET", kLeaderInk);
+  write(pen, 82, 12, digit, kLeaderInk, 6);
+  write(pen, 12, 12, "CIVIL", kLeaderInk);
+  write(pen, 12, 22, "DEFENSE", kLeaderInk);
+  write(pen, 150, 12, "TOP", kLeaderInk);
+  write(pen, 150, 22, "SECRET", kLeaderInk);
 }
 
 // ======================= the launch =======================
@@ -415,7 +415,7 @@ void Film::print_(Pen &pen, uint32_t t, uint32_t seed) const {
       pen.disc(unit(seed, kSpeckX, picture * 3 + i) * kWidth, unit(seed, kSpeckY, picture * 3 + i) * kHeight, 1.3f, kSpeck);
 }
 
-void Film::draw(Pen &pen, fx::Fb &fb, uint32_t t, uint32_t seed) {
+void Film::draw(Pen &pen, uint32_t t, uint32_t seed) {
   const uint32_t showing = t;
   // The acts of the cinema come out of the dark and go back to it; the reel is cut.
   const auto fade = [&](uint32_t at, uint32_t length, float in, float out) {
@@ -425,9 +425,9 @@ void Film::draw(Pen &pen, fx::Fb &fb, uint32_t t, uint32_t seed) {
   };
   if (t < opening()) {
     if (archive_)
-      leader_(pen, fb, t);
+      leader_(pen, t);
     else
-      alert_(pen, fb, t);
+      alert_(pen, t);
   } else if ((t -= opening()) < kLaunch) {
     launch_(pen, t, seed);
     fade(t, kLaunch, 300, 400);

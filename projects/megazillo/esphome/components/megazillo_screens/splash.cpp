@@ -5,6 +5,7 @@
 #include <cstring>
 
 #include "../megazillo_effects/palette.h"
+#include "../megazillo_effects/pen.h"
 #include "../zilloscope_fonts/fonts.h"
 #include "../zilloscope_fx/fx.h"
 
@@ -34,7 +35,7 @@ void SplashScreen::start(Canvas &canvas, Rng &rng) {
   landed_ = 0;
   shake_ = 0;
   std::fill(life_, life_ + kParticles, 0.0f);
-  fx::Fb(canvas).fill(0);
+  Pen(canvas.data()).fill(0);
 }
 
 void SplashScreen::spawn_(float x, float y, float vx, float vy, float life_ms, uint8_t kind) {
@@ -55,10 +56,10 @@ void SplashScreen::spawn_(float x, float y, float vx, float vy, float life_ms, u
 void SplashScreen::render(Canvas &canvas, const ScreenContext &ctx) {
   const uint64_t now_ms = ctx.elapsed_ms, dt_ms = ctx.dt_ms;
   Rng &rng = ctx.rng;
-  fx::Fb fb(canvas);
-  const int W = fb.width(), H = fb.height();
-  uint8_t *p = fb.data();
-  fb.fill(0);
+  Pen pen(canvas.data());
+  const int W = pen.width(), H = pen.height();
+  uint8_t *p = pen.data();
+  pen.fill(0);
   if (now_ms >= kDurationMs)
     return;
   const float now = float(now_ms);
@@ -66,10 +67,10 @@ void SplashScreen::render(Canvas &canvas, const ScreenContext &ctx) {
     if (now_ms < 180) {
       const float half = now / 180 * 96;
       for (int x = int(96 - half); x < 96 + half; x++) {
-        fb.set(x, 31, 255, 255, 235);
-        fb.set(x, 32, 255, 255, 235);
-        fb.set(x, 30, 80, 80, 70);
-        fb.set(x, 33, 80, 80, 70);
+        pen.set(x, 31, 255, 255, 235);
+        pen.set(x, 32, 255, 255, 235);
+        pen.set(x, 30, 80, 80, 70);
+        pen.set(x, 33, 80, 80, 70);
       }
     } else {
       const float u = (now - 180) / 270, half = 1 + u * 31;
@@ -79,7 +80,7 @@ void SplashScreen::render(Canvas &canvas, const ScreenContext &ctx) {
           continue;
         const int v = int(230 * (1 - u) * (1 - d / (half + 1)));
         for (int x = 0; x < W; x++)
-          fb.set(x, y, v, v, int(v * 0.9f));
+          pen.set(x, y, v, v, int(v * 0.9f));
       }
     }
     return;
@@ -127,18 +128,18 @@ void SplashScreen::render(Canvas &canvas, const ScreenContext &ctx) {
   if (now_ms > 1700) {
     const float L = std::min(86.0f, (now - 1700) * 0.25f);
     for (int x = int(96 - L); x < 96 + L; x++) {
-      fb.set(x + ox, 37 + oy, 120, 110, 64);
+      pen.set(x + ox, 37 + oy, 120, 110, 64);
       if ((x & 3) == 0)
-        fb.set(x + ox, 38 + oy, 90, 82, 48);
+        pen.set(x + ox, 38 + oy, 90, 82, 48);
       if ((x & 15) == 0)
-        fb.set(x + ox, 39 + oy, 90, 82, 48);
+        pen.set(x + ox, 39 + oy, 90, 82, 48);
     }
   }
   // Shadow pass.
   for (int y = 0; y < H; y++)
     for (int x = 0; x < W; x++)
       if (mask[y * W + x])
-        fb.set(x + 1 + ox, y + 1 + oy, 70, 22, 0);
+        pen.set(x + 1 + ox, y + 1 + oy, 70, 22, 0);
   // Letter pass: gradient, bevel and the atomic wave.
   const uint8_t *grad = title_gradient().data();
   const bool wave_on = now_ms > 1840 && now_ms < 3900;
@@ -174,7 +175,7 @@ void SplashScreen::render(Canvas &canvas, const ScreenContext &ctx) {
           }
         }
       }
-      fb.set(x + ox, y + oy, int(r), int(g), int(b));
+      pen.set(x + ox, y + oy, int(r), int(g), int(b));
     }
   }
   if (now_ms >= 1900 && now_ms < 3000) {  // sparks thrown by the wave
@@ -203,9 +204,9 @@ void SplashScreen::render(Canvas &canvas, const ScreenContext &ctx) {
     py_[i] += vy_[i] * s;
     const float k = life_[i] / max_life_[i];
     if (kind_[i])
-      fb.add(px_[i] + ox, py_[i] + oy, int(190 * k), int(240 * k), int(255 * k));
+      pen.add(px_[i] + ox, py_[i] + oy, int(190 * k), int(240 * k), int(255 * k));
     else
-      fb.add(px_[i] + ox, py_[i] + oy, int(130 * k), int(112 * k), int(70 * k));
+      pen.add(px_[i] + ox, py_[i] + oy, int(130 * k), int(112 * k), int(70 * k));
   }
   // Tagline types out.
   if (now_ms > 2900) {
@@ -216,9 +217,9 @@ void SplashScreen::render(Canvas &canvas, const ScreenContext &ctx) {
     char text[kTagLength + 1];
     std::memcpy(text, kTag, size_t(n));
     text[n] = 0;
-    fb.text(tx, 46, text, 200, 190, 130);
+    pen.text(tx, 46, text, 200, 190, 130);
     if (n < kTagLength || ((now_ms / 300) & 1))
-      fb.fill_rect(tx + n * 6, 46, 5, 7, 255, 255, 255);
+      pen.fill_rect(tx + n * 6, 46, 5, 7, 255, 255, 255);
   }
   // Legacy colour bar grows under the tagline.
   if (now_ms > 3700) {
@@ -226,7 +227,7 @@ void SplashScreen::render(Canvas &canvas, const ScreenContext &ctx) {
     const int w = fx::round_js(12 * k);
     for (int i = 0; i < 7; i++) {
       const uint8_t *c = kLegacy[i];
-      fb.fill_rect(54 + i * 12 + ((12 - w) >> 1), 58, w, 2, c[0], c[1], c[2]);
+      pen.fill_rect(54 + i * 12 + ((12 - w) >> 1), 58, w, 2, c[0], c[1], c[2]);
     }
   }
   // Ordered-dither dissolve.

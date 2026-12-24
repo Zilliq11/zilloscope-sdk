@@ -4,6 +4,7 @@
 #include "../zilloscope/registry.h"
 #include "../zilloscope_fx/fx.h"
 #include "cycles.h"
+#include "drawing.h"
 
 namespace megazillo {
 
@@ -24,7 +25,7 @@ class AliensEffect : public zilloscope::Effect {
   zilloscope::fx::Pace pace_;  // the speed option, in thousandths
   static constexpr int kStars = 50;
   std::vector<uint8_t> bg_, gy_;
-  std::vector<uint8_t> saucer_pal_;  // the saucer's palette, lights rewritten each frame
+  Inks saucer_inks_;  // the saucer's colours, its lights rewritten each frame
   uint8_t stars_[kStars * 3]{};
   static constexpr uint32_t kKrikCycle = 9000, kUfoCycle = 26000, kBlinkCycle = 3130;  // ms
   uint32_t seed_{0};

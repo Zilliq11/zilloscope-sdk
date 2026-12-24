@@ -131,7 +131,7 @@ class LightbikesEffect : public zilloscope::Effect {
   void draw_things_(Pen &pen);
   void draw_thing_(Pen &pen, const Thing &thing) const;
 
-  void words_(Pen &pen, zilloscope::Canvas &canvas, int y) const;
+  void words_(Pen &pen, int y) const;
   void fade_(Pen &pen) const;
 
   Style style_;

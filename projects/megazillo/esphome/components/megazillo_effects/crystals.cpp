@@ -6,6 +6,7 @@
 
 #include "../zilloscope_fx/fx.h"
 #include "cycles.h"
+#include "pen.h"
 
 namespace megazillo {
 
@@ -107,13 +108,13 @@ void CrystalsEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &
     }
     blend(p, W, H, x, y, 255, 255, 255, 256);
     if (fx::isin(glint + k * 128) > 0.92f) {  // a glint in its heart now and then
-      fx::Fb fb(canvas);
+      Pen pen(canvas.data());
       const float hx = fx::floor(x + 0.5f), hy = fx::floor(y + 0.5f);
-      fb.add(hx, hy, 200, 220, 255);
-      fb.add(hx + 1, hy, 72, 84, 120);
-      fb.add(hx - 1, hy, 72, 84, 120);
-      fb.add(hx, hy + 1, 72, 84, 120);
-      fb.add(hx, hy - 1, 72, 84, 120);
+      pen.add(hx, hy, 200, 220, 255);
+      pen.add(hx + 1, hy, 72, 84, 120);
+      pen.add(hx - 1, hy, 72, 84, 120);
+      pen.add(hx, hy + 1, 72, 84, 120);
+      pen.add(hx, hy - 1, 72, 84, 120);
     }
   }
 }

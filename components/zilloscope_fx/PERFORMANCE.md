@@ -30,7 +30,7 @@ measured on 2026-12-22: 1.6 to 1.7 ms, 4.8 at worst, no late step; the three `li
 the same day: colonies 8.9 ms, the heaviest of all, mandala 7.7, machines 3.7, 17 at worst, no late step; `plumber`, sprites and plain
 rectangles over a scenery redrawn whole, 4.1, 8.1 at worst, no late step; the four `meteors`, on 2026-12-23, over a
 whole wave: 2.0 in bare lines, 4.1 with the neon grid, 3.5 in relief and in the larger world, 6.0 at worst, no late
-step; the grid took four times as long on the PC while it went through `Fb::line`, which plots each pixel from floats:
+step; the grid took four times as long on the PC while it went through the pen's `line` in floats, which plots each pixel from floats:
 `for_line` on the canvas's bytes, and its wires at rest written as straight runs, draw the same pixels); about 14 ms is left for an
 effect: aim **under 12 ms**, for the margin. The **PSRAM's bandwidth** is the other limit: the DMA reads the
 framebuffers from PSRAM at every refresh, and at a 20 MHz HUB75 clock (96 refreshes a second) an effect that also
@@ -155,7 +155,7 @@ In order of what to try first. Most keep the pixels identical (an optimisation o
    multiplied by the line's brightness per pixel. The aquarium's water colour, per block of 4 columns and per row;
    its caustics, from smooth tiles, per pair of columns.
 7. **Write the canvas directly**: `uint8_t *o = canvas.data();`, then `o[0] = r, o[1] = g, o[2] = b; o += 3` along
-   the rows (or `fx::Fb`). 0.7 ms saved on the lava lamp's 12 288 pixels. On the ESP32-S3 even a near copy costs
+   the rows (or the pen, `fx::Pen`). 0.7 ms saved on the lava lamp's 12 288 pixels. On the ESP32-S3 even a near copy costs
    about 40 cycles per pixel once it reads a few fields per column and tests a branch or two: fewer tests and loads per
    pixel is what pays. The aquarium's rows above the sand go by blocks of 4 columns that share their colour and
    their caustics, with the sand's test left to the rows that have sand: 5.9 → 5.1 ms, the same pixels.

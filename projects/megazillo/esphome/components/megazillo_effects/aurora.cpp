@@ -1,5 +1,6 @@
 #include "../zilloscope_fx/hot.h"  // first: -O2 in a -Os firmware
 #include "aurora.h"
+#include "pen.h"
 
 #include <algorithm>
 #include <cmath>
@@ -82,14 +83,14 @@ void AuroraEffect::start(Canvas &canvas, Rng &rng) {
     stars_[i * 3 + 1] = uint8_t(fx::below(rng, 40));
     stars_[i * 3 + 2] = uint8_t(fx::below(rng, 256));
   }
-  fx::Fb(canvas).fill(0);
+  Pen(canvas.data()).fill(0);
 }
 
 void AuroraEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t dt_ms, Rng &rng) {
   const uint64_t now_ms = pace_.at(elapsed_ms);  // the speed option
-  fx::Fb fb(canvas);
-  const int W = fb.width(), H = fb.height();
-  uint8_t *p = fb.data();
+  Pen pen(canvas.data());
+  const int W = pen.width(), H = pen.height();
+  uint8_t *p = pen.data();
   const AuroraLut &l = lut();
   const uint32_t tA = fx::tmul(now_ms, 11, 1000), tB = fx::tmul(now_ms, 17, 1000), tC = now_ms / 20,
                  tD = fx::tmul(now_ms, 23, 1000);
@@ -132,19 +133,19 @@ void AuroraEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t dt_ms, R
   const int twinkle = int(fx::tmul(now_ms, 8, 100));
   for (int i = 0; i < kStars; i++) {
     const float v = 70 + 60 * fx::isin(stars_[i * 3 + 2] + twinkle);
-    fb.add(stars_[i * 3], stars_[i * 3 + 1], int(v), int(v), int(v * 1.1f));
+    pen.add(stars_[i * 3], stars_[i * 3 + 1], int(v), int(v), int(v * 1.1f));
   }
   for (int x = 0; x < W; x++) {
     const int top = hm_[x];
     for (int y = top; y < kHorizon; y++) {
       const bool cap = top < 38 && y < top + 2;
-      fb.set(x, y, cap ? 70 : 3, cap ? 82 : 4, cap ? 104 : 9);
+      pen.set(x, y, cap ? 70 : 3, cap ? 82 : 4, cap ? 104 : 9);
     }
     const int t = tl_[x];
     for (int j = 0; j < t; j++) {
       const int hw = j >> 1;
       for (int d = -hw; d <= hw; d++)
-        fb.set(x + d, kHorizon - t + j, 2, 5, 8);
+        pen.set(x + d, kHorizon - t + j, 2, 5, 8);
     }
   }
   // Lake: mirrored rows with a ripple offset per row.

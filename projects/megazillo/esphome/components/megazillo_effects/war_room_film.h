@@ -24,11 +24,11 @@ class Film {
   // Once: the tables.
   void start(uint32_t seed);
   // The picture `t` ms after the beginning of a showing, whose stars, smoke and city follow from `seed`.
-  void draw(Pen &pen, zilloscope::fx::Fb &fb, uint32_t t, uint32_t seed);
+  void draw(Pen &pen, uint32_t t, uint32_t seed);
 
  private:
-  void alert_(Pen &pen, zilloscope::fx::Fb &fb, uint32_t t) const;
-  void leader_(Pen &pen, zilloscope::fx::Fb &fb, uint32_t t) const;
+  void alert_(Pen &pen, uint32_t t) const;
+  void leader_(Pen &pen, uint32_t t) const;
   void launch_(Pen &pen, uint32_t t, uint32_t seed) const;
   void city_(Pen &pen, uint32_t t, uint32_t seed);
   void buildings_(Pen &pen, float s, float lit, uint32_t t, uint32_t seed) const;

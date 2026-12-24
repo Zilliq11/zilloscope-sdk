@@ -3,6 +3,7 @@
 #include "../zilloscope/params.h"
 #include "../zilloscope/registry.h"
 #include "../zilloscope_fx/fx.h"
+#include "pen.h"
 #include "cycles.h"
 
 namespace megazillo {
@@ -20,7 +21,7 @@ class TreesEffect : public zilloscope::Effect {
 
  private:
   zilloscope::fx::Pace pace_;  // the speed option, in thousandths
-  int tree_(zilloscope::fx::Fb &bg, int cx, int h, int hw, int tiers, int trunk_h, float shade, zilloscope::Rng &rng);
+  int tree_(Pen &bg, int cx, int h, int hw, int tiers, int trunk_h, float shade, zilloscope::Rng &rng);
 
   static constexpr int kLights = 240, kTinsel = 400, kFlakes = 50;
   std::vector<uint8_t> bg_;

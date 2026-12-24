@@ -3,6 +3,7 @@
 #include "../zilloscope/params.h"
 #include "../zilloscope/registry.h"
 #include "../zilloscope_fx/fx.h"
+#include "pen.h"
 #include "cycles.h"
 
 namespace megazillo {
@@ -24,7 +25,7 @@ class FireEffect : public zilloscope::Effect {
 
  private:
   void step_(uint32_t n);
-  void draw_(zilloscope::fx::Fb &fb);
+  void draw_(Pen &pen);
 
   static constexpr int kSparks = 16;
   static constexpr uint32_t kSparkPeriod = 3200;  // ms: a spark rises once per period

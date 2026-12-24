@@ -9,6 +9,7 @@
 #include <cstdint>
 
 #include "../zilloscope_fx/fx.h"
+#include "pen.h"
 #include "../zilloscope_gfx/raster.h"
 #include "cycles.h"
 
@@ -48,12 +49,12 @@ class WarpStars {
   float offset(int i) const { return offset_[i]; }
 
   // The sky behind the stars: black, blue in a jump (0 to 1).
-  static void draw_sky(zilloscope::fx::Fb &fb, float jump) {
-    fb.fill(0);
+  static void draw_sky(Pen &pen, float jump) {
+    pen.fill(0);
     if (jump > 0.05f) {
       const int b = int(14 * jump);
-      uint8_t *p = fb.data();
-      for (int i = 0; i < fb.size(); i += 3) {
+      uint8_t *p = pen.data();
+      for (int i = 0; i < pen.size(); i += 3) {
         p[i + 1] = uint8_t(b >> 2);
         p[i + 2] = uint8_t(b);
       }
@@ -63,9 +64,9 @@ class WarpStars {
   // Draws a star seen from (cx, cy) and its streak, `tail` of depth behind it. color(edge, bri, light) may change its
   // light: edge, 0 to 8, is the point of the screen's edge it leaves by, and bri its brightness, 0 to 255.
   template<typename Color>
-  void draw(zilloscope::fx::Fb &fb, int i, Place at, float cx, float cy, float tail, const Color &color) const {
+  void draw(Pen &pen, int i, Place at, float cx, float cy, float tail, const Color &color) const {
     using namespace zilloscope;
-    const int W = fb.width(), H = fb.height();
+    const int W = pen.width(), H = pen.height();
     const float F = kFocal, z = at.z;
     // A direction of this flight: a point of the screen's edge, seen at depth exit_
     Rng rng = rng_of(seed_, i, at.flight);
@@ -86,7 +87,7 @@ class WarpStars {
     if (tz - z > 0.004f) {
       const float tx = cx + x / tz * F, ty = cy + y / tz * F;
       const int r = int(light.r * 0.5f), g = int(light.g * 0.5f), b = int(light.b * 0.55f);
-      uint8_t *pixels = fb.data();
+      uint8_t *pixels = pen.data();
       for_line(fx::round_js(tx), fx::round_js(ty), fx::round_js(hx), fx::round_js(hy), [=](int px, int py) {
         if (px < 0 || py < 0 || px >= W || py >= H)
           return;
@@ -97,11 +98,11 @@ class WarpStars {
       });
     }
     const int ri = int(light.r), gi = int(light.g), bi = int(light.b);
-    fb.add(hx, hy, ri, gi, bi);
+    pen.add(hx, hy, ri, gi, bi);
     if (z < 0.25f) {
-      fb.add(hx + 1, hy, ri, gi, bi);
-      fb.add(hx, hy + 1, ri, gi, bi);
-      fb.add(hx + 1, hy + 1, ri, gi, bi);
+      pen.add(hx + 1, hy, ri, gi, bi);
+      pen.add(hx, hy + 1, ri, gi, bi);
+      pen.add(hx + 1, hy + 1, ri, gi, bi);
     }
   }
 

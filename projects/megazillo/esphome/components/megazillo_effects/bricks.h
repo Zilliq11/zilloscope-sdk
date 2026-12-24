@@ -6,6 +6,7 @@
 #include "../zilloscope/registry.h"
 #include "../zilloscope_fx/brick_game.h"
 #include "../zilloscope_fx/fx.h"
+#include "pen.h"
 
 namespace megazillo {
 
@@ -28,10 +29,10 @@ class BricksEffect : public zilloscope::Effect {
   enum class Style : uint8_t { CLASSIC, DUEL, PICTURES };
 
   void begin_(uint32_t level);
-  void draw_bricks_(zilloscope::fx::Fb &fb) const;
-  void draw_bursts_(zilloscope::fx::Fb &fb) const;
-  void draw_players_(zilloscope::fx::Fb &fb) const;
-  void draw_fireworks_(zilloscope::fx::Fb &fb) const;
+  void draw_bricks_(Pen &pen) const;
+  void draw_bursts_(Pen &pen) const;
+  void draw_players_(Pen &pen) const;
+  void draw_fireworks_(Pen &pen) const;
 
   Style style_;
   zilloscope::fx::Pace pace_;  // the speed option, in thousandths
