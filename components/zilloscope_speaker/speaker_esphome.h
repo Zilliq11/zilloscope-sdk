@@ -66,7 +66,8 @@ class SpeakerBinding : public CapabilityBinding {
     std::string url;
   };
 
-  // An announcement: the music, if any, ducks under it and comes back after
+  // An announcement. On a player of one pipeline it takes the place of the music, which does not come back;
+  // with a media_pipeline too the music goes on, and ducks only if the YAML's mixer is told to
   void play_(const std::string &name) {
     for (const Sound &sound : this->sounds_) {
       if (sound.name != name)
