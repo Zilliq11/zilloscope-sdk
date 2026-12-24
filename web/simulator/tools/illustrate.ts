@@ -22,10 +22,17 @@ import { parse } from 'yaml';
 import { resolveLook } from '../../common/display.js';
 import { PROJECT, projectConfig, ROOT, simulatorSettings } from '../server/project.js';
 import { localEnv, python } from './local-env.js';
-import { record, writeFrames, type Recording } from './record.js';
+import { record, writeFrames, type Frames, type Recording } from './record.js';
+
+/* One moment among several: what differs from the entry (an option, its length), and where it begins */
+interface Part extends Recording {
+  from?: number;  // seconds left out at its start (default: none)
+}
 
 interface Entry extends Recording {
-  still?: number;
+  parts?: Part[];  // several moments one after the other in the same image, an effect in several of its places
+  fps?: number;  // default: the list's; fewer for a picture that moves whole, whose file is large
+  still?: number;  // s from the start of the image, its parts joined
   loop?: number;  // a seamless loop: seconds recorded beyond `seconds`, faded into the start (make_gif.py)
 }
 
@@ -74,24 +81,38 @@ const renderer = fileDigest([MAKE_GIF]);
 const defaults = { fps: 15, cell: 8, seconds: 4, max_mb: 4, ...list.defaults };
 mkdirSync(SCRATCH, { recursive: true });
 
+/* The frames of an entry: one recording, or its parts one after the other */
+async function framesOf(what: Recording, parts: Part[] | undefined, fps: number): Promise<Frames> {
+  if (!parts) return record(what, fps);
+  const joined: Uint8Array[] = [];
+  let last: Frames | undefined;
+  for (const { from = 0, ...part } of parts) {
+    const seconds = from + (part.seconds ?? what.seconds ?? 0);
+    last = await record({ ...what, ...part, options: { ...what.options, ...part.options }, seconds }, fps);
+    joined.push(...last.frames.slice(Math.round(from * fps)));
+  }
+  if (!last) throw new Error('parts: at least one');
+  return { ...last, frames: joined };
+}
+
 const counts = { unchanged: 0, same: 0, drawn: 0, removed: 0 };
 for (const [name, entry] of Object.entries(list.illustrations)) {
   if (only.size && !only.has(name)) continue;
-  const { still, loop = 0, ...wanted } = entry;
+  const { still, loop = 0, parts, fps = defaults.fps, ...wanted } = entry;
   const what: Recording = { seconds: defaults.seconds, ...wanted };
   if (loop && what.seconds) what.seconds += loop;
   if (what.scenario === 'boot' || what.scenario === 'tour') delete what.seconds;  // their own length
   const webp = join(MEDIA, `${name}.webp`), png = join(MEDIA, `${name}.png`);
   const present = existsSync(webp) && existsSync(png);
   const was = manifest[name];
-  const recording = digest(JSON.stringify({ what, fps: defaults.fps }), config.fingerprint, recorders);
+  const recording = digest(JSON.stringify({ what, parts, fps }), config.fingerprint, recorders);
   const render = digest(JSON.stringify({ look, cell: defaults.cell, max_mb: defaults.max_mb, still: still ?? 'middle', loop }),
                         renderer);
   if (!force && present && was?.recording === recording && was.render === render) {
     counts.unchanged++;
     continue;
   }
-  const frames = await record(what, defaults.fps);
+  const frames = await framesOf(what, parts, fps);
   const framesDigest = digest(...frames.frames);
   const seconds = frames.frames.length / frames.fps - loop;
   const stillAt = Math.min(still ?? seconds / 2, seconds);
