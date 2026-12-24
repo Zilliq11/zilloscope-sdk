@@ -40,6 +40,8 @@ the levels of its dungeon (a way to the stairs with its door, its chest and its 
 wall nor a shut door, nobody dies, a frame drawn alone the same as the one played);
 its storm (lightning in every round, never more flashes than strikes, no two signs that say the same, the three places in
 turn, a frame drawn alone the same as the one played);
+its vu meter (the needle, the peak, the lamps and the tape each in its time, no level that breaks it, a mirror that
+takes its snapshot draws the same frames);
 the core's contracts (tests/contracts_test.cpp: the text of a value by a format,
 tests/format/vectors.txt), natively and built to WebAssembly in build/wasm/ (Emscripten, run by Node); the pixel witnesses and the late mirror of each project (--record-witness rewrites the
 witnesses after a deliberate change). Then the add-on's Rust tests (cargo test in addon/: the relay, its web channel

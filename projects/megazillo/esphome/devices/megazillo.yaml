@@ -260,3 +260,5 @@ zilloscope_effects:
   - crossing: { name: crossing }         # animals cross roads, rails and rivers by themselves, in four places in turn
   - dungeon: { name: dungeon }           # four adventurers in a maze, through their eyes: torches, a door, two monsters
   - storm: { name: storm }               # a storm by night: behind a window, in the street, at sea, in turn
+  - vu_meter: { name: vu_meter }         # what the microphone hears: two needles and a red lamp, one of four finishes
+  - vu_meter: { name: vu_meter_cassette, style: cassette }       # bars of light and a tape that stops in the silence

@@ -61,7 +61,7 @@ if(NOT EMSCRIPTEN)
   # Native tests of the shared code (tools/run_tests.py).
   foreach(test e131 controller stream_mode zillominee_effects live_effects web_protocol home_feature live_feature setup_feature
                motion_setup mic_setup light_setup rtc_setup speaker_setup sd_setup
-               storage_feature file_image_store settings_store paint paint_mode gfx brick_game rock_game life plumber_level shooter_raid train_ride bombers_round screensavers marble_run fireworks_show racer_stage gold_runner lightbikes_round speedster_run blocks_game demons_game tiny_racers muncher_level warp_ludicrous artillery_battle crossing_round dungeon_plan storm contracts tiles media flights image_decoder)
+               storage_feature file_image_store settings_store paint paint_mode gfx brick_game rock_game life plumber_level shooter_raid train_ride bombers_round screensavers marble_run fireworks_show racer_stage gold_runner lightbikes_round speedster_run blocks_game demons_game tiny_racers muncher_level warp_ludicrous artillery_battle crossing_round dungeon_plan storm vu_meter contracts tiles media flights image_decoder)
     add_executable(zs_${test}_test tests/${test}_test.cpp)
     target_link_libraries(zs_${test}_test PRIVATE zs_projects zs_logic)
     target_include_directories(zs_${test}_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
@@ -117,6 +117,7 @@ if(NOT EMSCRIPTEN)
   add_test(NAME crossing_round COMMAND zs_crossing_round_test)
   add_test(NAME dungeon_plan COMMAND zs_dungeon_plan_test)
   add_test(NAME storm COMMAND zs_storm_test)
+  add_test(NAME vu_meter COMMAND zs_vu_meter_test)
   add_test(NAME tiles COMMAND zs_tiles_test)
   add_test(NAME media COMMAND zs_media_test)
   add_test(NAME flights COMMAND zs_flights_test)

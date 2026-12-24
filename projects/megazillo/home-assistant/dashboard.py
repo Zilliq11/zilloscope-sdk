@@ -121,6 +121,8 @@ EFFECT_ICONS = {
     "crossing": "mdi:duck",
     "dungeon": "mdi:treasure-chest",
     "storm": "mdi:weather-lightning-rainy",
+    "vu_meter": "mdi:gauge",
+    "vu_meter_cassette": "mdi:cassette",
 }
 
 

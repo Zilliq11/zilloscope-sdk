@@ -6,8 +6,9 @@
 
    A live effect that saves its state (one that draws what the display senses) is followed from the device's live
    feature instead (components/zilloscope_web/live_feature.h): every capability present, the values moving (tilted
-   to and fro, now and then a tap), the mirror joins 12 s after the effect started, with what the server keeps for a
-   page that connects (the last snapshot and the values since, common/live-cache.ts), then the messages as they come.
+   to and fro, now and then a tap if the effect takes them, a sound that comes and goes), the mirror joins 12 s after
+   the effect started, with what the server keeps for a page that connects (the last snapshot and the values since,
+   common/live-cache.ts), then the messages as they come.
    Both get the Home Assistant values of the display's simulator.json (its inputs), as the server gives them.
 
    npm run test:mirror                     # every mode of the display, stream (no source), each live effect: 60 s each
@@ -67,14 +68,16 @@ async function replay(mode: string, durationMs: number): Promise<Result> {
   const live = new LiveCache();  // what the server keeps for a page that connects
   if (liveEffect) for (const name of device.describe().capabilities) device.capability(name, true);
   const sensed: Sensed = { ...NO_SENSED, acceleration: [0, 1, 0] };
+  let taps = false;  // whether the live effect takes the taps
   let t = Date.now();
   let last = t;
   // As the server: the time of the step start, then the step.
   const deviceTick = (): void => {
-    if (liveEffect) {  // tilted to and fro, now and then a tap
+    if (liveEffect) {  // tilted to and fro, now and then a tap; 14 s of sound, then 6 s of quiet
       sensed.acceleration = [Math.sin(t / 1300) * 0.8, 0.6 + 0.3 * Math.cos(t / 2100), 0.2];
-      if (random() < 0.01) sensed.taps++;
+      if (taps && random() < 0.01) sensed.taps++;
       sensed.lux = Math.round(random() * 500);
+      sensed.sound_level = t % 20_000 < 14_000 ? -38 + 14 * Math.sin(t / 900) + 10 * Math.sin(t / 95) : -70;
       device.sensed(sensed);
     }
     device.showTime(t);
@@ -102,6 +105,17 @@ async function replay(mode: string, durationMs: number): Promise<Result> {
   const ok = mode === 'stream' ? device.service('start_stream', {})
     : liveEffect ? device.service('start_effect', { name: liveEffect }) : device.service('mode', { name: mode });
   if (!ok) throw new Error(`the device refused ${mode}`);
+  // A first tap: taken by the effect, or by the display, which may start the next effect (on_tap of the motion
+  // capability). Then the effect under test starts again, and no other tap comes.
+  if (liveEffect) {
+    sensed.taps++;
+    for (let i = 0; i < 3; i++) {
+      t += 33;
+      deviceTick();
+    }
+    taps = device.status().effect === liveEffect;
+    if (!taps) device.service('start_effect', { name: liveEffect });
+  }
   // As a page opened after the change: the mirror joins once the new state applies, beyond its presentation delay;
   // a live effect's, past its first periodic snapshot.
   const joinAt = t + (liveEffect ? 12_000 : DELAY_MS + 100);
