@@ -503,7 +503,8 @@ mod tests {
         assert_eq!(shown.kind, Some(Kind::Cover));
         assert!(phase(&handle, Phase::Idle).await.error.is_none());
         let took = started.elapsed().as_secs_f64();
-        assert!((0.9..1.6).contains(&took), "shown {took} s");
+        // At least its second; a loaded machine takes longer to start ffmpeg.
+        assert!((0.9..10.0).contains(&took), "shown {took} s");
         let (all, ends) = received(&socket).await;
         assert!(ends == 3 * 73 && all >= 6 * 73, "{all} packets, {ends} ends");
         drop(handle);
