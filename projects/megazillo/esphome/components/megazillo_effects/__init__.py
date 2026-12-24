@@ -321,7 +321,7 @@ def _animals(value):
     return text
 
 
-# crossing: animals who cross roads, rails and rivers by themselves, a round every 33 s; whoever is bumped flies off and
+# crossing: animals who cross roads, rails and rivers by themselves, a round every 30 s; whoever is bumped flies off and
 # starts again. animals: how many cross, random (default: another number each round) or 1 to 10.
 # place: tour (default: country, city, jungle, winter in turn) or one of them to stay in.
 # hud: a dot for each animal, which takes its colour once it is home, true by default.

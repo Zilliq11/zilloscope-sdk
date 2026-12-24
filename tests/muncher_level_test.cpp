@@ -1,8 +1,8 @@
 // The levels of Megazillo's muncher (megazillo_effects/muncher_level.h), from their draws: every maze is whole (each
 // cell but the pen can be reached, no dead end, the same on both sides); nobody goes through a wall nor jumps, except
 // from one side to the other in the tunnel and when a life is lost; who is caught comes home and out again; the same
-// level comes out of the same draw. Those that are shown (muncher_draws.h) are won in time with a life left, all four
-// pursuers are caught in them now and then, in one hunt too. Then the effect (muncher.h): a frame drawn alone is the
+// level comes out of the same draw. Those that are shown (muncher_draws.h) are won in time with a life left, or for one in
+// eight lost with little left to eat; all four pursuers are caught in them now and then, in one hunt too. Then the effect (muncher.h): a frame drawn alone is the
 // one of who has seen everything.
 //     zs_muncher_level_test choose
 // chooses the levels again after a change of the rules, and writes the lines of kDraws.
@@ -153,38 +153,50 @@ Played play(Level &level) {
 
 // ======================= the levels that are shown =======================
 
-// Plays a level; whether it is one to show.
-bool shows(Level &level, uint32_t draw) {
+// Plays a level; whether it is one to show, among those that are lost or those that are won.
+bool shows(Level &level, uint32_t draw, bool lost) {
   level.begin(draw);
-  while (!level.won() && !level.beaten() && level.at() < Level::kSlot)
+  while (!level.over() && level.at() < Level::kSlot)
     level.step();
-  return level.won() >= kFirstEnd && level.won() <= kLastEnd && level.lives() > 0 && !level.crumbs() &&
-         level.score() - level.all_crumbs() * 10 >= kLeastCaught;
+  const bool ends = lost ? level.beaten() && level.crumbs() <= kMostLeft : level.won() && level.lives() > 0;
+  return ends && level.over() >= kFirstEnd && level.over() <= kLastEnd && (lost || !level.crumbs()) &&
+         level.score() - (level.all_crumbs() - level.crumbs()) * 10 >= kLeastCaught;
 }
 
-// The first draws that give levels to show.
-int choose() {
+// The first draws that give levels to show, `count` of them, written as the lines of a list; empty when there are too few.
+std::string first_draws(bool lost, int count) {
   static Level level;
-  std::vector<uint32_t> chosen;
-  for (uint32_t draw = 1; draw < 65536 && chosen.size() < size_t(kDrawCount); draw++)
-    if (shows(level, draw))
-      chosen.push_back(draw);
-  if (chosen.size() < size_t(kDrawCount)) {
-    std::printf("Only %d levels out of 65535 are fit to be shown: change the rules, or what is asked of a level.\n",
-                int(chosen.size()));
+  std::string lines;
+  int chosen = 0;
+  for (uint32_t draw = 1; draw < 65536 && chosen < count; draw++)
+    if (shows(level, draw, lost)) {
+      lines += (chosen % 16 ? " " : "    ") + std::to_string(draw) + (chosen % 16 == 15 ? ",\n" : ",");
+      chosen++;
+    }
+  return chosen == count ? lines : "";
+}
+
+int choose() {
+  const std::string won = first_draws(false, kDrawCount), lost = first_draws(true, kLostCount);
+  if (won.empty() || lost.empty()) {
+    std::printf("Not enough levels out of 65535 are fit to be shown as %s: change the rules, or what is asked of a "
+                "level.\n",
+                won.empty() ? "won" : "lost");
     return 1;
   }
-  std::printf("The lines of kDraws, in projects/megazillo/esphome/components/megazillo_effects/muncher_draws.h:\n");
-  for (size_t i = 0; i < chosen.size(); i++)
-    std::printf("%s%u,%s", i % 16 ? " " : "    ", unsigned(chosen[i]), i % 16 == 15 ? "\n" : "");
+  std::printf("In projects/megazillo/esphome/components/megazillo_effects/muncher_draws.h, the lines of kDraws:\n%s"
+              "those of kLostDraws:\n%s",
+              won.c_str(), lost.c_str());
   return 0;
 }
 
 void check_shown() {
   static Level level;
   int wrong = 0, caught[Level::kPursuers] = {}, all_four = 0, whole_life = 0;
+  for (const uint32_t draw : kLostDraws)
+    wrong += !shows(level, draw, true);
   for (const uint32_t draw : kDraws) {
-    wrong += !shows(level, draw);
+    wrong += !shows(level, draw, false);
     whole_life += level.lives() == Level::kLives;
     level.begin(draw);
     const Played played = play(level);
@@ -192,13 +204,14 @@ void check_shown() {
       caught[i] += played.caught[i] > 0;
     all_four += played.together == Level::kPursuers;
   }
-  const int twice = kDrawCount - int(std::set<uint32_t>(std::begin(kDraws), std::end(kDraws)).size());
+  const int twice = kDrawCount - int(std::set<uint32_t>(std::begin(kDraws), std::end(kDraws)).size()) + kLostCount -
+                    int(std::set<uint32_t>(std::begin(kLostDraws), std::end(kLostDraws)).size());
   if (wrong || twice) {
     failures++;
     std::printf("FAIL muncher_level: choose the levels again. The rules or the list have changed: %d level(s) of\n"
-                "kDraws are not fit to be shown, %d are there twice. Run\n"
+                "kDraws or kLostDraws are not fit to be shown, %d are there twice. Run\n"
                 "    build/native/zs_muncher_level_test choose\n"
-                "and put the lines that it writes in kDraws, in "
+                "and put the lines that it writes in these lists, in "
                 "projects/megazillo/esphome/components/megazillo_effects/muncher_draws.h.\n",
                 wrong, twice);
   }
@@ -206,34 +219,51 @@ void check_shown() {
     check(levels > kDrawCount / 4, "each pursuer caught in a level out of four at least");
   check(all_four > kDrawCount / 20, "the four pursuers caught in one hunt, now and then");
   check(whole_life > 0 && whole_life < kDrawCount, "lives lost in some levels, not in all");
-  bool whole = true;  // whatever the seed, and from any level on
+  // Whatever the seed, and from any level on
+  bool whole = true, apart = true, everywhere = true;
   for (uint32_t seed = 0; seed < 200; seed++)
-    for (const uint32_t from : {0u, 1000u + seed, 0xFFFFFF00u}) {
-      std::set<uint32_t> seen;
-      for (uint32_t i = 0; i < uint32_t(kDrawCount); i++)
-        seen.insert(draw_of(seed * 7919, from + i));
-      whole &= int(seen.size()) == kDrawCount - twice;
+    for (const uint32_t from : {0u, 1000u + seed, 0xFFFFF000u}) {
+      std::vector<uint32_t> won, beaten;
+      std::set<uint32_t> worlds;  // where a level is lost, as the tour goes
+      uint32_t last = from - kLostEvery;
+      for (uint32_t number = from; int(won.size()) < kDrawCount || int(beaten.size()) < kLostCount; number++) {
+        const bool is_lost = lost(seed * 7919, number);
+        (is_lost ? beaten : won).push_back(draw_of(seed * 7919, number));
+        if (is_lost) {
+          apart &= number - last >= 5 || last == from - kLostEvery;
+          last = number;
+          worlds.insert(number % 4);
+        }
+      }
+      won.resize(kDrawCount);
+      beaten.resize(kLostCount);
+      whole &= int(std::set<uint32_t>(won.begin(), won.end()).size()) == kDrawCount &&
+               int(std::set<uint32_t>(beaten.begin(), beaten.end()).size()) == kLostCount;
+      everywhere &= worlds.size() == 4;
     }
-  check(whole, "the whole list before a level comes back");
-  std::printf("%d levels shown: the pursuers caught in %d, %d, %d and %d of them, all four in one hunt in %d; no life "
+  check(whole || twice, "the whole of both lists before a level comes back");
+  check(apart, "some levels won between two that are lost");
+  check(everywhere, "levels lost in every world of the tour");
+  std::printf("%d levels shown that are won, %d lost: in the first, the pursuers caught in %d, %d, %d and %d of them, all four in one hunt in %d; no life "
               "lost in %d\n",
-              kDrawCount, caught[0], caught[1], caught[2], caught[3], all_four, whole_life);
+              kDrawCount, kLostCount, caught[0], caught[1], caught[2], caught[3], all_four, whole_life);
 }
 
 // ======================= the effect =======================
 
 // The frames of who has seen everything, and those of who comes at a step, with nothing replayed: for one frame here
 // and there, or for a while.
-bool drawn_alone(const zilloscope::Params &params, uint32_t seed) {
+bool drawn_alone(const zilloscope::Params &params, uint32_t seed, int levels = 2) {
   constexpr uint64_t kStep = 33;
-  constexpr int kEnd = 2 * Level::kSlot + 300, kEvery = 53;
+  constexpr int kEvery = 53;
+  const int end = levels * Level::kSlot + 300;
   zilloscope::Canvas canvas(192, 64), late_canvas(192, 64);
   MuncherEffect effect(params);
   zilloscope::Rng rng(seed);
   effect.start(canvas, rng);
   std::vector<MuncherEffect> late;  // the one that came last, if it goes on
   zilloscope::Rng late_rng(seed);
-  for (int n = 0; n < kEnd; n++) {
+  for (int n = 0; n < end; n++) {
     effect.render(canvas, uint64_t(n) * kStep, uint32_t(kStep), rng);
     if (n % kEvery == 0) {
       late.clear();
@@ -299,7 +329,7 @@ int main(int argc, char **argv) {
   check(same, "the same level from the same draw");
 
   check_shown();
-  check(drawn_alone({}, 11) && drawn_alone({}, 12), "a frame drawn alone");
+  check(drawn_alone({}, 11) && drawn_alone({}, 12, 6), "a frame drawn alone");  // six levels: one is lost
   check(drawn_alone({{"style", "retro"}, {"world", "manor"}}, 13), "a frame drawn alone, in retro");
   check(drawn_alone({{"speed", "2.5"}, {"hud", "false"}}, 14), "a frame drawn alone, faster");
 

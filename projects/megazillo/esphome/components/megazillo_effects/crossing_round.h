@@ -14,7 +14,7 @@ namespace megazillo {
 // again. Everything is in whole numbers: a length in 256ths of a pixel, a time in steps.
 class CrossingRound {
  public:
-  static constexpr int kSlot = 1000;                      // steps
+  static constexpr int kSlot = 900;                       // steps
   static constexpr int kLanes = 16, kWide = 12, kSpan = 64;  // pixels: a lane across, and along
   static constexpr int kMost = 10;                        // animals
   static constexpr int kOne = 256;                        // a pixel

@@ -15,7 +15,7 @@ class Pen;
 
 // A hungry hero in a maze: he eats every crumb, four pursuers hunt him, each in its own way, and four large crumbs turn
 // the hunt round for a while; everybody plays by itself. A level every 55.4 s, that ends with the hunt in large. The
-// rules are in muncher_level.h, the levels shown one after the other (each one is won) in muncher_draws.h, the drawings
+// rules are in muncher_level.h, the levels shown one after the other (seven out of eight are won) in muncher_draws.h, the drawings
 // and the colours in muncher_art.h, the maze and its floor in muncher_scenery.h.
 // Options: style modern (hedges, coral, stone or tubes of light, the default) or retro (thin lines on black, flat
 // colours; the same levels); world (tour, all of them in turn, the default, or the one to stay in: garden, reef, manor,

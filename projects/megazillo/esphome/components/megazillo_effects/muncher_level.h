@@ -36,8 +36,8 @@ class MuncherMaze {
 };
 
 // A level, played step by step from its draw alone, in whole numbers. It lasts kSlot steps whatever happens in it: the
-// levels that are shown, chosen among all the draws (muncher_draws.h), are won some time before the end, and its last
-// kInterlude steps show something else.
+// levels that are shown, chosen among all the draws (muncher_draws.h), are won, or now and then lost, some time before
+// the end, and its last kInterlude steps show something else.
 class MuncherLevel {
  public:
   using Maze = MuncherMaze;
@@ -80,7 +80,8 @@ class MuncherLevel {
 
   int at() const { return at_; }          // steps played
   int won() const { return won_; }        // the step when the last crumb was eaten, 0 before
-  int beaten() const { return beaten_; }  // the step when the last life was lost, 0 for a level that can be shown
+  int beaten() const { return beaten_; }  // the step when the last life was lost, 0 before
+  int over() const { return won_ ? won_ : beaten_; }  // the step when it was won or lost, 0 before
   int dying() const { return dying_; }    // the step when a pursuer took the hero, 0 when he runs
   bool ready() const { return wait_ == 0; }
   int lives() const { return lives_; }

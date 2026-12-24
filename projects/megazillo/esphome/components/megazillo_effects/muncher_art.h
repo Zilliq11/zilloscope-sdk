@@ -1084,7 +1084,7 @@ inline constexpr Rgb kWater{30, 70, 90};
 // Under the feet of the large ones.
 inline constexpr Rgb kFootShadow{4, 4, 14};
 // A life lost, the part of the gauge that is not full.
-inline constexpr Rgb kLifeLost{40, 34, 50}, kGaugeBack{20, 16, 30};
+inline constexpr Rgb kLifeLost{40, 34, 50}, kGaugeBack{20, 16, 30}, kGameOver{255, 92, 70};
 // The door of the pursuers in the style retro.
 inline constexpr Rgb kRetroDoor{255, 180, 220};
 

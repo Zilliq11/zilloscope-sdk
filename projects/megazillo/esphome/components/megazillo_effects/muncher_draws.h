@@ -1,11 +1,11 @@
 #pragma once
 // The levels of the muncher effect (muncher.cpp), chosen in advance: everybody plays by itself, and most draws taken at
-// random give a level that is lost, or won too soon or too late.
+// random give a level that is lost with much left to eat, or won too soon or too late.
 //
 // AFTER A CHANGE OF THE RULES (muncher_level.h, muncher_level.cpp), CHOOSE THEM AGAIN: the same draws then give other
 // levels. tools/run_tests.py says so when it is to be done (muncher_level: "choose the levels again"); then
 //     build/native/zs_muncher_level_test choose
-// writes the lines to put in kDraws.
+// writes the lines to put in kDraws and in kLostDraws.
 #include <cstdint>
 
 #include "cycles.h"
@@ -14,11 +14,12 @@
 namespace megazillo {
 namespace muncher {
 
-// What is asked of a level: won between these two steps, which leaves the time to read the score, and some pursuers
+// What is asked of a level: over between these two steps, which leaves the time to read the score, and some pursuers
 // caught, for that many points at least.
 inline constexpr int kFirstEnd = 1240, kLastEnd = MuncherLevel::kSlot - MuncherLevel::kInterlude - 90;
 inline constexpr int kLeastCaught = 600;
 
+// Those that are won.
 inline constexpr int kDrawCount = 128;  // a power of two: two hours of levels
 inline constexpr uint16_t kDraws[kDrawCount] = {
     13, 27, 31, 43, 47, 60, 64, 65, 71, 80, 101, 113, 121, 127, 129, 132,
@@ -31,11 +32,28 @@ inline constexpr uint16_t kDraws[kDrawCount] = {
     1149, 1154, 1160, 1173, 1175, 1187, 1212, 1216, 1220, 1227, 1236, 1265, 1285, 1318, 1320, 1324,
 };
 
-// The draw of the level of this number, on a display with this seed. The levels follow each other through the list with
-// a stride that is odd: all of them are seen before one comes back.
+// Those that are lost, one out of kLostEvery, with that many crumbs left at most: it was close.
+inline constexpr int kLostCount = 16, kLostEvery = 8, kMostLeft = 12;  // the first two: powers of two
+inline constexpr uint16_t kLostDraws[kLostCount] = {
+    122, 246, 356, 484, 603, 654, 689, 735, 901, 913, 1260, 1281, 1309, 1466, 1943, 1988,
+};
+
+// Whether the level of this number is a lost one. In every kLostEvery levels its place moves on by one, four places in
+// turn: it is not always the same world that is lost, and never two levels in a row.
+inline bool lost(uint32_t seed, uint32_t number) {
+  return number % kLostEvery == 2 + (hash32(seed, 4) + number / kLostEvery) % 4;
+}
+
+// The draw of the level of this number, on a display with this seed. The levels follow each other through each of the
+// two lists with a stride that is odd: all of them are seen before one comes back.
 inline uint32_t draw_of(uint32_t seed, uint32_t number) {
-  const uint32_t start = hash32(seed, 1), stride = hash32(seed, 2) | 1;
-  return kDraws[(start + number * stride) % uint32_t(kDrawCount)];
+  const uint32_t start = hash32(seed, 1), stride = hash32(seed, 2) | 1, round = number / kLostEvery;
+  if (lost(seed, number))
+    return kLostDraws[(start + round * stride) % uint32_t(kLostCount)];
+  uint32_t before = round;  // the lost ones, until then
+  for (uint32_t other = round * kLostEvery; other < number; other++)
+    before += lost(seed, other);
+  return kDraws[(start + (number - before) * stride) % uint32_t(kDrawCount)];
 }
 
 }  // namespace muncher

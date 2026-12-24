@@ -13,7 +13,7 @@ namespace megazillo {
 class Pen;
 
 // Animals who cross roads, rails and rivers by themselves, from left to right: a frog, a rabbit, a hen, a hedgehog and
-// a duck. Nobody is hurt: whoever is bumped flies off and starts again. A round every 33 s. The lanes and the animals
+// a duck. Nobody is hurt: whoever is bumped flies off and starts again. A round every 30 s. The lanes and the animals
 // are in crossing_round.h, the rounds shown one after the other in crossing_draws.h, the drawings and the colours in
 // crossing_art.h.
 // Options: animals (how many cross: random, another number each round, the default; or 1 to 10); place (tour, the four

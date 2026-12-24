@@ -28,7 +28,8 @@ drawn alone the same as the one played);
 the races of its tiny racers (one winner, in time, nobody off the road nor out of the picture while they lead, nothing
 lying on a road, each driver as often, a frame drawn alone the same as the one played);
 the levels of its muncher (every maze whole, without a dead end, the same on both sides, every crumb eaten in time with a
-life left, nobody through a wall, whoever is caught comes home, a frame drawn alone the same as the one played);
+life left, or for one level in eight the last life lost with little left to eat, nobody through a wall, whoever is
+caught comes home, a frame drawn alone the same as the one played);
 its warp (the usual jump as it was, the ludicrous one never backwards, whole tartans, a frame drawn alone the same as
 the one played);
 the battles of its artillery (one winner, in time, each team as often, nobody inside the ground nor in the air, the

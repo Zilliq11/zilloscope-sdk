@@ -30,8 +30,8 @@ static_assert(kWorldCount == FACTORY + 1, "a world for each name of the option")
 
 constexpr Rgb kBlack(0, 0, 0), kWhite(255, 255, 255);
 
-// The steps of a level: black at both ends, the name of the world, a flash once it is won, then the score.
-constexpr int kFadeIn = 8, kFadeOut = 10, kTitle = 46, kFlash = 34;
+// The steps of a level: black at both ends, the name of the world, a flash once it is won, or a pause once it is lost, then the score.
+constexpr int kFadeIn = 8, kFadeOut = 10, kTitle = 46, kFlash = 34, kPause = 12;
 constexpr int kInterludeAt = Level::kSlot - Level::kInterlude;
 
 constexpr int part(float k) { return int(k * 256); }  // of a colour, in 256ths
@@ -145,7 +145,7 @@ void MuncherEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &)
   } else {
     paint_ahead_(number_, kHeight);
     draw_maze_(pen);
-    if (!level_.won() || at_ < level_.won() + kFlash) {
+    if (!level_.over() || (level_.won() && at_ < level_.won() + kFlash)) {
       if (!level_.dying())
         draw_pursuers_(pen);
       draw_hero_(pen);
@@ -153,7 +153,7 @@ void MuncherEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &)
     if (world_ == MANOR && !retro_)
       draw_lamplight_(pen);
     draw_events_(pen);
-    if (hud_ && !level_.won())
+    if (hud_ && !level_.over())
       draw_board_(pen);
     draw_words_(pen);
   }
@@ -396,8 +396,8 @@ void MuncherEffect::draw_words_(Pen &pen) const {
   } else if (at_ < Level::kReady) {
     centred(pen, "READY", 27, kWhite);
   }
-  const int since = at_ - level_.won() - kFlash;
-  if (!level_.won() || since < 0)
+  const int since = at_ - level_.over() - (level_.won() ? kFlash : kPause);
+  if (!level_.over() || since < 0)
     return;
   constexpr int kCounts = 44;  // the score goes up for as long
   const int shown = std::min(since, 8);
@@ -406,7 +406,7 @@ void MuncherEffect::draw_words_(Pen &pen) const {
     return;
   char score[12];
   std::snprintf(score, sizeof(score), "%d", level_.score() * std::min(since, kCounts) / kCounts);
-  centred(pen, "WELL DONE", 18, colors.ink);
+  centred(pen, level_.won() ? "WELL DONE" : "GAME OVER", 18, level_.won() ? colors.ink : kGameOver);
   centred(pen, score, 34, kWhite);
 }
 
