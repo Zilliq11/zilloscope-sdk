@@ -95,6 +95,25 @@ What an effect keeps in the internal memory counts too: it stays there when the 
 another effect starts. With `getaway`, 25 KB are left free, 11 KB in one piece (78 KB before any effect); an HTTPS
 connection, which this display does not make, asks for a buffer of 16 KB in one piece (not tried).
 
+After the kit of these effects moved to the core (the drawings in letters, the pen, the noise, the float surface folded
+into the pen: 2026-12-24, same frames but for `demons` and `war_room`), the 94 effects of the display were measured
+again in its loop, 35 s each from its start: none over 12 ms (the heaviest, `getaway` by night, 10.9), no step late.
+Against the firmware from before the move, in the same runs:
+- the 26 effects that drew with the former float surface take 2 % less together, none 4 % more; `bricks` 1.9 -> 1.6 ms
+  and `lightbikes` 3.9 -> 3.6: their rectangles and their text were calls into the core, compiled for size, and are now
+  compiled with the effect (`hot.h`);
+- `koi` 9.6 -> 9.5 ms and `getaway` by night 10.8 -> 10.8, the means of four and five runs of 70 s;
+- `storm` 6.6 -> 7.2 ms, the means of five runs (6.3 to 6.7 before, 6.6 to 7.8 after), and no cause found: the chip's
+  code of its functions and of its noise has the same sizes in both firmwares, function by function. Where the code
+  falls in the flash and in its cache is the suspect, not shown.
+
+**One run does not measure 5 %.** The same firmware gave `getaway` by night 9.0 to 11.8 ms over four runs of 70 s,
+and `demo` 2.4 to 2.7 over five; `screensavers` took 3.1 ms in a run of 35 s and 2.3 in one of 70; `life`, whose code
+had not changed, 9.3 with one firmware and 8.7 with the other. What a run shows
+depends on its seed, on the hour for some, and on where the code landed. To compare two firmwares: several runs of
+each, the same effects in the same order, and the means. The PC's bench does not see these differences at all (`storm`
+the same there), and on a busy PC it does not measure 5 % either: an effect whose code had not changed moved by 18 %.
+
 An estimate from the instructions counted is not a measurement: right within 1 ms for `koi`, `orrery` and `fretboard`,
 it said 7.3 ms for `getaway` by night, which takes 11.2.
 
