@@ -377,6 +377,45 @@ _effect("vu_meter", cv.Schema({
 }).add_extra(_finish_of_the_dials), extensions={"mic": registry.REQUIRED},
         sources=["vu_meter_dials.cpp", "vu_meter_dials.h", "vu_meter_deck.cpp", "vu_meter_deck.h", "vu_meter_art.h"])
 
+# demo: what computers showed off with, a chapter of 10 s each. style: home (the home computer, the default: copper
+# bars and their logo, words that wave, a texture that turns and zooms, solids, a ball that bounces, beads, a twister,
+# circles) or pc (a tunnel, a flight over a land, a knot of metal, a plate under two lamps, a cloud of dots). chapter:
+# tour (those of the style in turn, the default) or the one to stay in, of that style. text: the words of copper and
+# scroller, a greeting by default: at most 255 signs; capitals (small letters become capitals), digits and
+# . , : ! ? - ' * (a star) < (a heart) @ (a face), a blank for any other sign, an accented letter too. A chapter has the
+# time for about 40 of them, and goes on with the next ones when it comes back. speed: pace of the whole scene, 1 = as
+# designed.
+_DEMO_CHAPTERS = {
+    "home": ("copper", "scroller", "rotozoom", "solids", "ball", "beads", "twister", "circles"),
+    "pc": ("tunnel", "land", "knot", "bump", "dots"),
+}
+
+
+@registry.option_kind("text", hint="capitals, digits, . , : ! ? - ' * < @, 255 at most")
+def _demo_words(value):
+    value = cv.string(value)
+    if len(value) > 255:
+        raise cv.Invalid(f"text: {len(value)} signs, 255 at most")
+    return value
+
+
+def _chapter_of_its_style(options):
+    style, chapter = options.get("style", "home"), options.get("chapter", "tour")
+    if chapter != "tour" and chapter not in _DEMO_CHAPTERS[style]:
+        other = next(name for name, chapters in _DEMO_CHAPTERS.items() if chapter in chapters)
+        raise cv.Invalid(f"demo: {chapter} is not a chapter of the style {style} (tour, "
+                         f"{', '.join(_DEMO_CHAPTERS[style])}): take one of them, or style: {other}")
+    return options
+
+
+_effect("demo", cv.Schema({
+    cv.Optional("style"): cv.one_of(*_DEMO_CHAPTERS, lower=True),
+    cv.Optional("chapter"): _tour(*_DEMO_CHAPTERS["home"], *_DEMO_CHAPTERS["pc"]),
+    cv.Optional("text"): _demo_words,
+    cv.Optional("speed"): registry.SPEED,
+}).add_extra(_chapter_of_its_style), sources=["demo_kit.cpp", "demo_kit.h", "demo_home.cpp", "demo_home.h",
+                                              "demo_pc.cpp", "demo_pc.h", "demo_art.h"])
+
 # sweep: a bar of light sweeping across the display and back.
 # speed: pace of the sweep, 1 = one way and back in 4 s.
 _effect("sweep", cv.Schema({cv.Optional("speed"): registry.SPEED}))

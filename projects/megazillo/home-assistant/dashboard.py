@@ -123,6 +123,8 @@ EFFECT_ICONS = {
     "storm": "mdi:weather-lightning-rainy",
     "vu_meter": "mdi:gauge",
     "vu_meter_cassette": "mdi:cassette",
+    "demo": "mdi:desktop-classic",
+    "demo_pc": "mdi:desktop-tower-monitor",
 }
 
 

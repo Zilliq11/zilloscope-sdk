@@ -42,6 +42,8 @@ its storm (lightning in every round, never more flashes than strikes, no two sig
 turn, a frame drawn alone the same as the one played);
 its vu meter (the needle, the peak, the lamps and the tape each in its time, no level that breaks it, a mirror that
 takes its snapshot draws the same frames);
+its demo (every chapter of its two styles in turn, a chapter kept alone, any words or none in its scrollers, a frame
+drawn alone the same as the one played);
 the core's contracts (tests/contracts_test.cpp: the text of a value by a format,
 tests/format/vectors.txt), natively and built to WebAssembly in build/wasm/ (Emscripten, run by Node); the pixel witnesses and the late mirror of each project (--record-witness rewrites the
 witnesses after a deliberate change). Then the add-on's Rust tests (cargo test in addon/: the relay, its web channel

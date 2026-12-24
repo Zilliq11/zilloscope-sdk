@@ -262,3 +262,5 @@ zilloscope_effects:
   - storm: { name: storm }               # a storm by night: behind a window, in the street, at sea, in turn
   - vu_meter: { name: vu_meter }         # what the microphone hears: two needles and a red lamp, one of four finishes
   - vu_meter: { name: vu_meter_cassette, style: cassette }       # bars of light and a tape that stops in the silence
+  - demo: { name: demo }                 # what home computers showed off with: copper bars, a scroller, a twister...
+  - demo: { name: demo_pc, style: pc }   # then the PC: a tunnel, a flight over a land, a knot of metal, lamps
