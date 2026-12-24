@@ -500,6 +500,20 @@ _effect("getaway", cv.Schema({
              "getaway_garage.h", "getaway_picture.cpp", "getaway_picture.h", "getaway_scenery.cpp",
              "getaway_scenery.h", "getaway_view.cpp", "getaway_view.h", "getaway_art.h"])
 
+# fretboard: notes of five colours come down the neck of a guitar and are struck on the beat, before a band on its
+# stage; it plays by itself, a song every 50 s. orientation: vertical (the default: the neck in perspective in the
+# middle, the band on both sides) or horizontal (the neck along the display, the notes from the right, the band above).
+# stage: tour (club, arena, festival in turn, the default) or the one to stay on. hud: the score, the multiplier, the
+# streak, the needle and the calls, on by default (the title and the result stay without it). speed: pace of the whole
+# scene, 1 = as designed.
+_effect("fretboard", cv.Schema({
+    cv.Optional("orientation"): cv.one_of("vertical", "horizontal", lower=True),
+    cv.Optional("stage"): _tour("club", "arena", "festival"),
+    cv.Optional("hud"): cv.boolean,
+    cv.Optional("speed"): registry.SPEED,
+}), sources=["fretboard_song.cpp", "fretboard_song.h", "fretboard_stage.cpp", "fretboard_stage.h",
+             "fretboard_neck.cpp", "fretboard_neck.h", "fretboard_art.h"])
+
 # sweep: a bar of light sweeping across the display and back.
 # speed: pace of the sweep, 1 = one way and back in 4 s.
 _effect("sweep", cv.Schema({cv.Optional("speed"): registry.SPEED}))

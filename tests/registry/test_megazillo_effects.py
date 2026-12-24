@@ -236,5 +236,29 @@ class Getaway(unittest.TestCase):
         self.assertEqual(sorted(self.getaway.sources), sorted(path.name for path in EFFECTS.glob("getaway*")))
 
 
+class Fretboard(unittest.TestCase):
+    def setUp(self):
+        self.fretboard = registry.get(registry.KIND_EFFECT, "fretboard")
+
+    def test_options(self):
+        """Every value of an option; none is needed: the C++ has the defaults."""
+        self.assertEqual(self.fretboard.schema({}), {})
+        for option, values in (("orientation", ("vertical", "horizontal")),
+                               ("stage", ("tour", "club", "arena", "festival")), ("hud", (True, False))):
+            for value in values:
+                with self.subTest(option=option, value=value):
+                    self.assertEqual(self.fretboard.schema({option: value}), {option: value})
+        self.assertEqual(self.fretboard.schema({"orientation": "Horizontal"}), {"orientation": "horizontal"})
+
+    def test_options_refused(self):
+        for options in ({"orientation": "diagonal"}, {"stage": "garage"}, {"hud": "score"}, {"neck": "long"}):
+            with self.subTest(options=options):
+                with self.assertRaises(cv.Invalid):
+                    self.fretboard.schema(options)
+
+    def test_sources(self):
+        self.assertEqual(sorted(self.fretboard.sources), sorted(path.name for path in EFFECTS.glob("fretboard*")))
+
+
 if __name__ == "__main__":
     unittest.main()

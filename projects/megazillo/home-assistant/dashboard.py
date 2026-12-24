@@ -132,6 +132,8 @@ EFFECT_ICONS = {
     "getaway": "mdi:car-sports",
     "getaway_night": "mdi:police-badge",
     "getaway_dynamic": "mdi:helicopter",
+    "fretboard": "mdi:guitar-electric",
+    "fretboard_horizontal": "mdi:guitar-pick",
 }
 
 

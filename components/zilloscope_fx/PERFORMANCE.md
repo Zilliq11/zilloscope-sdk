@@ -202,6 +202,11 @@ In order of what to try first. Most keep the pixels identical (an optimisation o
      inside, and goes to the PSRAM; as several lists of less than 16 KB each, it took 60 KB more of the internal
      memory, which the Wi-Fi and the panels' driver need. What is read for each pixel stays in blocks of less than 16
      KB.
+15. **A board in perspective, always at the same place** (Megazillo's `fretboard`: the neck of a guitar whose notes come
+   towards us). Only what lies on it moves: which cell of the board a pixel shows is a table made in `start()`, a byte a
+   pixel. A frame colours 48 cells a row, 12 instructions each (39 when a light runs along the board), then copies them,
+   one read of the table a pixel. And what always hides the same pixels says so once, by row, from which column to which:
+   the wall, the beams and the crowd are not drawn there, a quarter of the display that nobody would see.
 
 ### Worked example: Megazillo's lava lamp
 
