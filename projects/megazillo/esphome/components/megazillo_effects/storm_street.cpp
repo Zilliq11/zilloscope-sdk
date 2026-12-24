@@ -170,12 +170,7 @@ void Street::draw_walkers_(Pen &pen, int at) const {
     const int left = (way + 50) / 100 - 20, top = 34;
     inks.of[uint8_t('U')] = pen::scaled(kNeons[walker.color], 0.75f);
     inks.of[uint8_t('V')] = pen::mixed(kNeons[walker.color], kWhite, 0.4f);
-    for (int j = 0; j < art.h; j++)
-      for (int i = 0; i < art.w; i++) {
-        const char letter = art.rows[j][walker.speed < 0 ? art.w - 1 - i : i];
-        if (letter != '.')
-          pen.put(left + i, top + j, inks.of[uint8_t(letter)]);
-      }
+    pen.draw(art, left, top, inks, walker.speed < 0);
   }
 }
 
@@ -250,12 +245,7 @@ void Street::draw_car_(Pen &pen, const Car &car, int at) const {
   inks.of[uint8_t('P')] = paint;
   inks.of[uint8_t('Q')] = light;
   inks.of[uint8_t('R')] = pen::mixed(light, kWhite, 0.3f);
-  for (int j = 0; j < art.h && top + j < kHeight; j++)
-    for (int i = 0; i < art.w; i++) {
-      const char letter = art.rows[j][car.right ? i : art.w - 1 - i];
-      if (letter != '.')
-        pen.put(left + i, top + j, inks.of[uint8_t(letter)]);
-    }
+  pen.draw(art, left, top, inks, !car.right);
 
   for (uint32_t i = 0; i < 16; i++) {  // what its wheels throw up
     const uint32_t hash = hash32(i, uint32_t(at >> 1), uint32_t(car.from));

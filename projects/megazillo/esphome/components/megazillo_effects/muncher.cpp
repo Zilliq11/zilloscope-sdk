@@ -72,14 +72,9 @@ void show(Pen &pen, const Drawing &body, const Inks &inks, int x, int y, bool le
 
 // Letters with a dark edge, x their left; or in the middle of the display.
 void words(Pen &pen, const char *text, int x, int y, Rgb c, int scale) {
-  constexpr int kAround[5][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {1, 1}};
-  for (const auto &by : kAround)
-    pen.text(text, x + by[0], y + by[1], kWordEdge, scale);
-  pen.text(text, x, y, c, scale);
+  pen.outlined(text, x, y, c, kWordEdge, scale);
 }
-void centred(Pen &pen, const char *text, int y, Rgb c) {
-  words(pen, text, (kWidth - Pen::text_width(text, 2)) / 2, y, c, 2);
-}
+void centred(Pen &pen, const char *text, int y, Rgb c) { words(pen, text, Pen::centred(text, 2), y, c, 2); }
 
 }  // namespace
 

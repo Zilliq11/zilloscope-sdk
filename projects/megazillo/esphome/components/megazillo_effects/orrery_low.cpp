@@ -379,9 +379,9 @@ void LowOrbit::draw_name_(Pen &pen, const Moment &now, const BodyArt &art) const
   if (since <= 0)
     return;
   const int x = now.side > 0 ? 8 : kWidth - Pen::text_width(art.name, 2) - 8;
-  write_text(pen, art.name, letters, x + 1, 49, Rgb(0, 0, 0), 2, 256);
+  pen.text(art.name, x + 1, 49, Rgb(0, 0, 0), 2, letters, 256);
   pen.veil(x - 3, 45, std::max(letters * 8 - 2, 0) + 6, 16, Rgb(4, 6, 14), int(115 * std::min(since / 14, 1.0f)));
-  write_text(pen, art.name, letters, x, 48, pen::mixed(art.tint, Rgb(255, 255, 255), 0.5f), 2, 256);
+  pen.text(art.name, x, 48, pen::mixed(art.tint, Rgb(255, 255, 255), 0.5f), 2, letters, 256);
 }
 
 }  // namespace orrery

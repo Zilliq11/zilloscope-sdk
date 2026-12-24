@@ -104,11 +104,7 @@ constexpr Stage kStages[] = {{186, "LIGHT SPEED", 58, {255, 176, 48}},
 
 // Large letters in the middle, with a black edge.
 void write_large(Pen &pen, const char *text, Rgb color) {
-  const int x = (kWidth - Pen::text_width(text, 2)) >> 1, y = 25;
-  constexpr int kEdge[][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {1, 1}};
-  for (const auto &by : kEdge)
-    pen.text(text, x + by[0], y + by[1], Rgb(), 2);
-  pen.text(text, x, y, color, 2);
+  pen.outlined(text, Pen::centred(text, 2), 25, color, Rgb(), 2);
 }
 
 }  // namespace

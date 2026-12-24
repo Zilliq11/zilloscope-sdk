@@ -70,11 +70,7 @@ constexpr Distances make_distances() {
 constexpr Distances kFar = make_distances();
 
 void letters_with_edge(Pen &pen, const char *text, int y, Rgb c, int scale) {
-  constexpr int kAround[5][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {1, 1}};
-  const int x = (Pen::kWidth - Pen::text_width(text, scale)) / 2;
-  for (const auto &by : kAround)
-    pen.text(text, x + by[0], y + by[1], kWordEdge, scale);
-  pen.text(text, x, y, c, scale);
+  pen.outlined(text, Pen::centred(text, scale), y, c, kWordEdge, scale);
 }
 
 // ======================= the ground: painted once a round =======================
@@ -582,12 +578,7 @@ void CrossingEffect::draw_walker_(Pen &pen, const Round::Animal &animal) const {
   }
   const Drawing &body = animal.hopped ? art.jumping : art.sitting;
   const int left = x - body.w / 2, top = pen::round(float(y - body.h / 2) - up);
-  for (int j = std::max(0, -top); j < body.h && top + j < kHeight; j++)
-    for (int i = 0; i < body.w; i++) {
-      const char letter = body.rows[j][animal.turned ? body.w - 1 - i : i];
-      if (letter != '.')
-        pen.put(left + i, top + j, art.inks.of[uint8_t(letter)]);
-    }
+  pen.draw(body, left, top, art.inks, animal.turned);
 }
 
 // Whoever is bumped flies off, larger as it comes near, and turns; out of the water it comes a moment later.

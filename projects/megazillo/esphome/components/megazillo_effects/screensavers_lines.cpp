@@ -25,17 +25,6 @@ float bounce(float v, float n) {
   return v < n ? v : 2 * n - v;
 }
 
-// The brighter of the colour, `k` 256ths of it, and what is there.
-inline void brighten(uint8_t *q, Rgb c, int k) {
-  const int r = c.r * k >> 8, g = c.g * k >> 8, b = c.b * k >> 8;
-  if (r > q[0])
-    q[0] = uint8_t(r);
-  if (g > q[1])
-    q[1] = uint8_t(g);
-  if (b > q[2])
-    q[2] = uint8_t(b);
-}
-
 // A smooth line between two points of the display: along its longer side, each step shared by the two pixels it passes
 // between.
 void smooth_line(Pen &pen, Point a, Point b, Rgb c) {
@@ -56,9 +45,9 @@ void smooth_line(Pen &pen, Point a, Point b, Rgb c) {
   for (int i = first; i <= last; i++, row += along, side += lean) {
     const int near = side >> 16, part = side >> 8 & 255;
     if (near >= 0 && near < limit)
-      brighten(row + near * across, c, 256 - part);
+      Pen::brighten(row + near * across, c, 256 - part);
     if (part && near + 1 >= 0 && near + 1 < limit)
-      brighten(row + (near + 1) * across, c, part);
+      Pen::brighten(row + (near + 1) * across, c, part);
   }
 }
 

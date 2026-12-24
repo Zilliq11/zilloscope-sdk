@@ -89,10 +89,7 @@ void make_block(int look, Rgb c, int size, uint8_t *out) {
 
 // Letters with a dark edge, x their left; or in the middle of a column.
 void words(Pen &pen, const char *text, int x, int y, Rgb c, int scale) {
-  constexpr int kAround[5][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {1, 1}};
-  for (const auto &by : kAround)
-    pen.text(text, x + by[0], y + by[1], kWordEdge, scale);
-  pen.text(text, x, y, c, scale);
+  pen.outlined(text, x, y, c, kWordEdge, scale);
 }
 void centred(Pen &pen, const char *text, int middle, int y, Rgb c, int scale) {
   words(pen, text, middle - Pen::text_width(text, scale) / 2, y, c, scale);
@@ -345,18 +342,17 @@ void BlocksEffect::draw_animal_(Pen &pen, int side) const {
                   : hurt             ? 0
                                      : pen::round(0.5f + 0.5f * fx::isin(at_ * 5 + side * 90));
   const int left = kAnimalMiddle[side] - body.w / 2 + shiver, top = kGround - body.h - hop;
-  for (int j = std::max(0, -top); j < body.h; j++)
-    for (int i = 0; i < body.w; i++) {
-      const char key = body.rows[j][turned ? body.w - 1 - i : i];
-      if (key == '.')
-        continue;
-      Rgb c = animal.inks.of[uint8_t(key)];
-      if (out) {  // all its colours are gone
-        const int grey = (c.r + c.g + c.b) * 51 >> 8;
-        c = Rgb(uint8_t(grey), uint8_t(grey), uint8_t(grey * 11 / 10));
-      }
-      pen.put(left + i, top + j, c);
-    }
+  pen.letters(
+      body, left, top, false,
+      [&](uint8_t *q, uint8_t key, int, int) {
+        Rgb c = animal.inks.of[key];
+        if (out) {  // all its colours are gone
+          const int grey = (c.r + c.g + c.b) * 51 >> 8;
+          c = Rgb(uint8_t(grey), uint8_t(grey), uint8_t(grey * 11 / 10));
+        }
+        Pen::write(q, c);
+      },
+      turned);
   for (const Eye &eye : animal.eyes) {
     const int x = left + (turned ? body.w - 1 - eye.x : eye.x), y = top + eye.y;
     if (animal.dark_eyes)

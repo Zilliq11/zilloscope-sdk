@@ -271,17 +271,16 @@ void Stage::draw_jet(Pen &pen, int x, int foot, const Now &now, int beat) const 
 void Stage::draw_musician(Pen &pen, const Musician &who, int x, int feet, const Now &now) const {
   const Drawing &all = who.drawing;
   const int top = feet - all.h - (now.live && now.part < 0.4f), nod = now.live && now.part < 0.5f;
-  const auto paint = [&](uint8_t *q, uint8_t key, int, int) { Pen::write(q, who.inks.of[key]); };
   const Drawing head = {all.w, int16_t(who.head), all.rows};
   const Drawing body = {all.w, int16_t(all.h - who.head), all.rows + who.head};
-  pen.letters(head, x + nod * who.nods, top + nod, false, paint);
-  pen.letters(body, x, top + who.head, false, paint);
+  pen.draw(head, x + nod * who.nods, top + nod, who.inks);
+  pen.draw(body, x, top + who.head, who.inks);
 }
 
 void Stage::draw_drums(Pen &pen, int x, int feet, const Now &now) const {
   const Drawing &all = kDrummer.drawing;
   const int y = feet - all.h, middle = x + 16;
-  pen.letters(all, x, y, false, [&](uint8_t *q, uint8_t key, int, int) { Pen::write(q, kDrummer.inks.of[key]); });
+  pen.draw(all, x, y, kDrummer.inks);
   const float halves = now.beat * 2, half = fx::floor(halves);
   for (const int side : {-1, 1}) {  // the arms strike in turn, twice a beat
     const bool down = now.live && (int(half) & 1) == (side > 0) && halves - half < 0.5f;

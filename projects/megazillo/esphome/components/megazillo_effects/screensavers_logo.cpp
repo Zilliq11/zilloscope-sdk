@@ -107,7 +107,7 @@ void LogoSaver::fireworks_(Pen &pen, int t) const {
             hsv(uint8_t((q >> 16) % 100 * 256 / 100), 179, 255), light);
   }
   if (t > 8 && t / 4 % 4)
-    pen.text("CORNER!", (Pen::kWidth - Pen::text_width("CORNER!", 2)) / 2, 27, kWhite, 2);
+    pen.text("CORNER!", Pen::centred("CORNER!", 2), 27, kWhite, 2);
 }
 
 }  // namespace megazillo

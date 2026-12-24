@@ -123,11 +123,7 @@ void turned(const Drawing &body, const Paint &paint, float x, float y, float ang
   }
 }
 
-void blend(Pen &pen, int x, int y, Rgb c, int k) {
-  if (uint8_t *q = pen.at(x, y))
-    Pen::blend(q, c, k);
-}
-void blend(Pen &pen, float x, float y, Rgb c, int k) { blend(pen, pen::round(x), pen::round(y), c, k); }
+void blend(Pen &pen, float x, float y, Rgb c, int k) { pen.mix(pen::round(x), pen::round(y), c, k); }
 
 void blend_disc(Pen &pen, float cx, float cy, float r, Rgb c, int k) {
   if (k <= 0)
@@ -151,13 +147,10 @@ void add_between(Pen &pen, float x, float y, Rgb c, float k) {
 
 // Letters with a dark outline.
 void write_words(Pen &pen, const char *text, int x, int y, Rgb color, int scale) {
-  constexpr int kAround[][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {1, 1}};
-  for (const auto &by : kAround)
-    pen.text(text, x + by[0], y + by[1], kOutline, scale);
-  pen.text(text, x, y, color, scale);
+  pen.outlined(text, x, y, color, kOutline, scale);
 }
 void write_middle(Pen &pen, const char *text, int y, Rgb color, int scale) {
-  write_words(pen, text, (Pen::kWidth - Pen::text_width(text, scale)) >> 1, y, color, scale);
+  write_words(pen, text, Pen::centred(text, scale), y, color, scale);
 }
 
 }  // namespace

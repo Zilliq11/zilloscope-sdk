@@ -52,13 +52,10 @@ void Picture::blend_disc_(float x, float y, float radius, Rgb c, float part_of) 
 
 // Letters with a dark outline.
 void Picture::write_(const char *text, int x, int y, Rgb c, int scale) {
-  constexpr int kAround[][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {1, 1}};
-  for (const auto &by : kAround)
-    pen_.text(text, x + by[0], y + by[1], kOutline, scale);
-  pen_.text(text, x, y, c, scale);
+  pen_.outlined(text, x, y, c, kOutline, scale);
 }
 void Picture::write_middle_(const char *text, int y, Rgb c, int scale) {
-  write_(text, (kWidth - Pen::text_width(text, scale)) >> 1, y, c, scale);
+  write_(text, Pen::centred(text, scale), y, c, scale);
 }
 
 void Picture::draw(uint8_t *pixels, const Chase &chase, float dark) {

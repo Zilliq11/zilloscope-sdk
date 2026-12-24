@@ -27,10 +27,7 @@ constexpr uint32_t kTitleCount = std::size(kTitles);
 
 // A line of words in a thin shadow.
 void write(Pen &pen, const char *line, int x, int y, Rgb color, int scale = 1) {
-  static constexpr int kAround[][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {1, 1}};
-  for (const auto &by : kAround)
-    pen.text(line, x + by[0], y + by[1], kShadow, scale);
-  pen.text(line, x, y, color, scale);
+  pen.outlined(line, x, y, color, kShadow, scale);
 }
 void write_middle(Pen &pen, const char *line, int y, Rgb color, int scale = 1) {
   write(pen, line, kWidth / 2 - Pen::text_width(line, scale) / 2, y, color, scale);

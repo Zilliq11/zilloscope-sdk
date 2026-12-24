@@ -178,10 +178,7 @@ void stroke(Pen &pen, float x0, float y0, float x1, float y1, Rgb c) {
   const auto dot = [&](int x, int y) { pen.put(x, y, c); };
   for_line(pen::round(x0), pen::round(y0), pen::round(x1), pen::round(y1), dot, 512);
 }
-void tint(Pen &pen, int x, int y, Rgb c, float k) {
-  if (uint8_t *q = pen.at(x, y))
-    Pen::blend(q, c, int(k * 256));
-}
+void tint(Pen &pen, int x, int y, Rgb c, float k) { pen.mix(x, y, c, int(k * 256)); }
 
 // Columns `left` to `right` of a row, both included and on the display, under a veil: `part` 256ths of a colour. Four
 // pixels are three words, each blended in two multiplications: its even bytes, then its odd ones.

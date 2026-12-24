@@ -91,9 +91,7 @@ void FlyingSaver::thing_(Pen &pen, int at, int i) const {
   if (x + kFarWing + kWings[0].w <= 0 || y < -20 || y > Pen::kHeight + 14)
     return;
   const Inks &body = bodies_[depth], &shade = wings_[depth];
-  const auto paint = [&pen](const Drawing &what, int left, int top, const Inks &inks) {
-    pen.letters(what, left, top, false, [&inks](uint8_t *p, uint8_t key, int, int) { Pen::write(p, inks.of[key]); });
-  };
+  const auto paint = [&pen](const Drawing &what, int left, int top, const Inks &inks) { pen.draw(what, left, top, inks); };
   if (i % 5 > 2) {
     paint(kFood[i % 5 - 3], x, y, body);
     return;

@@ -59,9 +59,6 @@ float dug(int digging, int cell) { return float(cell * (Game::kDig - digging)) /
 void show(Pen &pen, const Drawing &body, int x, int y, Rgb c) {
   pen.letters(body, x, y, false, [&](uint8_t *q, uint8_t, int, int) { Pen::write(q, c); });
 }
-void show(Pen &pen, const Drawing &body, int x, int y, const Inks &inks) {
-  pen.letters(body, x, y, false, [&](uint8_t *q, uint8_t key, int, int) { Pen::write(q, inks.of[key]); });
-}
 
 // A row of a ladder, `row` pixels under the top of its cell: part(left, wide, right side or not).
 template<typename Part> void ladder_row(int row, int unit, const Part &part) {
@@ -401,7 +398,7 @@ void GoldRunnerEffect::draw_gold_(Pen &pen) const {
     if (gold.taken)
       continue;
     const int left = gold.x * cell_ - left_, top = gold.y * cell_ - top_;
-    show(pen, kPiles[unit_ - 1], left, top, kGoldColors);
+    pen.draw(kPiles[unit_ - 1], left, top, kGoldColors);
     const uint32_t cell = uint32_t(gold.y * kColumns + gold.x);
     const int twinkle = (at_ + int(hash32(cell, 3) % 90)) % 90;
     if (twinkle >= 8)
@@ -512,7 +509,7 @@ void GoldRunnerEffect::draw_board_(Pen &pen) const {
     top = 57;
     pen.veil(left - 1, top, wide + 17, 6, kNight, 141);
   }
-  show(pen, kCounterPile, left + 1, top + (unit_ > 1), kGoldColors);
+  pen.draw(kCounterPile, left + 1, top + (unit_ > 1), kGoldColors);
   const int x = left + 11, y = top + unit_, slash = x + Pen::text_width(taken) + 1;
   pen.text(taken, x, y, kWhiteHot);
   show(pen, kSlashSign, slash, y, kWhiteHot);
@@ -527,7 +524,7 @@ void GoldRunnerEffect::draw_banner_(Pen &pen, const char *text, Rgb c, float ope
   pen.span(0, kWidth - 1, top + high, c);
   if (open < 0.9f)
     return;
-  const int x = (kWidth - Pen::text_width(text, 2)) / 2;
+  const int x = Pen::centred(text, 2);
   pen.text(text, x + 1, 28, kBlack, 2);
   pen.text(text, x, 27, c, 2);
 }

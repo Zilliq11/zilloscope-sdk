@@ -38,10 +38,6 @@ constexpr Drawing kArms[3][2] = {{drawing(kShotgun), drawing(kShotgun)},
 static_assert(kArms[0][0].w == kArms[1][0].w && kArms[0][0].w == kArms[1][1].w && kArms[0][0].w == kArms[2][0].w,
               "the weapons are as wide as each other");
 
-void show(Pen &pen, const Drawing &what, int x, int y, const Inks &inks) {
-  pen.letters(what, x, y, false, [&inks](uint8_t *q, uint8_t key, int, int) { Pen::write(q, inks.of[key]); });
-}
-
 void write_large(Pen &pen, const char *text, int x, int y, Rgb c) {
   pen.text(text, x + 1, y + 1, kUnderText, 2);
   pen.text(text, x, y, c, 2);
@@ -126,7 +122,7 @@ void DemonsEffect::draw_weapon_(Pen &pen, int high) const {
     pen.disc(tip_x, tip_y, size * 0.36f, kMuzzleHeart);
   }
   const bool turned = gun == CHAINGUN && since < 6 && (game_.at() & 1);
-  show(pen, kArms[gun][turned], pen::round(x), pen::round(y + kick), since < 2 ? kLitColors : kColors);
+  pen.draw(kArms[gun][turned], pen::round(x), pen::round(y + kick), since < 2 ? kLitColors : kColors);
   if (gun == SHOTGUN && since > 5 && since < 20) {  // the empty shell flies off
     const float e = float(since - 5);
     pen.rect(pen::ceil(x + 42 + e * 2), pen::ceil(y + 8 - e * 1.6f + e * e * 0.16f), 3, 2, kColors.of['R']);
@@ -157,11 +153,11 @@ void DemonsEffect::paint_bar_(Pen &pen) const {
     pen.rect(x, 51, 1, 12, kGroove);
     pen.rect(x + 1, 51, 1, 12, kGrooveLight);
   }
-  show(pen, drawing(kShells), 1, 51, kColors);
+  pen.draw(drawing(kShells), 1, 51, kColors);
   pen.rect(45, 53, 3, 9, kLifeCross);
   pen.rect(42, 56, 9, 3, kLifeCross);
   pen.rect(86, 50, 20, 14, kFaceBack);
-  show(pen, drawing(kArmorSign), 110, 52, kColors);
+  pen.draw(drawing(kArmorSign), 110, 52, kColors);
   pen.text("KILLS", 154, 52, kLabel);
 }
 
@@ -184,7 +180,7 @@ void DemonsEffect::draw_bar_(Pen &pen) {
 void DemonsEffect::draw_face_(Pen &pen, int x, int y) const {
   const int at = game_.at();
   const bool hurt = at - game_.hurt() < 14, grins = at - game_.pleased() < 30;
-  show(pen, drawing(kFace), x, y, kFaceColors);
+  pen.draw(drawing(kFace), x, y, kFaceColors);
   const int worn = 100 - game_.life();
   if (worn > 30) {
     constexpr int kScratches[4][2] = {{3, 8}, {4, 9}, {10, 5}, {9, 9}};
@@ -225,9 +221,9 @@ void DemonsEffect::draw_title_(Pen &pen, uint32_t number, int place, int at) con
     return;
   char level[16];
   std::snprintf(level, sizeof(level), "LEVEL %d", int(number % 9) + 1);
-  pen.text(level, (Pen::kWidth - Pen::text_width(level)) / 2, 16, kTitle);
+  pen.text(level, Pen::centred(level), 16, kTitle);
   const char *name = kPlaces[place].name;
-  const int x = (Pen::kWidth - Pen::text_width(name, 2)) / 2;
+  const int x = Pen::centred(name, 2);
   pen.text(name, x + 1, 25, kUnderTitle, 2);
   pen.text(name, x, 24, kPlaces[place].ink, 2);
 }
@@ -242,7 +238,7 @@ void DemonsEffect::draw_score_(Pen &pen, int place, int since) const {
   }
   pen.veil(0, 0, Pen::kWidth, Pen::kHeight, kBlack, 210);
   constexpr const char *kClear = "LEVEL CLEAR";
-  pen.text(kClear, (Pen::kWidth - Pen::text_width(kClear, 2)) / 2, 6, ink, 2);
+  pen.text(kClear, Pen::centred(kClear, 2), 6, ink, 2);
   int found = 0;
   for (int i = 0; i < game_.find_count(); i++)
     found += game_.find(i).taken != 0;

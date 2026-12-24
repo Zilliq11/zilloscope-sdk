@@ -66,30 +66,12 @@ static_assert(all_as_large(), "every pose of a gnome has the same size");
 
 // A drawing with its middle at x, the row under it at y; turned to the left or not.
 void show(Pen &pen, const Drawing &body, int x, int y, const Inks &inks, bool left = false) {
-  x -= body.w / 2;
-  y -= body.h;
-  const int first = std::max(0, -x), last = std::min(int(body.w), Pen::kWidth - x);
-  const int bottom = std::min(int(body.h), Pen::kHeight - y);
-  if (first >= last)
-    return;
-  for (int j = std::max(0, -y); j < bottom; j++) {
-    const char *keys = body.rows[j];
-    uint8_t *q = pen.row(y + j) + (x + first) * 3;
-    for (int i = first; i < last; i++, q += 3) {
-      const char key = keys[left ? body.w - 1 - i : i];
-      if (key != '.')
-        Pen::write(q, inks.of[uint8_t(key)]);
-    }
-  }
+  pen.draw(body, x - body.w / 2, y - body.h, inks, left);
 }
 
 // Words with a dark edge, in the middle of the display, twice as large.
 void title(Pen &pen, const char *text, int y) {
-  constexpr int kAround[5][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {1, 1}};
-  const int x = (Pen::kWidth - Pen::text_width(text, 2)) / 2;
-  for (const auto &by : kAround)
-    pen.text(text, x + by[0], y + by[1], kWordEdge, 2);
-  pen.text(text, x, y, kTitle, 2);
+  pen.outlined(text, Pen::centred(text, 2), y, kTitle, kWordEdge, 2);
 }
 
 // ---- what the bytes of a picture say ----

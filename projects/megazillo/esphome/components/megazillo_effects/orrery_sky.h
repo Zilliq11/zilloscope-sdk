@@ -25,9 +25,6 @@ inline float ease(float t) { return zilloscope::fx::smoothstep(t < 0 ? 0.0f : t 
 inline float sine(float angle) { return zilloscope::fx::wave(angle); }  // 256 a turn
 inline float cosine(float angle) { return zilloscope::fx::wave(angle + 64); }
 
-// The first `letters` of a text, over what is there, k 256ths of them.
-void write_text(Pen &pen, const char *text, int letters, int x, int y, zilloscope::Rgb color, int scale, int k);
-
 // Columns that something hides, both included; none when `left` is greater than `right`.
 struct Span {
   int16_t left, right;

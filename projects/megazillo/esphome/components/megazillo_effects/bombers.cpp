@@ -510,9 +510,6 @@ template<typename Tint> void show(Pen &pen, const Drawing &body, int x, int y, b
         Pen::write(q, tint(uint8_t(key)));
     }
 }
-void show(Pen &pen, const Drawing &body, int x, int y, const Inks &inks, bool mirrored = false) {
-  show(pen, body, x, y, mirrored, [&](uint8_t key) { return inks.of[key]; });
-}
 
 // How far each pixel of a cell is from the heart of its flames, in 256ths of a pixel: a table for each Blaze, the ends
 // of the arms one after the other. An end gets thinner towards its tip.
@@ -661,7 +658,7 @@ void BombersEffect::draw_bombs_(Pen &pen) const {
     const Drawing &body = kBombBody[(at - bomb.born) % 16 < 8 ? 0 : 1];
     const int x = left_of(bomb.cell) + (kCell - body.w) / 2, y = top_of(bomb.cell) + kCell - body.h;
     pen.veil(left_of(bomb.cell) + 1, top_of(bomb.cell) + 6, 6, 2, kBlack, 90);
-    show(pen, body, x, y, bomb.until - at < 14 && (at & 2) ? kHotInks : kPlain);
+    pen.draw(body, x, y, bomb.until - at < 14 && (at & 2) ? kHotInks : kPlain);
     pen.glow(float(x + kFuseColumn) + 0.5f, float(y), 2.6f, kFuse, at & 1 ? 1.0f : 0.6f);
   }
 }
@@ -716,7 +713,7 @@ void BombersEffect::draw_player_(Pen &pen, int index) const {
       put(walk[p.left > 0 ? 1 + (at >> 2 & 1) : 0], 0, p.way == Round::LEFT, suit);
     }
     if (at - p.hurt < 24)
-      show(pen, kHeartBody, pen::round(left + 1.5f), pen::round(top - 9 - float(at - p.hurt) * 0.2f), kPlain);
+      pen.draw(kHeartBody, pen::round(left + 1.5f), pen::round(top - 9 - float(at - p.hurt) * 0.2f), kPlain);
     return;
   }
   const int k = at - p.dead;
@@ -761,7 +758,7 @@ void BombersEffect::draw_blocks_(Pen &pen) const {
     if (left <= 0 || left >= 14)
       continue;
     pen.veil(left_of(c), top_of(c), kCell, kCell, kBlack, 128 - left * 8);
-    show(pen, kWallBody, left_of(c), pen::round(float(top_of(c)) - float(left * left) * 0.35f), kArenaInks[arena_]);
+    pen.draw(kWallBody, left_of(c), pen::round(float(top_of(c)) - float(left * left) * 0.35f), kArenaInks[arena_]);
   }
 }
 
@@ -821,7 +818,7 @@ void BombersEffect::draw_ready_(Pen &pen) const {
   const bool go = at >= Round::kStart;
   const char *text = go ? "GO!" : "READY";
   pen.veil(0, 21, kWidth, 21, kNight, 179);
-  pen.text(text, (kWidth - Pen::text_width(text, 3)) / 2, 24, go ? Rgb(120, 255, 140) : Rgb(255, 236, 150), 3);
+  pen.text(text, Pen::centred(text, 3), 24, go ? Rgb(120, 255, 140) : Rgb(255, 236, 150), 3);
 }
 
 // Between two rounds, squares that close, then open.

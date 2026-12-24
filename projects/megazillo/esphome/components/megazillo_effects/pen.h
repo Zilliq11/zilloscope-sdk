@@ -116,6 +116,16 @@ class Pen {
     q[1] = uint8_t(q[1] + ((c.g - q[1]) * k >> 8));
     q[2] = uint8_t(q[2] + ((c.b - q[2]) * k >> 8));
   }
+  // The brighter, for each channel, of what is there and of k 256ths of the colour.
+  static void brighten(uint8_t *q, Rgb c, int k) {
+    const int r = c.r * k >> 8, g = c.g * k >> 8, b = c.b * k >> 8;
+    if (r > q[0])
+      q[0] = uint8_t(r);
+    if (g > q[1])
+      q[1] = uint8_t(g);
+    if (b > q[2])
+      q[2] = uint8_t(b);
+  }
 
   void put(int x, int y, Rgb c) {
     if (uint8_t *q = at(x, y))
@@ -124,6 +134,11 @@ class Pen {
   void add(int x, int y, Rgb c, int k = 256) {
     if (uint8_t *q = at(x, y))
       light(q, c, k);
+  }
+  // k 256ths of the way to the colour.
+  void mix(int x, int y, Rgb c, int k) {
+    if (uint8_t *q = at(x, y))
+      blend(q, c, k);
   }
   // Columns `left` to `right` of a row, both included.
   void span(int left, int right, int y, Rgb c) {
@@ -226,8 +241,9 @@ class Pen {
   }
 
   // Calls draw(pixel, letter, x, y) for each letter of a drawing on the display, its top left corner at (x, y).
+  // mirrored: seen in a mirror, its left on the right.
   template<typename Draw>
-  void letters(const Drawing &drawing, int x, int y, bool upside_down, const Draw &draw) {
+  void letters(const Drawing &drawing, int x, int y, bool upside_down, const Draw &draw, bool mirrored = false) {
     const int first = std::max(0, -x), last = std::min(int(drawing.w), kWidth - x);
     const int bottom = std::min(int(drawing.h), kHeight - y);
     for (int j = std::max(0, -y); j < bottom; j++) {
@@ -235,10 +251,17 @@ class Pen {
         return;
       const char *keys = drawing.rows[upside_down ? drawing.h - 1 - j : j];
       uint8_t *q = pixels_ + ((y + j) * kWidth + x + first) * 3;
-      for (int i = first; i < last; i++, q += 3)
-        if (keys[i] != '.')
-          draw(q, uint8_t(keys[i]), x + i, y + j);
+      for (int i = first; i < last; i++, q += 3) {
+        const char key = keys[mirrored ? drawing.w - 1 - i : i];
+        if (key != '.')
+          draw(q, uint8_t(key), x + i, y + j);
+      }
     }
+  }
+  // A drawing in the colours of its letters, its top left corner at (x, y).
+  void draw(const Drawing &drawing, int x, int y, const Inks &inks, bool mirrored = false) {
+    letters(
+        drawing, x, y, false, [&inks](uint8_t *q, uint8_t key, int, int) { write(q, inks.of[key]); }, mirrored);
   }
 
   // Digits, capitals and ! + - : . , / % of 3 x 5 pixels, 4 apart, each pixel a square of `scale`; anything else is a
@@ -252,6 +275,31 @@ class Pen {
     }
   }
   static int text_width(const char *str, int scale = 1) { return (int(std::strlen(str)) * 4 - 1) * scale; }
+  // The x of a text in the middle of the display.
+  static int centred(const char *str, int scale = 1) { return (kWidth - text_width(str, scale)) / 2; }
+  // The first `count` letters of a text, k 256ths over what is there (256 or more: the whole colour).
+  void text(const char *str, int x, int y, Rgb c, int scale, int count, int k) {
+    if (k <= 0)
+      return;
+    for (; *str && count > 0; str++, count--, x += 4 * scale) {
+      const int cells = pen::letter(*str);
+      for (int i = 0; i < 15 && cells; i++) {
+        if (!(cells >> (14 - i) & 1))
+          continue;
+        if (k >= 256)
+          rect(x + i % 3 * scale, y + i / 3 * scale, scale, scale, c);
+        else
+          veil(x + i % 3 * scale, y + i / 3 * scale, scale, scale, c, k);
+      }
+    }
+  }
+  // A text with an edge of another colour: a pixel on each side of its letters, above, below and at the bottom right.
+  void outlined(const char *str, int x, int y, Rgb c, Rgb edge, int scale = 1) {
+    static constexpr int kAround[5][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {1, 1}};
+    for (const auto &by : kAround)
+      text(str, x + by[0], y + by[1], edge, scale);
+    text(str, x, y, c, scale);
+  }
 
  private:
   uint8_t *pixels_;

@@ -49,10 +49,7 @@ Point point_of(int left, float place, float radius) {
           pen::round(float(kPivot) - radius * fx::wave(angle + 64))};
 }
 
-void mix(Pen &pen, Point at, Rgb c, int k) {
-  if (uint8_t *q = pen.at(at.x, at.y))
-    Pen::blend(q, c, k);
-}
+void mix(Pen &pen, Point at, Rgb c, int k) { pen.mix(at.x, at.y, c, k); }
 
 // Two pictures mixed, k 256ths of the second one, four bytes at once (all of them at a multiple of 4).
 void mix_rows(uint8_t *out, const uint8_t *down, const uint8_t *lit, int k) {

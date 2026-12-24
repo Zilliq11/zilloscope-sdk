@@ -332,7 +332,7 @@ void Journey::draw_marks_(Pen &pen, const Moment &now, float x, float y) const {
   const bool over = spot_(now.body, now.stop, clock_at(30)).y > 0;
   const int top = over ? pen::round(y - r) - 8 : pen::round(y + r) + 4;
   pen.veil(left - 1, top - 1, wide + 2, 7, kShade, int(shown * 154));
-  write_text(pen, art.name, 64, left, top, color, 1, k);
+  pen.text(art.name, left, top, color, 1, 64, k);
 }
 
 // The name in large letters, then three figures, that come letter by letter and fade out together.
@@ -343,7 +343,7 @@ void Journey::draw_figures_(Pen &pen, const Moment &now) const {
     return;
   const BodyArt &art = kBodies[now.body];
   const int x = now.left ? 96 : 8, scale = Pen::text_width(art.name, 3) <= kTitleWide ? 3 : 2;
-  write_text(pen, art.name, int(since / 3), x, 12, art.tint, scale, k);
+  pen.text(art.name, x, 12, art.tint, scale, int(since / 3), k);
   const int line = 12 + scale * 5 + 4;
   const int drawn = std::min(kTitleWide, int((since - 20) * 4));
   for (int i = 0; i < drawn; i++)
@@ -353,7 +353,7 @@ void Journey::draw_figures_(Pen &pen, const Moment &now) const {
   for (const char *figure : art.figures) {
     const float typed = (since - 34 - float(row * 26)) / 1.2f;
     if (typed >= 1)
-      write_text(pen, figure, int(typed), x, line + 5 + row * 8, kFigures, 1, k);
+      pen.text(figure, x, line + 5 + row * 8, kFigures, 1, int(typed), k);
     row++;
   }
 }

@@ -29,22 +29,6 @@ uint8_t grain(int x, int y, int seed) {
   return uint8_t((hash32(310, place) & 1023) >> 2);
 }
 
-void write_text(Pen &pen, const char *text, int letters, int x, int y, Rgb color, int scale, int k) {
-  if (k <= 0)
-    return;
-  for (; *text && letters > 0; text++, letters--, x += 4 * scale) {
-    const int cells = pen::letter(*text);
-    for (int i = 0; i < 15 && cells; i++) {
-      if (!(cells >> (14 - i) & 1))
-        continue;
-      if (k >= 256)
-        pen.rect(x + i % 3 * scale, y + i / 3 * scale, scale, scale, color);
-      else
-        pen.veil(x + i % 3 * scale, y + i / 3 * scale, scale, scale, color, k);
-    }
-  }
-}
-
 void Sky::start() {
   for (int i = 0; i < kStars; i++) {
     const uint32_t h = hash32(uint32_t(i), 41);

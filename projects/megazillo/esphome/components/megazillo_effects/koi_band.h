@@ -14,6 +14,7 @@ static_assert(kHeight % kBandRows == 0 && kBandRows % 2 == 0, "whole bands; the 
 class Band : private Pen {
  public:
   using Pen::blend;
+  using Pen::centred;
   using Pen::row;
   using Pen::text_width;
   using Pen::write;

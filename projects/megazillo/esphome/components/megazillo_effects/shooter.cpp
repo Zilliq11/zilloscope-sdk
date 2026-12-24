@@ -697,7 +697,7 @@ namespace {
 
 // A drawing with its top left corner at (x, y), in its own colours.
 void paint(Pen &pen, const Drawing &body, const Inks &inks, float x, float y) {
-  pen.letters(body, pen::round(x), pen::round(y), false, [&](uint8_t *q, int key, int, int) { Pen::write(q, inks.of[key]); });
+  pen.draw(body, pen::round(x), pen::round(y), inks);
 }
 // The same by its middle, as the style shows it; `flash`: white, just hit.
 template<typename Look>
@@ -1438,7 +1438,7 @@ void ShooterEffect::overlay_(Pen &pen, Rgb ink) const {
       pen.put(x, 24, c);
       pen.put(x, 39, c);
     }
-    pen.text("WARNING", (kWidth - Pen::text_width("WARNING", 2)) / 2, 27, Rgb(255, 60, 40), 2);
+    pen.text("WARNING", Pen::centred("WARNING", 2), 27, Rgb(255, 60, 40), 2);
   }
   if (hud_) {
     char score[12];

@@ -341,7 +341,7 @@ void Pipe::words_(Pen &pen, bool hud) const {
   }
   if (const char *say = taken == kAll ? "PERFECT!" : at_ < 50 ? "GET THE RINGS" : nullptr) {
     pen.veil(0, 16, kWidth, 15, kDark, 128);
-    pen.text(say, (kWidth - Pen::text_width(say, 2)) / 2, 19, kZones[zone_].ink, 2);
+    pen.text(say, Pen::centred(say, 2), 19, kZones[zone_].ink, 2);
   }
   // From one run to the next, through white
   constexpr int kIn = 12, kOut = 14;

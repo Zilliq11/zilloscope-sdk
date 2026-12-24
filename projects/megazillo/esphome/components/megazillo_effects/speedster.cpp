@@ -42,9 +42,7 @@ int modulo(int v, int n) {
 }
 
 // A drawing at whole pixels, its top left corner at (x, y).
-void draw_at(Pen &pen, const Drawing &what, int x, int y, const Inks &inks = kColors) {
-  pen.letters(what, x, y, false, [&inks](uint8_t *q, uint8_t key, int, int) { Pen::write(q, inks.of[key]); });
-}
+void draw_at(Pen &pen, const Drawing &what, int x, int y, const Inks &inks = kColors) { pen.draw(what, x, y, inks); }
 
 }  // namespace
 

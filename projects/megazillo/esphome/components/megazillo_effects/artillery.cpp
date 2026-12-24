@@ -54,23 +54,6 @@ constexpr float kScorch = 1.6f;  // pixels around a hole that a blast burns
 constexpr int part(float k) { return int(k * 256); }  // of a colour, in 256ths
 float smooth(float t) { return fx::smoothstep(std::clamp(t, 0.0f, 1.0f)); }
 
-// A drawing at whole pixels, turned to the left or not.
-void show(Pen &pen, const Drawing &body, int x, int y, const Inks &inks, bool left) {
-  const int first = std::max(0, -x), last = std::min(int(body.w), Pen::kWidth - x);
-  const int bottom = std::min(int(body.h), Pen::kHeight - y);
-  if (first >= last)
-    return;
-  for (int j = std::max(0, -y); j < bottom; j++) {
-    const char *keys = body.rows[j];
-    uint8_t *q = pen.row(y + j) + (x + first) * 3;
-    for (int i = first; i < last; i++, q += 3) {
-      const char key = keys[left ? body.w - 1 - i : i];
-      if (key != '.')
-        Pen::write(q, inks.of[uint8_t(key)]);
-    }
-  }
-}
-
 // A disc over what is there, k 256ths of it.
 void veil(Pen &pen, float x, float y, float r, Rgb c, int k) {
   Pen::rows_of_disc(x, y, r, [&](int row, int left, int right) { pen.veil(left, row, right - left + 1, 1, c, k); });
@@ -78,15 +61,8 @@ void veil(Pen &pen, float x, float y, float r, Rgb c, int k) {
 void dot(Pen &pen, float x, float y, Rgb c) { pen.put(pen::floor(x), pen::floor(y), c); }
 
 // Letters with a dark edge, x their left; or in the middle of the display, twice as large.
-void words(Pen &pen, const char *text, int x, int y, Rgb c, int scale) {
-  constexpr int kAround[5][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {1, 1}};
-  for (const auto &by : kAround)
-    pen.text(text, x + by[0], y + by[1], kEdge, scale);
-  pen.text(text, x, y, c, scale);
-}
-void title(Pen &pen, const char *text, int y, Rgb c) {
-  words(pen, text, (Pen::kWidth - Pen::text_width(text, 2)) / 2, y, c, 2);
-}
+void words(Pen &pen, const char *text, int x, int y, Rgb c, int scale) { pen.outlined(text, x, y, c, kEdge, scale); }
+void title(Pen &pen, const char *text, int y, Rgb c) { words(pen, text, Pen::centred(text, 2), y, c, 2); }
 
 }  // namespace
 
@@ -462,7 +438,7 @@ void ArtilleryEffect::draw_kegs_(Pen &pen) const {
   for (int i = 0; i < battle_.keg_count(); i++) {
     const Game::Keg &keg = battle_.keg(i);
     if (!keg.gone)
-      show(pen, body, pen::round(across_(keg.x) - float(body.w) / 2), pen::round(down_(keg.y)) - body.h + zoom_ - 1,
+      pen.draw(body, pen::round(across_(keg.x) - float(body.w) / 2), pen::round(down_(keg.y)) - body.h + zoom_ - 1,
            kInks[0], false);
   }
 }
@@ -482,7 +458,7 @@ void ArtilleryEffect::draw_unit_(Pen &pen, int number) const {
   const Drawing &body = kFigures[zoom_ - 1][pose];
   const int hop = won ? pen::round(float(3 * zoom_) * std::fabs(fx::isin(at * 9 + number * 40))) : 0;
   const int foot = pen::round(y);
-  show(pen, body, pen::round(x - float(body.w) / 2), foot - body.h + zoom_ - 1 - hop, kInks[unit.team], unit.left);
+  pen.draw(body, pen::round(x - float(body.w) / 2), foot - body.h + zoom_ - 1 - hop, kInks[unit.team], unit.left);
   const Phase phase = battle_.phase();
   if (plays && (phase == Phase::AIM || (phase == Phase::FLY && battle_.since() < 12)))
     draw_weapon_(pen, unit, x, y);
@@ -558,7 +534,7 @@ void ArtilleryEffect::draw_grenade_(Pen &pen, float x, float y, bool lit) const 
 void ArtilleryEffect::draw_shell_(Pen &pen, const Game::Shell &shell) const {
   const float x = across_(shell.x), y = down_(shell.y), zoom = float(zoom_);
   if (shell.weapon == Weapon::BOMBER) {
-    show(pen, kPlane, pen::round(x) - kPlane.w / 2, pen::round(y) - 5, kInks[shell.team], shell.vx < 0);
+    pen.draw(kPlane, pen::round(x) - kPlane.w / 2, pen::round(y) - 5, kInks[shell.team], shell.vx < 0);
     return;
   }
   if (y < 2) {  // above the display

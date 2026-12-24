@@ -36,9 +36,7 @@ Rgb heat_of(float v) {
 int centered(const char *text, int scale) { return (kWidth - fx::text_width(text, scale)) / 2; }
 
 // A drawing, its top left corner at (x, y).
-void picture(Pen &pen, const Drawing &drawing, const Inks &inks, int x, int y) {
-  pen.letters(drawing, x, y, false, [&](uint8_t *q, uint8_t key, int, int) { Pen::write(q, inks.of[key]); });
-}
+void picture(Pen &pen, const Drawing &drawing, const Inks &inks, int x, int y) { pen.draw(drawing, x, y, inks); }
 
 // Stars, `down` pixels lower than at first, the near ones more.
 void stars(Pen &pen, uint32_t seed, float down) {

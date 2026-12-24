@@ -627,7 +627,7 @@ void KoiEffect::draw_name_(Band &pen, float t) const {
     return;
   pen.veil(0, 23, kWidth, 18, kTitleShade, int(part(0.6f) * shown));
   const char *name = stages_[shown_].season->name;
-  int x = (kWidth - Band::text_width(name, 2)) / 2;
+  int x = Band::centred(name, 2);
   for (; *name; name++, x += 8)
     for (int i = 0; i < 15; i++)
       if (pen::letter(*name) >> (14 - i) & 1)
