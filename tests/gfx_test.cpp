@@ -1,7 +1,7 @@
 // Native tests of the drawing kit: the text's UTF-8 decoding (Latin-1 letters, French typography, other or truncated
 // sequences), its alignments and its clipping at the edges, a font without '?', the generator's reference sequence and
-// bounds, the colour helpers, the interpolated sine, the shapes' clipping, the gradient with fewer than two stops, and
-// the drawings in letters.
+// bounds, the colour helpers, the interpolated sine, the shapes' clipping, the gradient with fewer than two stops, the
+// drawings in letters, and the pen of pixel art at a size of its own.
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -13,6 +13,7 @@
 #include "../components/zilloscope_fonts/font_pixelmix_8.h"
 #include "../components/zilloscope_fonts/font_press_start_8.h"
 #include "../components/zilloscope_fx/fx.h"
+#include "../components/zilloscope_fx/pen.h"
 #include "../components/zilloscope_gfx/angle.h"
 #include "../components/zilloscope_gfx/canvas.h"
 #include "../components/zilloscope_gfx/drawing.h"
@@ -402,7 +403,162 @@ void test_drawing() {
         "drawing: a variant changes its letters only, and leaves the first table as it was");
 }
 
+// The pen of pixel art (fx/pen.h), at a size that is no display's: what it draws, and that nothing goes past the edges.
+void test_pen() {
+  using SmallPen = fx::Pen<12, 6>;
+  static_assert(SmallPen::kWidth == 12 && SmallPen::kHeight == 6, "pen: its size is the template's");
+  constexpr int kGuard = 12 * 3;  // a row before and after the picture, to see what would be written outside
+  uint8_t buffer[12 * 6 * 3 + 2 * kGuard];
+  const auto clear = [&] { std::memset(buffer, 0, sizeof(buffer)); };
+  const auto untouched = [&] {
+    for (int i = 0; i < kGuard; i++)
+      if (buffer[i] || buffer[sizeof(buffer) - 1 - i])
+        return false;
+    return true;
+  };
+  SmallPen pen(buffer + kGuard);
+  const auto at = [&](int x, int y) {
+    const uint8_t *q = pen.row(y) + x * 3;
+    return Rgb(q[0], q[1], q[2]);
+  };
+  const auto lit = [&] {
+    int count = 0;
+    for (int y = 0; y < 6; y++)
+      for (int x = 0; x < 12; x++)
+        count += !(at(x, y) == Rgb());
+    return count;
+  };
+
+  clear();
+  pen.put(0, 0, Rgb(1, 2, 3));
+  pen.put(11, 5, Rgb(4, 5, 6));
+  for (const int x : {-1, 12})
+    for (const int y : {-1, 0, 5, 6})
+      pen.put(x, y, Rgb(9, 9, 9));
+  pen.put(3, -1, Rgb(9, 9, 9));
+  pen.put(3, 6, Rgb(9, 9, 9));
+  check(lit() == 2 && at(0, 0) == Rgb(1, 2, 3) && at(11, 5) == Rgb(4, 5, 6) && pen.at(12, 0) == nullptr && untouched(),
+        "pen: put, the corners and nothing outside");
+
+  clear();
+  pen.put(2, 2, Rgb(200, 100, 0));
+  pen.add(2, 2, Rgb(100, 100, 100));
+  pen.add(3, 2, Rgb(100, 200, 50), 128);
+  pen.mix(2, 2, Rgb(0, 0, 0), 128);
+  pen.mix(40, 2, Rgb(255, 255, 255), 128);
+  check(at(2, 2) == Rgb(127, 100, 50) && at(3, 2) == Rgb(50, 100, 25) && lit() == 2,
+        "pen: add stops at 255, in 256ths; mix goes part of the way");
+
+  uint8_t pixel[3] = {10, 200, 30};
+  SmallPen::brighten(pixel, Rgb(100, 100, 100), 128);
+  check(pixel[0] == 50 && pixel[1] == 200 && pixel[2] == 50, "pen: brighten keeps the brighter of each channel");
+
+  clear();
+  pen.span(-5, 40, 1, Rgb(7, 7, 7));
+  pen.span(2, 3, 9, Rgb(7, 7, 7));
+  pen.rect(10, 4, 5, 5, Rgb(8, 8, 8));
+  check(lit() == 12 + 4 && at(0, 1) == Rgb(7, 7, 7) && at(11, 1) == Rgb(7, 7, 7) && at(10, 4) == Rgb(8, 8, 8) &&
+            at(11, 5) == Rgb(8, 8, 8) && untouched(),
+        "pen: a span and a rectangle cut at the edges");
+
+  clear();
+  pen.rect(0, 0, 12, 6, Rgb(200, 100, 50));
+  pen.veil(-2, -2, 4, 4, Rgb(0, 0, 0), 128);
+  check(at(0, 0) == Rgb(100, 50, 25) && at(1, 1) == Rgb(100, 50, 25) && at(2, 1) == Rgb(200, 100, 50) &&
+            at(1, 2) == Rgb(200, 100, 50) && untouched(),
+        "pen: a veil over a corner, on what it covers only");
+
+  clear();
+  pen.disc(5.0f, 2.0f, 2.0f, Rgb(1, 1, 1));
+  check(lit() == 13 && at(5, 0) == Rgb(1, 1, 1) && at(3, 2) == Rgb(1, 1, 1) && at(7, 2) == Rgb(1, 1, 1) &&
+            at(4, 0) == Rgb() && at(3, 1) == Rgb(),
+        "pen: a disc, the pixels within its radius: " + std::to_string(lit()));
+  clear();
+  pen.disc(0.0f, 0.0f, 50.0f, Rgb(1, 1, 1));
+  pen.disc(3.0f, 3.0f, 0.0f, Rgb(2, 2, 2));
+  pen.disc(3.0f, 3.0f, std::numeric_limits<float>::quiet_NaN(), Rgb(2, 2, 2));
+  check(lit() == 72 && at(3, 3) == Rgb(1, 1, 1) && untouched(), "pen: a disc larger than the display; none of no radius");
+
+  clear();
+  pen.glow(5.0f, 2.0f, 4.0f, Rgb(200, 100, 0), 1.0f);
+  check(at(5, 2) == Rgb(200, 100, 0) && at(4, 2).r < 200 && at(4, 2).r > at(3, 2).r && at(3, 2).r > at(2, 2).r &&
+            at(4, 2) == at(6, 2) && at(5, 1) == at(5, 3) && at(9, 2) == Rgb() && at(5, 2).b == 0 && untouched(),
+        "pen: a glow, the colour at its middle, less and less to its radius, the same on both sides");
+  pen.glow(5.0f, 2.0f, 4.0f, -300, -300, -300);
+  check(at(5, 2) == Rgb(), "pen: a negative glow takes light away, down to black");
+  clear();
+  pen.glow(-2.0f, 7.0f, 6.0f, Rgb(255, 255, 255), 1.0f);
+  pen.ring(11.0f, 0.0f, 3.0f, 1.0f, Rgb(255, 255, 255), 1.0f);
+  check(lit() > 0 && at(11, 3).r > 0 && at(11, 0) == Rgb() && untouched(),
+        "pen: a glow and a ring across the corners, the ring dark in its middle");
+
+  // Drawings in letters
+  static constexpr const char *const kFlagRows[] = {
+      "AB.",
+      "A..",
+  };
+  static constexpr Ink kFlagInks[] = {{'A', Rgb(10, 0, 0)}, {'B', Rgb(0, 20, 0)}};
+  DRAWING_CHECK(kFlagRows, kFlagInks);
+  static constexpr Drawing kFlag = drawing(kFlagRows);
+  static constexpr Inks kInks = make_inks(kFlagInks);
+  clear();
+  pen.draw(kFlag, 1, 1, kInks);
+  pen.draw(kFlag, 6, 1, kInks, true);
+  check(lit() == 6 && at(1, 1) == Rgb(10, 0, 0) && at(2, 1) == Rgb(0, 20, 0) && at(3, 1) == Rgb() &&
+            at(1, 2) == Rgb(10, 0, 0) && at(6, 1) == Rgb() && at(7, 1) == Rgb(0, 20, 0) && at(8, 1) == Rgb(10, 0, 0) &&
+            at(8, 2) == Rgb(10, 0, 0),
+        "pen: a drawing in its inks, and in a mirror");
+  clear();
+  pen.draw(kFlag, -1, 5, kInks);
+  pen.draw(kFlag, 11, -1, kInks, true);
+  pen.draw(kFlag, 30, 30, kInks);
+  check(lit() == 1 && at(0, 5) == Rgb(0, 20, 0) && untouched(), "pen: a drawing cut at the edges, or outside");
+  clear();
+  int letters = 0;
+  pen.letters(kFlag, 4, 2, true, [&](uint8_t *q, uint8_t key, int x, int y) {
+    letters++;
+    SmallPen::write(q, Rgb(key, uint8_t(x), uint8_t(y)));
+  });
+  check(letters == 3 && at(4, 2) == Rgb('A', 4, 2) && at(4, 3) == Rgb('A', 4, 3) && at(5, 3) == Rgb('B', 5, 3),
+        "pen: each letter of a drawing upside down, with where it is");
+
+  // 3 x 5 letters
+  clear();
+  pen.text("1", 0, 0, Rgb(5, 5, 5));
+  check(lit() == 8 && at(1, 0) == Rgb(5, 5, 5) && at(0, 1) == Rgb(5, 5, 5) && at(0, 4) == Rgb(5, 5, 5) &&
+            at(2, 4) == Rgb(5, 5, 5) && at(0, 0) == Rgb() && at(3, 0) == Rgb(),
+        "pen: a digit of 3 x 5: " + std::to_string(lit()));
+  check(SmallPen::text_width("AB") == 7 && SmallPen::text_width("AB", 2) == 14 && SmallPen::centred("A") == 4 &&
+            SmallPen::centred("AB", 2) == -1 && fx::pen::letter('a') == 0 && fx::pen::letter('A') != 0,
+        "pen: the width of a text, its column in the middle, a blank for what has no letter");
+  clear();
+  pen.text("11", 0, 0, Rgb(5, 5, 5), 1, 1, 256);
+  const int one = lit();
+  pen.text("11", 0, 0, Rgb(200, 200, 200), 1, 2, 128);
+  check(one == 8 && lit() == 16 && at(1, 0) == Rgb(102, 102, 102) && at(5, 0) == Rgb(100, 100, 100),
+        "pen: the first letters of a text only, and part of the way over what is there");
+  pen.text("11", 0, 0, Rgb(9, 9, 9), 1, 2, 0);
+  check(at(5, 0) == Rgb(100, 100, 100), "pen: a text of no weight leaves the picture");
+  clear();
+  pen.outlined("1", 4, 0, Rgb(50, 50, 50), Rgb(1, 1, 1));
+  check(at(5, 0) == Rgb(50, 50, 50) && at(4, 0) == Rgb(1, 1, 1) && at(6, 0) == Rgb(1, 1, 1) && at(3, 1) == Rgb(1, 1, 1) &&
+            at(7, 5) == Rgb(1, 1, 1) && at(3, 0) == Rgb() && untouched(),
+        "pen: a text with its edge, around it and at its bottom right");
+  clear();
+  pen.text("88888", -6, -2, Rgb(3, 3, 3), 2);
+  check(lit() > 0 && untouched(), "pen: a text larger than the display");
+
+  // Whole numbers of a float, without a branch
+  check(fx::pen::floor(-0.5f) == -1 && fx::pen::floor(2.0f) == 2 && fx::pen::ceil(-0.5f) == 0 && fx::pen::ceil(2.1f) == 3 &&
+            fx::pen::round(2.5f) == 3 && fx::pen::round(-2.5f) == -2 && fx::pen::byte(-4) == 0 && fx::pen::byte(300) == 255,
+        "pen: floor, ceil and round of a float, a byte bounded");
+  check(fx::pen::scaled(Rgb(100, 200, 50), 1.5f) == Rgb(150, 255, 75) &&
+            fx::pen::mixed(Rgb(0, 100, 200), Rgb(100, 0, 200), 0.25f) == Rgb(25, 75, 200),
+        "pen: a colour scaled, bounded, and two mixed");
+}
+
 int main() {
+  test_pen();
   test_drawing();
   test_fx_helpers();
   test_scrolled_text();
