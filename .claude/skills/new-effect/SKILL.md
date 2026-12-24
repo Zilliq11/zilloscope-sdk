@@ -67,6 +67,48 @@ all, section 5); `Math.exp`, `Math.pow`, `Math.log` become a table or a polynomi
 the device in float: the C++ is close to the mock-up, not equal, and it is the reference from then on (the pixel
 witness).
 
+## 2b. The colours Megazillo can show
+
+An effect draws in RGB888; the panels show far fewer levels, above all in the dark. Mock-ups, simulator and GIFs show
+all 256: a dark scene is judged on the device.
+
+- **The chain**: the effect's value, the driver's table (CIE 1931, 8 bits, `esp-hub75`), then 8 bit planes shown for
+  longer and longer. A value is thus a **lightness**, not a light: 128 gives 18 % of white's light, and a fade in equal
+  steps of the value looks even. No other gamma, and none to add in an effect.
+- **The brightness** changes how long the planes are lit, not the table: the same levels at the driver's 5 as at its 255.
+- **The driver's option `HUB75_LSB_OE_WEIGHTING`** decides the number of levels. The display runs with it since
+  2026-12-24, on a trial build: **as long as `megazillo-waveshare.yaml` does not set it, a firmware built from the
+  repository goes back to the left column.**
+
+| Per colour, 8 bits, 77 Hz | without the option | with it (the display) |
+|---|---|---|
+| levels, of 256 values | 33 | **174** |
+| of them for the values 0 to 63 | 4 | **12** |
+| values that stay black | 0 to 4 | 0 to 4 |
+| light of 16, 32, 64 (0.7, 1.5, 4.4 % expected) | 2.9, 5.9, 8.8 % | 0.8, 1.6, 4.3 % |
+| each value has a level of its own | nowhere | from 137 |
+
+The numbers of levels come from the output signal measured on the board; the shares of light are calculated, the light
+itself was not measured. By eye, on the display: gradients much better with the option, no great difference at 10 bits
+(236 levels, 72 Hz). Flicker, ghosting and the tint of the dark tones were not judged.
+
+With the option, a new level starts at each of these values, and nothing changes between two of them: **5, 14, 23, 31,
+37, 42, 47, 51, 55, 58, 62**, 65, 68, 71, 73, 76, 78, 81, 83, 85, then about one value in two up to 110, most of them
+up to 136, every one after it.
+
+What follows for an effect:
+- **A channel under 5 is off**: a haze of `(3, 3, 6)` is a faint pure blue. The darkest tone that is still seen has 5
+  in each channel it needs.
+- **Two dark tones to tell apart** (a silhouette on a night sky, a floor and its shadow) need values on both sides of a
+  start, better two starts apart: 16 and 21 are the same grey, 21 and 24 are not.
+- **A dark gradient makes bands**: from 5 to 63 over 64 rows, 11 tones. Fewer rows, a wider range, or a texture over it
+  (stars, noise, rain) hides them.
+- **The tint moves in the dark**, since each channel changes level on its own: `(22, 13, 5)` and `(14, 5, 13)` both come
+  out as the levels 2, 1, 1. For a tint that holds, choose the channels on the starts, far apart.
+- **The end of a fade** goes out channel by channel, the weakest first: `(60, 20, 8)` at half is `(30, 10, 4)`, without
+  its blue. End the fade of a dark colour quickly, or bring its channels together on the way.
+- Above 64, draw as on a screen.
+
 ## 3. The drawing kits: use them, do not rewrite them
 
 | Kit | What it has | For |
