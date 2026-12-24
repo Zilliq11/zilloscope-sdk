@@ -8,6 +8,16 @@
 
 #include "fx.h"
 
+// A loop over points or pixels that is a function, and stays one: inserted in the middle of a longer function, on the
+// ESP32-S3, its variables may no longer fit in the registers, and every turn then reads them again from the stack
+// (PERFORMANCE.md). The lattice's loops are kept out of line as Megazillo's storm had them before they came here: the
+// chip's code for them is the same, byte for byte but one. Not measured to matter there.
+#if defined(__GNUC__)
+#define ZILLOSCOPE_FX_OUT_OF_LINE __attribute__((noinline))
+#else
+#define ZILLOSCOPE_FX_OUT_OF_LINE
+#endif
+
 namespace zilloscope {
 namespace fx {
 
@@ -99,7 +109,7 @@ struct LatticeRow {
 inline int smooth256(float t) { return std::min(255, int(smoothstep(t) * 256)); }
 
 // The noise at (x, y) of the lattice.
-inline int lattice_noise(int kind, float x, float y) {
+ZILLOSCOPE_FX_OUT_OF_LINE inline int lattice_noise(int kind, float x, float y) {
   const float left = floor(x), above = floor(y);
   const int i = int(left), u = smooth256(x - left), v = smooth256(y - above);
   const LatticeRow top(kind, int(above)), under(kind, int(above) + 1);
@@ -112,7 +122,7 @@ inline int lattice_noise(int kind, float x, float y) {
 template<int W> class LatticeColumns {
  public:
   // The column x is at x / wide + from. `wide` is 3 at least.
-  explicit LatticeColumns(float wide, float from = 0) {
+  ZILLOSCOPE_FX_OUT_OF_LINE explicit LatticeColumns(float wide, float from = 0) {
     const float step = 1 / wide;
     first_ = int(floor(from));
     from -= float(first_);
@@ -124,7 +134,7 @@ template<int W> class LatticeColumns {
     }
   }
   // The noise of each column, at the row y of the lattice.
-  void row(uint8_t *out, int kind, float y) const {
+  ZILLOSCOPE_FX_OUT_OF_LINE void row(uint8_t *out, int kind, float y) const {
     const float above = floor(y);
     const int v = smooth256(y - above);
     const LatticeRow top(kind, int(above)), under(kind, int(above) + 1);
