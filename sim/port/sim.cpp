@@ -15,6 +15,7 @@
 #include <string>
 
 #include "../api/api_server.h"
+#include "../arguments.h"
 #include "../common.h"
 #include "../lab.h"
 #include "zilloscope/bytes.h"
@@ -639,34 +640,9 @@ EMSCRIPTEN_KEEPALIVE int zs_lab(const char *kind, const char *name, const char *
   return zilloscope::apply_lab(*g_controller, kind, name, type, params) ? 1 : 0;
 }
 
-// args: "name=value" lines, the values escaped (firmware.ts, service): \\ for a backslash, \n and \r for the line
-// breaks a value holds (a notification's text, as Home Assistant sends it to the device).
+// args: "name=value" lines (arguments.h).
 EMSCRIPTEN_KEEPALIVE int zs_service(const char *name, const char *args) {
-  zilloscope::ServiceArgs parsed;
-  std::string line;
-  for (const char *p = args;; p++) {
-    if (*p == '\n' || *p == 0) {
-      const size_t eq = line.find('=');
-      if (eq != std::string::npos) {
-        std::string value;
-        for (size_t i = eq + 1; i < line.size(); i++) {
-          if (line[i] == '\\' && i + 1 < line.size()) {
-            const char next = line[++i];
-            value += next == 'n' ? '\n' : next == 'r' ? '\r' : next;
-          } else {
-            value += line[i];
-          }
-        }
-        parsed[line.substr(0, eq)] = value;
-      }
-      line.clear();
-      if (*p == 0)
-        break;
-    } else {
-      line += *p;
-    }
-  }
-  return g_controller->call(name, parsed) ? 1 : 0;
+  return g_controller->call(name, zilloscope::parse_arguments(args)) ? 1 : 0;
 }
 
 // The icons to download (remote_icons.h), each request once: "name\tgeneration\turl\tetag" lines; the server

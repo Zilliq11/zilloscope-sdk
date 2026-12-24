@@ -32,6 +32,7 @@
 #include "../components/zilloscope/inputs.h"
 #include "../components/zilloscope_mode_media/media_position.h"
 #include "../components/zilloscope_mode_flights/flights_contract.h"
+#include "../sim/arguments.h"
 
 using namespace zilloscope;
 
@@ -827,6 +828,15 @@ void flights_vectors(const std::string &file) {
   std::printf("flights contract: %d vector(s)\n", count);
 }
 
+// The simulator's arguments (sim/arguments.h), the text that web/simulator/server/arguments.test.ts writes.
+void simulator_arguments() {
+  const std::map<std::string, std::string> expected = {
+      {"thresholds", "70\t#ff9000\n90\t#ff2020"}, {"path", "C:\\new"}, {"text", "a=b\r\nc"}, {"empty", ""}};
+  g_checked++;
+  if (parse_arguments("thresholds=70\t#ff9000\\n90\t#ff2020\npath=C:\\\\new\ntext=a=b\\r\\nc\nempty=") != expected)
+    fail("sim/arguments.h", "the values are not those written");
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -844,6 +854,7 @@ int main(int argc, char **argv) {
   icon_image_vectors(tests);
   media_position_vectors(tests + "/media-position/vectors.txt");
   flights_vectors(tests + "/flights/vectors.txt");
+  simulator_arguments();
   std::printf("contracts: %d vector(s), %d failure(s)\n", g_checked, g_failures);
   return g_failures == 0 ? 0 : 1;
 }
