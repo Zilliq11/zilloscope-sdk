@@ -9,7 +9,8 @@ Created (nothing is overwritten; the command stops if projects/<name>/ exists):
   the status line, a dot drawn by the step's generator), a notification screen and a clock view, all for this size
   only; to be replaced by the project's own drawings;
 - esphome/components/<name>_effects/: one example effect (gradient), with its own sources and registration function,
-  so the device compiles only the effects its YAML names (registry.source_filter);
+  so the device compiles only the effects its YAML names (registry.source_filter), and pen.h, the core's pen of pixel
+  art at this size, which the effect draws with;
 - esphome/devices/<name>.yaml: the shared YAML (screens, modes clock and effects, the entities of the dashboard);
 - esphome/devices/<name>.simulator.json: free ports for the simulator (page, ESPHome API, E1.31) and its own MAC (Home
   Assistant tells its ESPHome devices apart by it), mDNS off;
@@ -197,6 +198,19 @@ _effect("gradient", cv.Schema({cv.Optional("speed"): cv.float_range(0.1, 60)}))
 CONFIG_SCHEMA = cv.Schema({})
 '''
 
+PEN_H = '''#pragma once
+// The pen of the effects of @TITLE@: the core's pen of pixel art (zilloscope_fx/pen.h: shapes, light, drawings in
+// letters, 3 x 5 text), at this display's @W@ x @H@ and under the names of these effects.
+#include "../zilloscope_fx/pen.h"
+
+namespace @NS@ {
+
+namespace pen = zilloscope::fx::pen;
+using Pen = zilloscope::fx::Pen<@W@, @H@>;
+
+}  // namespace @NS@
+'''
+
 GRADIENT_H = '''#pragma once
 // Example effect made by tools/new_display.py: a rainbow sliding diagonally. Stateless: each frame is a function of
 // the time since the effect started, so a late mirror draws the same pixels.
@@ -224,9 +238,12 @@ void register_gradient(zilloscope::Registry &registry);
 }  // namespace @NS@
 '''
 
-GRADIENT_CPP = '''#include "gradient.h"
+GRADIENT_CPP = '''#include "../zilloscope_fx/hot.h"  // first: -O2 in a -Os firmware
+#include "gradient.h"
 
 #include <memory>
+
+#include "pen.h"
 
 namespace @NS@ {
 
@@ -250,9 +267,12 @@ GradientEffect::GradientEffect(const Params &params)
 
 void GradientEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t dt_ms, Rng &rng) {
   const uint32_t shift = uint32_t(uint64_t(elapsed_ms % period_ms_) * 768 / period_ms_);
-  const int span = canvas.width() + canvas.height();
-  for (int y = 0; y < canvas.height(); y++)
-    for (int x = 0; x < canvas.width(); x++) canvas.set(x, y, wheel(uint32_t((x + y) * 768 / span) + shift));
+  Pen pen(canvas.data());  // straight on the canvas's bytes
+  const int span = Pen::kWidth + Pen::kHeight;
+  for (int y = 0; y < Pen::kHeight; y++) {
+    uint8_t *q = pen.row(y);
+    for (int x = 0; x < Pen::kWidth; x++, q += 3) Pen::write(q, wheel(uint32_t((x + y) * 768 / span) + shift));
+  }
 }
 
 void register_gradient(Registry &registry) { registry.effects().add<GradientEffect>("gradient"); }
@@ -335,7 +355,8 @@ Display project, @W@ × @H@, on the zilloscope core (`CLAUDE.md` at the root of 
 Skeleton made by `tools/new_display.py` (skill `new-display`).
 
 - Screens, views and effects of this size: `esphome/components/@NAME@_screens/` and `@NAME@_effects/`
-  (namespace `@NS@`); one `<type>.cpp` / `<type>.h` file and one `register_<type>` function per effect.
+  (namespace `@NS@`); one `<type>.cpp` / `<type>.h` file and one `register_<type>` function per effect; they draw
+  with `@NAME@_effects/pen.h`, the core's pen of pixel art at this size.
 - YAML shared by the device and the simulator: `esphome/devices/@NAME@.yaml`; the hardware in a separate file.
 - Simulator: skill `simulator` (`tools/simulator.py @NAME@ build`, `run`, `test`); ports in
   `esphome/devices/@NAME@.simulator.json`.
@@ -352,7 +373,7 @@ A @W@ × @H@ display on the zilloscope core. Skeleton made by `tools/new_display
 | Folder | Content |
 |---|---|
 | `esphome/components/@NAME@_screens/` | screens (one per slot), notification, views of the modes |
-| `esphome/components/@NAME@_effects/` | effects, a pair of files per effect |
+| `esphome/components/@NAME@_effects/` | effects, a pair of files per effect; `pen.h`, the core's pen at this size |
 | `esphome/devices/@NAME@.yaml` | shared YAML: screens, modes, effects, entities seen by Home Assistant |
 | `esphome/devices/@NAME@.simulator.json` | ports of the simulator, mDNS, look of the LEDs |
 
@@ -442,6 +463,7 @@ def main():
         components / f"{name}_screens" / "screens.h": SCREENS_H,
         components / f"{name}_screens" / "screens.cpp": SCREENS_CPP,
         components / f"{name}_effects" / "__init__.py": EFFECTS_INIT,
+        components / f"{name}_effects" / "pen.h": PEN_H,
         components / f"{name}_effects" / "gradient.h": GRADIENT_H,
         components / f"{name}_effects" / "gradient.cpp": GRADIENT_CPP,
         project / "esphome" / "devices" / f"{name}.yaml": SHARED_YAML,

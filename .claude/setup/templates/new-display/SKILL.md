@@ -35,7 +35,7 @@ differences, page.
 
 What it creates: `esphome/components/<name>_screens/` (type `<name>_screen` for every slot, with `label`, `color`,
 `duration_ms`; `<name>_notification`; view `<name>_clock`), `esphome/components/<name>_effects/` (effect
-`gradient`), `esphome/devices/<name>.yaml`, `<name>.simulator.json`, `CLAUDE.md`, `README.md`. The shared YAML has
+`gradient`, and `pen.h`, the core's pen of pixel art at this size), `esphome/devices/<name>.yaml`, `<name>.simulator.json`, `CLAUDE.md`, `README.md`. The shared YAML has
 the core's entities (the `zilloscope:` block's options), the modes clock, effects and paint, and the paint extension's
 block `zilloscope_paint:` (the Paint tab of the display's page, a clear button, the images' count, the services
 `paint_show` and `paint_clear`): to leave paint out, remove the mode and the block together (one without the other is
