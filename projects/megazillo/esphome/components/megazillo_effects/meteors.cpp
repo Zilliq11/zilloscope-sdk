@@ -9,6 +9,7 @@
 #include "../zilloscope_gfx/raster.h"
 #include "cycles.h"
 #include "meteors_art.h"
+#include "pen.h"
 
 namespace megazillo {
 
@@ -36,12 +37,6 @@ constexpr Rgb kNeonRocks[3] = {{255, 214, 40}, {255, 110, 20}, {255, 30, 130}};
 constexpr Rgb kGrid(8, 22, 92), kGridLit(70, 60, 235), kInside(0, 0, 6);
 constexpr Rgb kReliefShips[2] = {{225, 232, 246}, {255, 206, 70}};                          // relief
 constexpr Rgb kBolts[2] = {{120, 255, 130}, {120, 200, 255}};
-
-Rgb dim(Rgb c, float k) { return Rgb(fx::channel(float(c.r) * k), fx::channel(float(c.g) * k), fx::channel(float(c.b) * k)); }
-Rgb blend(Rgb a, Rgb b, float k) {
-  return Rgb(fx::channel(float(a.r) + float(b.r - a.r) * k), fx::channel(float(a.g) + float(b.g - a.g) * k),
-             fx::channel(float(a.b) + float(b.b - a.b) * k));
-}
 
 // ---- light added to the picture, coordinates rounded to the nearest pixel ----
 
@@ -368,8 +363,8 @@ void MeteorsEffect::paint_planet_() {
   const bool right = hash32(seed_, wave_, 3) % 2, high = hash32(seed_, wave_, 4) % 2;
   planet_x_ = kWidth * (right ? 0.8f : 0.2f);
   planet_y_ = high ? 14 : 50;
-  const Rgb colors[8] = {{}, planet.band, planet.light, planet.middle, planet.dark, dim(planet.dark, 0.4f), planet.ring,
-                         dim(planet.ring, 0.5f)};
+  const Rgb colors[8] = {{}, planet.band, planet.light, planet.middle, planet.dark, pen::scaled(planet.dark, 0.4f), planet.ring,
+                         pen::scaled(planet.ring, 0.5f)};
   std::copy(colors, colors + 8, planet_colors_);
   planet_.assign(size_t(kPlanetWidth) * kPlanetHeight, 0);
   const float over = 1 / float(r), over_square = 1 / float(r * r);
@@ -440,7 +435,7 @@ void MeteorsEffect::draw_hud_(fx::Fb &fb, const Rgb (&colors)[2], int light) con
   const int step = game_.steps(), wave = int(wave_ % 99) + 1;
   if (step <= 8 || step >= 62 || (step <= 16 && step % 4 >= 2))
     return;
-  const Rgb c = dim(colors[0], std::min(1.0f, float(62 - step) / 14));
+  const Rgb c = pen::scaled(colors[0], std::min(1.0f, float(62 - step) / 14));
   int x = (kWidth - 21 - digits_of(wave) * 4) / 2;
   for (int j = 0; j < 5; j++)
     for (int i = 0; i < 5; i++)
@@ -456,7 +451,7 @@ void MeteorsEffect::draw_hud_(fx::Fb &fb, const Rgb (&colors)[2], int light) con
 
 void MeteorsEffect::draw_arcade_(fx::Fb &fb) const {
   const int step = game_.steps();
-  const Rgb rocks = dim(kBeam, 0.72f);
+  const Rgb rocks = pen::scaled(kBeam, 0.72f);
   for (int i = 0; i < game_.rock_count(); i++) {
     const RockGame::Rock &rock = game_.rock(i);
     const Outline &lines = (rock.size ? kOutlines : kPebbles)[rock.shape];
@@ -472,13 +467,13 @@ void MeteorsEffect::draw_arcade_(fx::Fb &fb) const {
       shape(fb, kShip, 4, x, y, float(ship.angle), kArcadeShips[i]);
       if (ship.burning && step % 3) {
         const Point flame[3] = {{-3, 1.6f}, {step % 2 ? -8.5f : -6.5f, 0}, {-3, -1.6f}};
-        shape(fb, flame, 3, x, y, float(ship.angle), dim(kArcadeShips[i], 0.7f), true);
+        shape(fb, flame, 3, x, y, float(ship.angle), pen::scaled(kArcadeShips[i], 0.7f), true);
       }
     });
   }
   if (game_.saucer().here)
     places_(game_.saucer().x, game_.saucer().y, 9, false,
-            [&](float x, float y) { saucer_lines(fb, x, y, dim(kBeam, 0.9f), dim(kBeam, 0.9f)); });
+            [&](float x, float y) { saucer_lines(fb, x, y, pen::scaled(kBeam, 0.9f), pen::scaled(kBeam, 0.9f)); });
   for (int i = 0; i < game_.shot_count(); i++) {  // a bright point, and the phosphor's memory of it
     const RockGame::Shot &shot = game_.shot(i);
     places_(shot.x, shot.y, 3, true, [&](float x, float y) {
@@ -494,7 +489,7 @@ void MeteorsEffect::draw_arcade_(fx::Fb &fb) const {
       if (age >= 45)
         continue;
       const float cs = fx::icos(burst.size), sn = fx::isin(burst.size), away = float(age) * 0.16f;
-      const Rgb c = dim(kArcadeShips[burst.tint], 1 - float(age) / 45);
+      const Rgb c = pen::scaled(kArcadeShips[burst.tint], 1 - float(age) / 45);
       places_(burst.x, burst.y, 24, true, [&](float x, float y) {
         for (int i = 0; i < 4; i++) {
           const Point p = kShip[i], q = kShip[(i + 1) % 4], middle = {(p.x + q.x) / 2, (p.y + q.y) / 2};
@@ -520,7 +515,7 @@ void MeteorsEffect::draw_arcade_(fx::Fb &fb) const {
     });
   }
   if (game_.ring().step >= 0 && game_.ring_radius() < 150)
-    circle(fb, game_.ring().x, game_.ring().y, game_.ring_radius(), dim(kBeam, 1 - game_.ring_radius() / 150), 1.5f);
+    circle(fb, game_.ring().x, game_.ring().y, game_.ring_radius(), pen::scaled(kBeam, 1 - game_.ring_radius() / 150), 1.5f);
   draw_hud_(fb, kArcadeShips, 153);
 }
 
@@ -569,7 +564,7 @@ void MeteorsEffect::draw_grid_(fx::Fb &fb) {
   const auto thread = [&](int a, int b) {
     const float lit = grid_push_[a] + grid_push_[b];
     if (lit > 0) {
-      thin_line(fb, grid_x_[a], grid_y_[a], grid_x_[b], grid_y_[b], blend(kGrid, kGridLit, std::min(1.0f, lit / 9)));
+      thin_line(fb, grid_x_[a], grid_y_[a], grid_x_[b], grid_y_[b], pen::mixed(kGrid, kGridLit, std::min(1.0f, lit / 9)));
       return;
     }
     const int x = a % kColumns * kGridStep, y = a / kColumns * kGridStep;  // at rest: straight, its two knots included
@@ -601,17 +596,17 @@ void MeteorsEffect::draw_neon_(fx::Fb &fb) {
       disc(fb, x, y, r * 0.8f, kInside, 218);
       outline(fb, (rock.size ? kOutlines : kPebbles)[rock.shape], x, y, rock.angle, r, kNeonRocks[rock.size]);
       if (rock.size == 2)
-        outline(fb, kOutlines[(rock.shape + 1) % 4], x, y, -rock.angle * 0.7f, 5, dim(kNeonRocks[2], 0.34f), true);
+        outline(fb, kOutlines[(rock.shape + 1) % 4], x, y, -rock.angle * 0.7f, 5, pen::scaled(kNeonRocks[2], 0.34f), true);
     });
   }
   if (game_.saucer().here)
     places_(game_.saucer().x, game_.saucer().y, 9, false, [&](float x, float y) {
       disc(fb, x, y, 5, kInside, 218);
-      saucer_lines(fb, x, y, kNeonSaucer, blend(kNeonSaucer, kWhite, float(step % 8) / 10));
+      saucer_lines(fb, x, y, kNeonSaucer, pen::mixed(kNeonSaucer, kWhite, float(step % 8) / 10));
     });
   for (int i = 0; i < game_.shot_count(); i++) {
     const RockGame::Shot &shot = game_.shot(i);
-    const Rgb c = dim(shot.owner < 0 ? Rgb(225, 60, 255) : kNeonShips[shot.owner], 0.55f);
+    const Rgb c = pen::scaled(shot.owner < 0 ? Rgb(225, 60, 255) : kNeonShips[shot.owner], 0.55f);
     const float tail = float(std::min(step - shot.born, 3)) * 0.7f;
     places_(shot.x, shot.y, 7, true, [&](float x, float y) {
       line(fb, x - shot.vx * tail, y - shot.vy * tail, x, y, c);
@@ -623,7 +618,7 @@ void MeteorsEffect::draw_neon_(fx::Fb &fb) {
     const RockGame::Ship &ship = game_.ship(i);
     if (hidden_(ship))
       continue;
-    const Rgb c = step < ship.triple && step % 10 < 5 ? blend(kNeonShips[i], kWhite, 0.6f) : kNeonShips[i];
+    const Rgb c = step < ship.triple && step % 10 < 5 ? pen::mixed(kNeonShips[i], kWhite, 0.6f) : kNeonShips[i];
     places_(ship.x, ship.y, 9, wraps, [&](float x, float y) {
       disc(fb, x, y, 3, kInside, 230);
       shape(fb, kShip, 4, x, y, float(ship.angle), c);
@@ -631,7 +626,7 @@ void MeteorsEffect::draw_neon_(fx::Fb &fb) {
         const uint32_t draw = hash32(seed_, uint32_t(step), uint32_t(k));
         const int angle = ship.angle + 115 + int(draw % 27);
         const float u = float(draw >> 16) / 65536, away = 4 + u * 9;
-        spot(fb, x + fx::icos(angle) * away, y + fx::isin(angle) * away, blend(Rgb(255, 240, 160), Rgb(255, 60, 10), u),
+        spot(fb, x + fx::icos(angle) * away, y + fx::isin(angle) * away, pen::mixed(Rgb(255, 240, 160), Rgb(255, 60, 10), u),
              1.1f - away / 15);
       }
     });
@@ -645,10 +640,10 @@ void MeteorsEffect::draw_neon_(fx::Fb &fb) {
     const Rgb c = rock ? kNeonRocks[burst.size] : burst.kind == Kind::SAUCER ? kNeonSaucer : kNeonShips[burst.tint];
     const int sparks = rock ? 10 + burst.size * 8 : 34;
     const float left = 1 - float(age) / float(life), quick = rock ? 0.8f + float(burst.size) * 0.25f : 1.6f;
-    const Rgb spark = dim(blend(c, kWhite, left * left * 0.8f), left * 0.8f);
+    const Rgb spark = pen::scaled(pen::mixed(c, kWhite, left * left * 0.8f), left * 0.8f);
     places_(burst.x + burst.vx * float(age) * 0.4f, burst.y + burst.vy * float(age) * 0.4f, 40, true, [&](float x, float y) {
       if (burst.kind == Kind::JUMP) {
-        circle(fb, x, y, burst.size ? 14 - float(age) * 0.6f : float(age) * 0.8f, dim(c, left), 1.4f);
+        circle(fb, x, y, burst.size ? 14 - float(age) * 0.6f : float(age) * 0.8f, pen::scaled(c, left), 1.4f);
         return;
       }
       for (int i = 0; i < sparks; i++) {
@@ -659,11 +654,11 @@ void MeteorsEffect::draw_neon_(fx::Fb &fb) {
       }
       if (age < 5)  // a flash that shrinks
         disc(fb, x, y, (rock || burst.kind == Kind::SAUCER ? float(burst.size + 2) : 4.0f) * (1.7f - float(age) * 0.33f),
-             blend(c, kWhite, 1 - float(age) * 0.2f));
+             pen::mixed(c, kWhite, 1 - float(age) * 0.2f));
     });
   }
   if (game_.ring().step >= 0 && game_.ring_radius() < 230)
-    circle(fb, game_.ring().x, game_.ring().y, game_.ring_radius(), dim(Rgb(120, 230, 255), 1 - game_.ring_radius() / 230), 3.2f);
+    circle(fb, game_.ring().x, game_.ring().y, game_.ring_radius(), pen::scaled(Rgb(120, 230, 255), 1 - game_.ring_radius() / 230), 3.2f);
   draw_hud_(fb, kNeonShips, 158);
 }
 
@@ -687,7 +682,7 @@ void MeteorsEffect::draw_sky_(fx::Fb &fb) const {
     if (tail < 1)
       spot(fb, x, y, kStarColors[near], near == 2 && (step + i * 11) % 90 < 5 ? 0.4f : 1.0f);
     else
-      thin_line(fb, x, y, x + tail, y, dim(kStarColors[near], 0.8f));
+      thin_line(fb, x, y, x + tail, y, pen::scaled(kStarColors[near], 0.8f));
   }
   const RockGame::Rules &rules = game_.rules();
   const float px = planet_x_ - (deep ? (far_x - float(rules.width) / 2) * 0.1f : float(step - RockGame::kSlot / 2) * 0.006f);
@@ -752,7 +747,7 @@ void MeteorsEffect::draw_blast_(fx::Fb &fb, const RockGame::Burst &burst) const 
   places_(burst.x + burst.vx * t * 0.5f, burst.y + burst.vy * t * 0.5f, 34, true, [&](float x, float y) {
     if (burst.kind == Kind::JUMP) {
       if (age < 16)
-        circle(fb, x, y, burst.size ? 13 - t * 0.8f : t * 0.8f, dim(kBolts[burst.tint], 1 - t / 16), 1.6f);
+        circle(fb, x, y, burst.size ? 13 - t * 0.8f : t * 0.8f, pen::scaled(kBolts[burst.tint], 1 - t / 16), 1.6f);
       return;
     }
     const Rgb *tones = kRockTones[rock ? burst.tint : 1];
@@ -801,7 +796,7 @@ void MeteorsEffect::draw_radar_(fx::Fb &fb) const {
   };
   for (int i = 0; i < game_.rock_count(); i++) {
     const RockGame::Rock &rock = game_.rock(i);
-    dot(rock.x, rock.y, dim(kRockTones[rock.tint][5], 0.35f + float(rock.size) * 0.25f), rock.size == 2);
+    dot(rock.x, rock.y, pen::scaled(kRockTones[rock.tint][5], 0.35f + float(rock.size) * 0.25f), rock.size == 2);
   }
   if (game_.saucer().here)
     dot(game_.saucer().x, game_.saucer().y, game_.steps() % 8 < 4 ? Rgb(255, 60, 60) : Rgb(90, 20, 20), true);
@@ -830,7 +825,7 @@ void MeteorsEffect::draw_relief_(fx::Fb &fb) const {
       const Rgb c = kBolts[shot.owner];
       for (int k = std::min(5, (step - shot.born) * 3) - 1; k >= 0; k--)
         put(fb, fx::round_js(x - shot.vx * 0.33f * float(k)), fx::round_js(y - shot.vy * 0.33f * float(k)),
-            k < 2 ? blend(c, kWhite, 0.65f) : dim(c, 1 - float(k) * 0.15f));
+            k < 2 ? pen::mixed(c, kWhite, 0.65f) : pen::scaled(c, 1 - float(k) * 0.15f));
     });
   }
   const bool wraps = step > RockGame::kIntro && step < RockGame::kOutro;
@@ -850,7 +845,7 @@ void MeteorsEffect::draw_relief_(fx::Fb &fb) const {
       }
       hull(fb, x, y, ship.angle, kHullColors[i]);
       if (step < ship.safe && step > RockGame::kIntro)
-        circle(fb, x, y, 8, dim(kReliefShips[i], 0.4f), 1);
+        circle(fb, x, y, 8, pen::scaled(kReliefShips[i], 0.4f), 1);
     });
   }
   for (int n = 0; n < game_.burst_count(); n++)
@@ -858,8 +853,8 @@ void MeteorsEffect::draw_relief_(fx::Fb &fb) const {
   if (game_.ring().step >= 0 && game_.ring_radius() < 230) {
     const float r = game_.ring_radius(), left = 1 - r / 230;
     places_(game_.ring().x, game_.ring().y, 400, false, [&](float x, float y) {
-      circle(fb, x, y, r, dim(Rgb(150, 210, 255), left), 2.4f);
-      circle(fb, x, y, r * 0.86f, dim(Rgb(60, 90, 220), left), 2);
+      circle(fb, x, y, r, pen::scaled(Rgb(150, 210, 255), left), 2.4f);
+      circle(fb, x, y, r * 0.86f, pen::scaled(Rgb(60, 90, 220), left), 2);
     });
   }
   if (style_ == Style::DEEP && hud_)

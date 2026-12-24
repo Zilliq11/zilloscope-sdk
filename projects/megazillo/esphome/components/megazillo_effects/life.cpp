@@ -317,7 +317,7 @@ void LifeEffect::draw_machines_(uint8_t *out) {
 }
 
 void LifeEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) {
-  const uint64_t step = pace_.at(elapsed_ms) * kStepsPerFrame / 33;
+  const uint64_t step = pace_.at(elapsed_ms) * kStepsPerFrame / kStepMs;
   const uint32_t chapter = uint32_t(step / kChapter);
   const int at = int(step % kChapter);
   if (!begun_ || chapter != chapter_ || at < step_)

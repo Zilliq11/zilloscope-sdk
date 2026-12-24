@@ -45,12 +45,6 @@ constexpr Drawing kKegBody = drawing(kBarrel);
 enum What : uint8_t { FOE, FIND, KEG, SHOT, EVENT, GATE };
 
 uint32_t fraction(float v) { return uint32_t(fx::wrapf(v, 1) * kPerCell); }
-constexpr uint32_t packed(int r, int g, int b) { return uint32_t(r) | uint32_t(g) << 8 | uint32_t(b) << 16; }
-void write(uint8_t *q, uint32_t color) {
-  q[0] = uint8_t(color);
-  q[1] = uint8_t(color >> 8);
-  q[2] = uint8_t(color >> 16);
-}
 
 // The fog of a place, ready for its colours: red and blue in one word, green in the other, with half a unit to round.
 struct Fog {
@@ -79,7 +73,7 @@ void light_inks(uint32_t *inks, float light, Rgb to = Rgb(), int part = 0) {
     return std::min(255, lit + ((end - lit) * part >> 8));
   };
   for (const Ink &ink : kInks)
-    inks[uint8_t(ink.key)] = packed(channel(ink.color.r, to.r), channel(ink.color.g, to.g), channel(ink.color.b, to.b));
+    inks[uint8_t(ink.key)] = fx::word(channel(ink.color.r, to.r), channel(ink.color.g, to.g), channel(ink.color.b, to.b));
 }
 
 // A disc over what is there, k 256ths of it.
@@ -425,7 +419,7 @@ void View::draw_sky_(uint8_t *q, int column, int top, int bottom) {
     sky_place_ = place_;
     for (int i = 0; i <= 64; i++) {
       const Rgb c = pen::mixed(place.sky[1], place.sky[0], float(i) / 64);
-      sky_colors_[i] = packed(c.r, c.g, c.b);
+      sky_colors_[i] = fx::word(c.r, c.g, c.b);
     }
   }
   if (!sky_ready_) {
@@ -449,7 +443,7 @@ void View::draw_sky_(uint8_t *q, int column, int top, int bottom) {
   const int last = std::min(bottom, hill - 1);
   for (int y = top; y <= last; y++, p += kDown, one -= 5 * 256, two += 9 * 256) {
     const int cloud = std::max(0, sine[one >> 8 & 255] + sine[two >> 8 & 255] - 89);
-    write(p, sky_colors_[tables.sky[y] * (256 - cloud) >> 8]);
+    fx::write(p, sky_colors_[tables.sky[y] * (256 - cloud) >> 8]);
   }
   if (place.stars) {  // one at most in a column of the sky
     const int star = int(hash32(bearing * 603 >> 16, 1) % 90);
@@ -529,7 +523,7 @@ void View::stand_(Pen &pen, const Drawing &body, float x, float y, float height,
       const int down = std::min(v >> 16, body.h - 1);
       const uint8_t key = uint8_t(body.rows[down][across]);
       if (key != '.' && (burnt <= 0 || ashes_[(down & 31) << 5 | (across & 31)] >= burnt))
-        write(q, inks[key]);
+        fx::write(q, inks[key]);
     }
   }
 }

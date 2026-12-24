@@ -15,7 +15,7 @@ using namespace getaway;
 
 namespace {
 
-constexpr uint64_t kStepMs = 33;
+constexpr uint64_t kStepMs = zilloscope::kStepMs;
 constexpr int kAhead = 300;  // steps over which the next job is made ready, a piece a step: it has about 150 of them
 
 }  // namespace

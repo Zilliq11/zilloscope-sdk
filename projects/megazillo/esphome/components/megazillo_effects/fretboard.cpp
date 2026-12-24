@@ -21,7 +21,7 @@ using namespace fretboard;
 
 namespace {
 
-constexpr int kStepMs = 33, kWidth = Pen::kWidth, kHeight = Pen::kHeight;
+constexpr int kStepMs = int(zilloscope::kStepMs), kWidth = Pen::kWidth, kHeight = Pen::kHeight;
 constexpr int kTitleEnd = 70;  // steps
 constexpr uint32_t kTitleCount = std::size(kTitles);
 

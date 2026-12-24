@@ -14,7 +14,6 @@ namespace megazillo {
 
 using namespace zilloscope;
 using namespace koi;
-static_assert(kStepMs == zilloscope::kStepMs, "the steps of the controller");
 static_assert(kSeasonCount == 4, "a season for each name of the option");
 
 namespace {

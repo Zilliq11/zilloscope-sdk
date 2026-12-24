@@ -14,6 +14,7 @@
 // mirror each other): its long thread. The quake moves the tables by whole pixels.
 #include <cstdint>
 
+#include "../zilloscope/types.h"
 #include "../zilloscope_gfx/canvas.h"
 #include "tour.h"
 #include "warp_ludicrous_art.h"
@@ -25,7 +26,7 @@ class Pen;
 
 class LudicrousJump {
  public:
-  static constexpr int kStepMs = 33;
+  static constexpr int kStepMs = int(zilloscope::kStepMs);
   static constexpr int kSlot = 690;      // steps of a cycle
   static constexpr int kStars = 240;
   static constexpr int kDepthBits = 20;  // the depth is in 2^-20

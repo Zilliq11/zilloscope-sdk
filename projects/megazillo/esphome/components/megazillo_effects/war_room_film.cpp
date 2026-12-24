@@ -3,6 +3,7 @@
 
 #include <cstdio>
 
+#include "../zilloscope/types.h"
 #include "cycles.h"
 #include "war_room_art.h"
 
@@ -239,7 +240,7 @@ void Film::launch_(Pen &pen, uint32_t t, uint32_t seed) const {
   }
 
   const float fire = fx::smoothstep(1.0f, kLift, s);
-  const uint32_t step = t / 33;
+  const uint32_t step = t / zilloscope::kStepMs;
   const int x = kMiddle + (s > 1 && s < 4.5f ? int(hash32(seed, kShakeLaunch, step) % 3) - 1 : 0);
   const int y = pen::round(54 - high + view);  // of the nozzle
   if (fire > 0) {
@@ -260,7 +261,7 @@ void Film::launch_(Pen &pen, uint32_t t, uint32_t seed) const {
 // a jagged stump that burns.
 void Film::buildings_(Pen &pen, float s, float lit, uint32_t t, uint32_t seed) const {
   constexpr int kWidest = 16;
-  const int shake = s > 0 && s < 3 ? fx::round_js((unit(seed, kShakeCity, t / 33) * 2 - 1) * 2.4f * (1 - s / 3)) : 0;
+  const int shake = s > 0 && s < 3 ? fx::round_js((unit(seed, kShakeCity, t / zilloscope::kStepMs) * 2 - 1) * 2.4f * (1 - s / 3)) : 0;
   const Rgb edge = pen::mixed(kEdge, kEdgeLit, lit);
   int x = -2;
   for (uint32_t n = 0; x < kWidth; n++) {

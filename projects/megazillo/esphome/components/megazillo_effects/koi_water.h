@@ -3,13 +3,14 @@
 // bend what is under them and throw lines of light on it; and the noise that all of it is made of.
 #include <cstdint>
 
+#include "../zilloscope/types.h"
 #include "koi_art.h"
 #include "koi_band.h"
 
 namespace megazillo {
 namespace koi {
 
-constexpr uint32_t kStepMs = 33;
+constexpr uint32_t kStepMs = zilloscope::kStepMs;
 
 // A smooth noise from 0 to 1, a value per whole number and between them a smooth way from one to the next. `count`
 // values of a row at height y, from x (x and y 0 or more), dx apart (1 at most). kind: another noise.

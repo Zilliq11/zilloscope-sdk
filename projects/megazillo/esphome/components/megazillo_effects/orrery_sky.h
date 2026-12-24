@@ -3,6 +3,7 @@
 // that come one by one and fade.
 #include <cstdint>
 
+#include "../zilloscope/types.h"
 #include "../zilloscope_fx/fx.h"
 #include "../zilloscope_gfx/color.h"
 
@@ -12,7 +13,7 @@ class Pen;
 
 namespace orrery {
 
-constexpr int kStepMs = 33;
+constexpr int kStepMs = int(zilloscope::kStepMs);
 
 // The time in steps of 33 ms, in a cycle of `period` steps: exact whatever the time (0.004 step for the longest, of
 // 320000 steps). Between two steps too, at a speed other than 1.

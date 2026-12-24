@@ -56,12 +56,6 @@ constexpr int largest_body() {
   return most;
 }
 
-constexpr uint32_t packed(int r, int g, int b) { return uint32_t(r) | uint32_t(g) << 8 | uint32_t(b) << 16; }
-void write(uint8_t *q, uint32_t color) {
-  q[0] = uint8_t(color);
-  q[1] = uint8_t(color >> 8);
-  q[2] = uint8_t(color >> 16);
-}
 
 // The fog of a place, in the unit of the light, with half a colour to round.
 struct Fog {
@@ -236,7 +230,7 @@ void View::draw_wall_(Pen &pen, int column, int cell, int way, float far, float 
   uint32_t shown[kSide + 1];
   for (int i = from; i <= to; i++) {
     const uint32_t c = colors[texels[i * kSide]];
-    shown[i] = packed(lit(int(c & 255), light.r, fog.r), lit(int(c >> 8 & 255), light.g, fog.g),
+    shown[i] = fx::word(lit(int(c & 255), light.r, fog.r), lit(int(c >> 8 & 255), light.g, fog.g),
                       lit(int(c >> 16), light.b, fog.b));
   }
   if (face == Plan::Face::TORCH)
@@ -245,7 +239,7 @@ void View::draw_wall_(Pen &pen, int column, int cell, int way, float far, float 
   shown[to + 1] = shown[to];  // for a row that a rounding takes one pixel too far
   uint8_t *q = pen.row(first) + column * 3;
   for (int rows = tall; rows > 0; rows--, q += kDown, v += step)
-    write(q, shown[v >> 16]);
+    fx::write(q, shown[v >> 16]);
   if (face == Plan::Face::TORCH)
     draw_glow_(pen, column, top, kFocal / far, across);
 }
@@ -258,7 +252,7 @@ void View::light_torch_(uint32_t *shown, int column, int cell, const Light &ligh
     const char key = kBracket.rows[row][column];
     if (key != '.') {
       const Rgb c = kColors.of[uint8_t(key)];
-      shown[kTorchTop + row] = packed(lit(c.r, light.r, fog.r), lit(c.g, light.g, fog.g), lit(c.b, light.b, fog.b));
+      shown[kTorchTop + row] = fx::word(lit(c.r, light.r, fog.r), lit(c.g, light.g, fog.g), lit(c.b, light.b, fog.b));
       continue;
     }
     if (row >= kFlameRows)
@@ -268,7 +262,7 @@ void View::light_torch_(uint32_t *shown, int column, int cell, const Light &ligh
     if (float(row) >= tip) {
       const float cool = std::min(1.0f, edge * 0.6f + float(kFlameRows - 1 - row) * 0.12f);
       const Rgb c = pen::mixed(kFlame, place.torch, cool);
-      shown[kTorchTop + row] = packed(c.r, c.g, c.b);
+      shown[kTorchTop + row] = fx::word(c.r, c.g, c.b);
     }
   }
 }
@@ -426,10 +420,10 @@ void View::draw_door_(Pen &pen) {
       if (down != last) {
         last = down;
         const uint32_t c = colors[texels[down * kSide]];
-        color = packed(lit(int(c & 255), light.r, fog.r), lit(int(c >> 8 & 255), light.g, fog.g),
+        color = fx::word(lit(int(c & 255), light.r, fog.r), lit(int(c >> 8 & 255), light.g, fog.g),
                        lit(int(c >> 16), light.b, fog.b));
       }
-      write(q, color);
+      fx::write(q, color);
     }
   }
 }
@@ -497,7 +491,7 @@ void View::draw_thing_(Pen &pen, int index, float far, float side) {
       return c + ((falling - c) * burns >> 8);
     };
     inks[uint8_t(ink.key)] =
-        packed(channel(ink.color.r, kStruck.r, kFalling.r), channel(ink.color.g, kStruck.g, kFalling.g),
+        fx::word(channel(ink.color.r, kStruck.r, kFalling.r), channel(ink.color.g, kStruck.g, kFalling.g),
                channel(ink.color.b, kStruck.b, kFalling.b));
   }
   // When it falls, its pixels go one after the other, those at the top first
@@ -507,7 +501,7 @@ void View::draw_thing_(Pen &pen, int index, float far, float side) {
   uint32_t lid[kLid];
   for (int row = 0; row < kLid; row++) {
     const Rgb c = pen::mixed(kOpenLid[0], kOpenLid[1], float(row) / 7);
-    lid[row] = packed(c.r, c.g, c.b);
+    lid[row] = fx::word(c.r, c.g, c.b);
   }
 
   const float per_pixel = kTexelOne / size;
@@ -527,7 +521,7 @@ void View::draw_thing_(Pen &pen, int index, float far, float side) {
       const uint8_t key = uint8_t(body->rows[down][across]);
       if (key == '.' || columns_->decay[down][across] < gone[down])
         continue;
-      write(q, open && down < kLid ? lid[down] : inks[key]);
+      fx::write(q, open && down < kLid ? lid[down] : inks[key]);
     }
   }
   if (fallen > 0)
