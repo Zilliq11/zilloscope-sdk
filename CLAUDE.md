@@ -33,6 +33,15 @@ can have its own `CLAUDE.md` (Megazillo has one).
   usable here, produced from `.claude/setup/templates/` (out of git). `/setup check` when a skill fails on the
   machine; `/setup` again after a `git pull` that changes a template.
 
+## Working on a fork
+
+- **Update `main` from the original repository before any change.** When `origin` is a fork (a remote `upstream` points
+  to the original), before the first modification of the session: `git fetch upstream`, then bring `main` up to date by
+  fast-forward only (`git switch main && git merge --ff-only upstream/main`), and the working branch from it. The same
+  for `zilloscope-docs` before changing it.
+- With uncommitted changes, or if the fast-forward is refused (`main` has commits of its own): stop and say so; never
+  reset nor force `main`.
+
 ## Rules of the core
 
 - Prefix of the core: `zilloscope` (`namespace zilloscope`, YAML block `zilloscope:`, components `zilloscope_*`).
