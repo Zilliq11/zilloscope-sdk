@@ -204,7 +204,11 @@ In order of what to try first. Most keep the pixels identical (an optimisation o
 3. **Tables computed once in `start()`**, for what depends on no time:
    - the sine table (next section);
    - distances: `sqrt(dx^2 + dy^2)` for every |dx|, |dy| of the display, in `uint16_t` (24 KB at 192 x 64), read
-     around a moving centre rounded to a pixel (the neon's rings: no `sqrt` per pixel);
+     around a centre that **stays on a pixel** (no `sqrt` per pixel). Not around one that drifts: rounded to a pixel,
+     it steps, and all that is drawn from it jerks. The neon plasma's rings did so until 2026-12-25: their centre
+     stepped 10 times a second, and those frames changed three times as much as the others. They now take a `sqrt` per
+     pixel (of a table of dx^2 per column plus the row's dy^2) and read one turn of their wave, 1024 steps built in
+     `start()`: about 15 % more on the PC, not measured on the board yet;
    - inverses: `1 / (d^2 + c)` by steps of d^2 (the lava lamp's blobs: no division per pixel);
    - and, each frame, a table **per distance** of what depends only on the distance: the warp's tunnel sums its
      eight rings' light per 1/16 pixel of distance (a few hundred entries), then each pixel reads its distance and

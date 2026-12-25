@@ -15,8 +15,9 @@ namespace megazillo {
 // - neon: only the contour lines of a plasma field, magenta to blue (the Zillominee's neon, redrawn for 192 x 64).
 // lava and neon work on tables: a blob is summed only within its reach, row by row, in integers (its squared distances
 // per column and per row, a table of inverses), and the wax's colour read from a table; the neon's waves are tables
-// per column, row and diagonal, and its rings a table of distances computed once. Stateless: every frame is a
-// function of the time (and, for lava, of the seed drawn at the start).
+// per column, row and diagonal, and its rings one turn of a wave, computed once and read at the distance to a centre
+// that moves by fractions of a pixel. Stateless: every frame is a function of the time (and, for lava, of the seed
+// drawn at the start).
 class PlasmaEffect : public zilloscope::Effect {
  public:
   explicit PlasmaEffect(const zilloscope::Params &params);
@@ -52,8 +53,9 @@ class PlasmaEffect : public zilloscope::Effect {
   std::vector<Wax> wax_;          // by field value, in steps of 1/64
   std::vector<uint16_t> field_;   // per pixel, x 1024
   // neon
-  std::vector<uint16_t> distances_;  // per |dx|, |dy| in pixels: the distance in 1/16 unit
-  std::vector<float> columns_, rows_, diagonals_, rings_;
+  std::vector<float> columns_, rows_, diagonals_;
+  std::vector<float> ring_;     // one turn of the rings' wave, in kRingSteps
+  std::vector<float> squares_;  // per column: dx^2 to the rings' centre, dx in ring steps
   std::vector<zilloscope::Rgb> hues_;  // per 4 x 4 block
 };
 

@@ -22,7 +22,10 @@ constexpr int kBlobs = 13;
 constexpr float kReach = 16.0f;  // a blob is summed up to this distance, in units (beyond, it adds less than 0.06)
 constexpr int kInverseSteps = 8;  // per unit^2
 constexpr int kWaxLevels = 1024, kWaxSteps = 64;  // field values 0 .. 16, in steps of 1/64
-constexpr int kDistanceSteps = 16;  // per unit
+// The neon's rings: the steps of their wave in one turn, and in one pixel of distance to their centre
+constexpr int kRingSteps = 1024;
+constexpr float kRingScale = kUnit * 13.4454f * kRingSteps / 256;
+constexpr float kRingTip = 7.0f;  // pixels: the cone of the distances is rounded within about this of the centre
 
 using fx::channel;
 
@@ -69,15 +72,10 @@ void PlasmaEffect::start(Canvas &canvas, Rng &rng) {
     }
     field_.resize(size_t(width) * height);
   } else if (style_ == Style::NEON) {
-    distances_.resize(size_t(width) * height);
-    uint16_t farthest = 0;
-    for (int dy = 0; dy < height; dy++)
-      for (int dx = 0; dx < width; dx++) {
-        const float d = std::sqrt(float(dx * dx + dy * dy)) * kUnit * kDistanceSteps;
-        distances_[size_t(dy) * width + dx] = uint16_t(fx::round_js(d));
-        farthest = std::max(farthest, distances_[size_t(dy) * width + dx]);
-      }
-    rings_.resize(size_t(farthest) + 1);
+    ring_.resize(kRingSteps);
+    for (int i = 0; i < kRingSteps; i++)
+      ring_[i] = fx::wave((float(i) + 0.5f) * 256 / kRingSteps);
+    squares_.resize(width);
     columns_.resize(width);
     rows_.resize(height);
     diagonals_.resize(size_t(width) + height);
@@ -161,17 +159,20 @@ void PlasmaEffect::neon_(Canvas &canvas, uint64_t now) {
   // The Zillominee's field: three waves on tables, a fourth ringing around a centre that wanders over the whole width
   const uint64_t t = now * 7 / 10;
   const float p1 = fx::table_phase(t, 24446), p2 = fx::table_phase(t, 18335), p3 = fx::table_phase(t, 20372), p4 = fx::table_phase(t, 36669);
-  const float cx = kUnitsWide / 2 + (kUnitsWide / 2 - 6) * fx::wave(fx::table_phase(t, 9371));
-  const float cy = 12 + 8 * fx::wave(fx::table_phase(t, 12631) + 64);
-  const int centre_x = std::clamp(int(cx / kUnit), 0, width - 1), centre_y = std::clamp(int(cy / kUnit), 0, height - 1);
+  // In pixels and never rounded: a centre that steps from pixel to pixel makes every line jerk
+  const float cx = (kUnitsWide / 2 + (kUnitsWide / 2 - 6) * fx::wave(fx::table_phase(t, 9371))) / kUnit;
+  const float cy = (12 + 8 * fx::wave(fx::table_phase(t, 12631) + 64)) / kUnit;
   for (int x = 0; x < width; x++)
     columns_[x] = fx::wave((float(x) + 0.5f) * kUnit * 8.5562f + p1);
   for (int y = 0; y < height; y++)
     rows_[y] = fx::wave((float(y) + 0.5f) * kUnit * 11.0008f - p2);
   for (int i = 0; i < width + height; i++)
     diagonals_[i] = fx::wave(float(i + 1) * kUnit * 6.1115f + p3);  // (x + 0.5) + (y + 0.5) = i + 1
-  for (size_t k = 0; k < rings_.size(); k++)
-    rings_[k] = fx::wave(float(k) / kDistanceSteps * 13.4454f - p4);
+  for (int x = 0; x < width; x++) {
+    const float dx = (float(x) + 0.5f - cx) * kRingScale;
+    squares_[x] = dx * dx;
+  }
+  const float ring_phase = (256 - p4) * (kRingSteps / 256);  // above 0
   // The colour, magenta to blue, changes slowly: one per 4 x 4 block
   const float hue_phase = fx::table_phase(now, 6112);
   const int blocks = (width + 3) / 4;
@@ -185,10 +186,12 @@ void PlasmaEffect::neon_(Canvas &canvas, uint64_t now) {
   const float drift = float(now % 5000) / 5000.0f;
   uint8_t *o = canvas.data();
   for (int y = 0; y < height; y++) {
-    const uint16_t *ring = &distances_[size_t(std::abs(y - centre_y)) * width];
+    const float dy = (float(y) + 0.5f - cy) * kRingScale;
+    const float row_square = dy * dy + kRingTip * kRingTip * kRingScale * kRingScale;
     const Rgb *hue_row = &hues_[size_t(y / 4) * blocks];
     for (int x = 0; x < width; x++, o += 3) {
-      const float v = (columns_[x] + rows_[y] + diagonals_[x + y] + rings_[ring[std::abs(x - centre_x)]]) * 0.55f + drift;
+      const float ring = ring_[int(std::sqrt(squares_[x] + row_square) + ring_phase) & (kRingSteps - 1)];
+      const float v = (columns_[x] + rows_[y] + diagonals_[x + y] + ring) * 0.55f + drift;
       const float line = 1 - std::fabs(v - fx::floor(v) - 0.5f) * 3.2f;
       if (line <= 0) {
         o[0] = o[1] = o[2] = 0;
