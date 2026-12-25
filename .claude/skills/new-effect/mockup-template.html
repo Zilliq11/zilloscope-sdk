@@ -137,6 +137,101 @@ const hash32 = (seed, a, b = 0, c = 0) =>
 const rng_of = (seed, a, b = 0, c = 0) => new Rng((hash32(seed, a, b, c) | 1) >>> 0);
 const cycle_at = (now, period, offset) => ({ index: Math.floor((now + offset) / period), at: (now + offset) % period });
 
+/* The core's pen (components/zilloscope_fx/pen.h), straight on the 8-bit frame: the same names, the same arguments,
+   light in 256ths. A colour is [r, g, b]; a drawing is its rows of letters, `inks` the colour of each letter. In C++
+   the 5 x 7 font is another text() of the pen, taking r, g, b: here text57(). Not here: draw_scaled, veiled text, and
+   the calls in floats (set, max, plot, line, circle...); add them under their C++ names when a variant needs them. */
+const PEN_DIGITS = [0o75557, 0o26227, 0o71747, 0o71317, 0o55711, 0o74717, 0o74757, 0o71122, 0o75757, 0o75717];
+const PEN_LETTERS = [0o25755, 0o65656, 0o34443, 0o65556, 0o74647, 0o74644, 0o34553, 0o55755, 0o72227, 0o11152, 0o55655,
+  0o44447, 0o57755, 0o65555, 0o25552, 0o65644, 0o25563, 0o65655, 0o34216, 0o72222, 0o55557, 0o55552, 0o55775, 0o55255,
+  0o55222, 0o71247];
+const PEN_SIGNS = { '!': 0o22202, '+': 0o2720, '-': 0o700, ':': 0o2020, '.': 0o2, ',': 0o24, '/': 0o11244, '%': 0o51245,
+  '$': 0o36236 };
+const pen_letter = (c) => (c >= '0' && c <= '9' ? PEN_DIGITS[+c] : c >= 'A' && c <= 'Z' ? PEN_LETTERS[c.charCodeAt(0) - 65]
+  : PEN_SIGNS[c] || 0);
+/* mini_font.h: seven rows a character, two hexadecimal digits each, bit 4 on the left. */
+const MINI_FONT = {
+  chars: ` ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.:-!/%><_?+=#*'()`,
+  rows: '000000000000000e1111111f11111e11111e11111e0e11101010110e1c12111111121c1f10101e10101f1f10101e101010'
+    + '0e11101711110f1111111f1111110e04040404040e0702020202120c111214181412111010101010101f111b1515111111'
+    + '111119151311110e11111111110e1e11111e1010100e11111115120d1e11111e1412110f10100e01011e1f040404040404'
+    + '1111111111110e11111111110a041111111515150a11110a040a11111111110a0404041f01020408101f0e11131519110e'
+    + '040c040404040e0e11010204081f1f02040201110e02060a121f02021f101e0101110e0608101e11110e1f010204080808'
+    + '0e11110e11110e0e11110f01020c00000000000c0c000c0c000c0c000000001f0000000404040404000400010204081000'
+    + '1819020408130308040201020408020408100804020000000000001f0e1101020400040004041f04040000001f001f0000'
+    + '0a0a1f0a1f0a0a0004150e1504000c0408000000000204080808040208040202020408',
+};
+class Pen {
+  constructor(frame) { this.d = frame; }
+  at(x, y) { return x < 0 || y < 0 || x >= W || y >= H ? -1 : (y * W + x) * 3; }
+  write(q, c) { for (let k = 0; k < 3; k++) this.d[q + k] = c[k]; }
+  light(q, c, k) { for (let i = 0; i < 3; i++) this.d[q + i] = Math.min(255, this.d[q + i] + (c[i] * k >> 8)); }
+  blend(q, c, k) { for (let i = 0; i < 3; i++) this.d[q + i] += (c[i] - this.d[q + i]) * k >> 8; }
+  put(x, y, c) { const q = this.at(x, y); if (q >= 0) this.write(q, c); }
+  add(x, y, c, k = 256) { const q = this.at(x, y); if (q >= 0) this.light(q, c, k); }
+  mix(x, y, c, k) { const q = this.at(x, y); if (q >= 0) this.blend(q, c, k); }
+  span(left, right, y, c) { for (let x = Math.max(left, 0); x <= Math.min(right, W - 1); x++) this.put(x, y, c); }
+  rect(x, y, w, h, c) { for (let j = 0; j < h; j++) this.span(x, x + w - 1, y + j, c); }
+  veil(x, y, w, h, c, k) { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) this.mix(i, j, c, k); }
+  rows_of_disc(cx, cy, r, draw, first = 0, end = H) {
+    if (!(r > 0)) return;
+    for (let y = Math.max(first, Math.ceil(cy - r)); y <= Math.min(end - 1, Math.floor(cy + r)); y++) {
+      const half = Math.sqrt(Math.max(0, r * r - (y - cy) * (y - cy)));
+      const left = Math.max(0, Math.ceil(cx - half)), right = Math.min(W - 1, Math.floor(cx + half));
+      if (left <= right) draw(y, left, right);
+    }
+  }
+  disc(cx, cy, r, c) { this.rows_of_disc(cx, cy, r, (y, left, right) => this.span(left, right, y, c)); }
+  glow(cx, cy, r, c, k) {  // a negative colour or k: a shadow
+    if (!(r > 0.1)) return;
+    this.rows_of_disc(cx, cy, r, (y, left, right) => {
+      for (let x = left; x <= right; x++) {
+        const q = 1 - Math.min(1, ((x - cx) * (x - cx) + (y - cy) * (y - cy)) / (r * r)), p = this.at(x, y);
+        for (let i = 0; i < 3; i++) this.d[p + i] = Math.max(0, Math.min(255, Math.round(this.d[p + i] + c[i] * k * q * q)));
+      }
+    });
+  }
+  ring(cx, cy, r, wide, c, k) {
+    this.rows_of_disc(cx, cy, r + wide, (y, left, right) => {
+      for (let x = left; x <= right; x++) {
+        const part = Math.trunc((wide - Math.abs(Math.sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)) - r)) * 256 * k / wide);
+        if (part > 0) this.add(x, y, c, part);
+      }
+    });
+  }
+  letters(rows, x, y, upside_down, draw, mirrored = false) {  // draw(the pixel's index, letter, x, y)
+    const h = rows.length, w = rows[0].length;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const key = rows[upside_down ? h - 1 - j : j][mirrored ? w - 1 - i : i], q = this.at(x + i, y + j);
+      if (key !== '.' && q >= 0) draw(q, key, x + i, y + j);
+    }
+  }
+  draw(rows, x, y, inks, mirrored = false) { this.letters(rows, x, y, false, (q, key) => this.write(q, inks[key]), mirrored); }
+  text(str, x, y, c, scale = 1) {  // 3 x 5, 4 apart: capitals, digits and ! + - : . , / % $
+    for (const ch of str) {
+      const cells = pen_letter(ch);
+      for (let i = 0; i < 15; i++) if (cells >> (14 - i) & 1) this.rect(x + i % 3 * scale, y + Math.floor(i / 3) * scale, scale, scale, c);
+      x += 4 * scale;
+    }
+  }
+  static text_width(str, scale = 1) { return (str.length * 4 - 1) * scale; }
+  static centred(str, scale = 1) { return Math.trunc((W - Pen.text_width(str, scale)) / 2); }
+  outlined(str, x, y, c, edge, scale = 1) {
+    for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1]]) this.text(str, x + a, y + b, edge, scale);
+    this.text(str, x, y, c, scale);
+  }
+  text57(str, x, y, c, sx = 1, sy = sx) {  // 5 x 7, 6 apart: for a big word, where a 3 x 5 M, enlarged, reads as an H
+    for (const ch of str) {
+      const g = MINI_FONT.chars.indexOf(ch);
+      for (let j = 0; g > 0 && j < 7; j++) {
+        const bits = parseInt(MINI_FONT.rows.substr((g * 7 + j) * 2, 2), 16);
+        for (let i = 0; i < 5; i++) if (bits >> (4 - i) & 1) this.rect(x + i * sx, y + j * sy, sx, sy, c);
+      }
+      x += 6 * sx;
+    }
+  }
+}
+
 /* A float RGB frame (kit::Frame): drawn in floats, rounded once into the 8-bit frame. */
 class Frame {
   constructor() { this.d = new Float32Array(W * H * 3); }
@@ -198,6 +293,21 @@ function sparks(rng) {
   };
 }
 
+/* Example 3, pixel art: the core's pen, a drawing in letters, both fonts. */
+const FISH = ['..aaa..a', '.abbbaaa', 'awbbbba.', '.abbbaaa', '..aaa..a'], FISH_INKS = { a: [255, 120, 30], b: [255, 190, 70], w: [255, 255, 255] };
+function pixels() {
+  return {
+    render(frame, now) {
+      const p = new Pen(frame);
+      p.rect(0, 0, W, H, [4, 20, 60]);
+      p.glow(W / 2, 0, H, [60, 120, 160], 0.6 + 0.2 * fx.sin_phase(now, 4000));
+      p.draw(FISH, Math.floor(now / 90) % (W + 8) - 8, 8 + Math.round(fx.sin_phase(now, 1700)), FISH_INKS, true);
+      p.text57('HI', 2, H - 9, [255, 255, 255]);
+      p.outlined('PEN', W - 13, H - 7, [255, 230, 90], [20, 10, 30]);
+    },
+  };
+}
+
 const VARIANTS = [
   { name: 'Plasma', tag: 'example A', make: plasma,
     text: 'Stateless: every frame is a function of the time only.',
@@ -205,6 +315,9 @@ const VARIANTS = [
   { name: 'Sparks', tag: 'example B', make: sparks,
     text: 'One seed at the start; each spark draws from a hash of that seed and of its cycle.',
     points: ['no state carried from frame to frame', 'periods of 1.5 to 4 s'] },
+  { name: 'Pen', tag: 'example C', make: pixels,
+    text: 'Pixel art with the pen of the core, under its C++ names.',
+    points: ['a drawing in letters, mirrored', 'the 5 x 7 font, and the 3 x 5 one with an edge'] },
 ];
 
 /* ======================= LED rendering, as the simulator's (web/common/display.ts) ======================= */
