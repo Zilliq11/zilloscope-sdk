@@ -1,0 +1,67 @@
+# Zilloscope on the zilloscope core: what the device and its simulator share (screens, modes, effects, names seen by
+# Home Assistant). Made by tools/new_display.py; the hardware goes in its own file (e.g. zillo-esp32.yaml), which
+# includes this one through packages. The screens are placeholders (components/zillo_screens).
+external_components:
+  - source: { type: local, path: ../../../../components }  # the core (root of the repository)
+  - source: { type: local, path: ../components }           # zillo_screens, zillo_effects
+
+zilloscope:
+  project: zillo
+  display_id: matrix
+  time_id: ha_time
+  width: 32
+  height: 8
+  default_mode: clock
+  screens:
+    splash: { type: zillo_screen, label: Zillo, color: 0x001020, duration_ms: 3000 }
+    waiting: { type: zillo_screen, label: Wait, color: 0x100800 }
+    notification: zillo_notification
+    ota: { type: zillo_screen, label: OTA, color: 0x000010 }
+    stream_waiting: { type: zillo_screen, label: E1.31 }
+    stream_remote: { type: zillo_screen, label: LIVE, color: 0x100000 }
+    offline: { type: zillo_screen, label: "OFF", color: 0x080808 }
+  # Watts at full white, for the power estimate: LED count x 60 mA x 5 V for WS2812 (to be measured).
+  full_white_watts: 77
+  display_state_sensor:
+    name: Display state
+  display_notification_sensor:
+    name: Display notification
+  mode_sensor:
+    name: Mode
+  effect_sensor:
+    name: Effect
+  display_switch:
+    name: Display
+  brightness_number:
+    name: Brightness
+  notification_type:
+    name: Notification type
+  notification_text:
+    name: Notification text
+  notification_button:
+    name: Send notification
+
+zilloscope_mode:
+  - platform: zilloscope_mode_clock
+    name: clock
+    view: zillo_clock
+  - platform: zilloscope_mode_effects
+    name: effects
+  - platform: zilloscope_mode_paint
+    name: paint  # drawn from the display's web page
+
+# The paint extension: the paint mode above, the Paint tab of the page, its entities and services
+# (components/zilloscope_paint/__init__.py).
+zilloscope_paint:
+  clear_button:
+    name: Clear drawing
+  image_count_sensor:
+    name: Paint images
+
+# The display's own web page (http://<display>/); ESPHome's interface in a tab. On the device, set
+# power_save_mode: none in the hardware's wifi: block (the page's latency); the hardware YAML may add
+# brightness_light, mirror, gallery and storage (components/zilloscope_web/__init__.py).
+zilloscope_web:
+
+zilloscope_effects:
+  - gradient: { name: gradient }

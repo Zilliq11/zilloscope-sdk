@@ -20,7 +20,8 @@ class AddonOptionsTest(unittest.TestCase):
 
     def test_entries_from_the_projects(self):
         by_slug = {addon_options.slug(e["name"]): e for e in self.options["displays"]}
-        self.assertEqual(set(by_slug), {"megazillo", "megazillo_sim", "zillominee", "zillominee_sim"})
+        self.assertEqual(set(by_slug), {"megazillo", "megazillo_sim", "zillo", "zillo_sim", "zillominee",
+                                        "zillominee_sim"})
         self.assertEqual((by_slug["megazillo"]["width"], by_slug["megazillo"]["height"]), (192, 64))
         self.assertEqual(by_slug["zillominee_sim"]["target"], "192.0.2.21:5568")
         self.assertEqual(by_slug["megazillo_sim"]["web"], "192.0.2.21:8783")
