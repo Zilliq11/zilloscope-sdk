@@ -301,8 +301,13 @@ An optimisation must leave **every pixel witness identical** (`tests/witness_tes
      `python3 tools/toolchain.py run esphome upload <yaml> --device <address>`.
    - `python3 tools/measure_effects.py <yaml of the device> [effect ...] [--seconds N] [--device ADDRESS]`: connects
      by ESPHome's native API (the key from the YAML's secrets), switches to the effects mode, runs each effect (all of
-     the YAML's when none is given) for N seconds (30 by default), reads the `effect timing` lines, prints a table
+     the YAML's when none is given) for N seconds (35 by default), reads the `effect timing` lines, prints a table
      (avg, max, steps late), and puts the previous mode back.
+   - **Play only the effects being measured**, new or old: nothing before nor between them, above all not `sweep` (the
+     example of the developer guide, which only the measurement firmware has). The display is in service, and whoever
+     looks at it must see what is being tested. The tool drops the first window of 10 s, which began with the effect
+     before; to know what an effect's start costs, read the `max` of that window in the log, against the `max` of the
+     effect before: do not put a light effect in between.
    - Then flash the display's own firmware (without the option) **built from the last commit**: in a `git worktree` of `HEAD` when
      the working tree has uncommitted changes (copy the device's `secrets.yaml` and `.env` into it, never print them,
      and any ignored `*.local.h` of the project's components), so that the fingerprint the card checks matches the
