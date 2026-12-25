@@ -127,18 +127,40 @@ void Life::step() {
   cells_.swap(next_);
 }
 
+// The cells of a row nearer than the radius are a run around the middle (dx * dx only grows with the distance): its two
+// ends are found from a root, then set right by the very test of each cell, and the run is cleared four cells at once.
 void Life::clear(float radius) {
   const float cx = float(width_) / 2 - 0.5f, cy = float(height_) / 2 - 0.5f;
+  const bool aligned = width_ % 4 == 0;  // each row then starts at a multiple of 4
   for (int y = 0; y < height_; y++) {
     const float dy = float(y) - cy, square = radius * radius - dy * dy;
-    if (square <= 0)
+    if (!(square > 0))  // nothing in this row, or a radius that is not a number
       continue;
-    uint8_t *row = cells_.data() + y * width_;
-    for (int x = 0; x < width_; x++) {
+    const auto inside = [cx, square](int x) {
       const float dx = float(x) - cx;
-      if (dx * dx < square)
+      return dx * dx < square;
+    };
+    const float half = std::sqrt(square);
+    int left = int(std::clamp(cx - half, 0.0f, float(width_ - 1)));
+    int right = int(std::clamp(cx + half, 0.0f, float(width_ - 1)));
+    while (left > 0 && inside(left - 1))
+      left--;
+    while (left < width_ && !inside(left))
+      left++;
+    while (right < width_ - 1 && inside(right + 1))
+      right++;
+    while (right >= left && !inside(right))
+      right--;
+    uint8_t *row = cells_.data() + y * width_;
+    int x = left;
+    if (aligned) {
+      for (; x <= right && (x & 3); x++)
         row[x] &= 0xF0;
+      for (; x + 3 <= right; x += 4)
+        store4(row + x, load4(row + x) & 0xF0F0F0F0);
     }
+    for (; x <= right; x++)
+      row[x] &= 0xF0;
   }
 }
 
@@ -194,21 +216,39 @@ void LifeLight::tick(const Life &life, bool fading) {
   }
 }
 
+// The ring is the same in the four quarters of the board (dx * dx and dy * dy are those of the cell across the middle):
+// a quarter is worked out, row by row, and written four times. In a row, the cells of the ring are a run between two
+// circles; its ends are found from a root, then set right by the very test of each cell, and only the cells of the run
+// take a root.
 void LifeLight::ring(float radius) {
   const float cx = float(width_) / 2 - 0.5f, cy = float(height_) / 2 - 0.5f;
   const float inner = std::max(0.0f, radius - 2.5f), outer = radius + 2.5f;
-  for (int y = 0; y < height_; y++) {
+  const int middle = (width_ - 1) / 2;  // the last column of the left half
+  for (int y = 0; y <= (height_ - 1) / 2; y++) {
     const float dy = float(y) - cy, rest = outer * outer - dy * dy;
-    if (rest <= 0)
+    if (!(rest > 0))  // nothing in this row, or a radius that is not a number
       continue;
-    uint8_t *row = light_.data() + y * width_;
-    for (int x = 0; x < width_; x++) {
+    // The first column of the left half nearer than `limit` (a squared distance); middle + 1 when none is.
+    const auto first_within = [cx, dy, middle](float limit) {
+      const auto within = [cx, dy, limit](int x) {
+        const float dx = float(x) - cx;
+        return dx * dx + dy * dy < limit;
+      };
+      int x = int(std::clamp(cx - std::sqrt(std::max(limit - dy * dy, 0.0f)), 0.0f, float(middle + 1)));
+      while (x > 0 && within(x - 1))
+        x--;
+      while (x <= middle && !within(x))
+        x++;
+      return x;
+    };
+    const int from = first_within(outer * outer), to = first_within(inner * inner);
+    uint8_t *top = light_.data() + y * width_, *bottom = light_.data() + (height_ - 1 - y) * width_;
+    for (int x = from; x < to; x++) {
       const float dx = float(x) - cx, square = dx * dx + dy * dy;
-      if (square >= outer * outer || square < inner * inner)
-        continue;
       const int v = int(250 - std::fabs(std::sqrt(square) - radius) * 50);
-      if (v > row[x])
-        row[x] = uint8_t(v);
+      for (uint8_t *cell : {top + x, top + width_ - 1 - x, bottom + x, bottom + width_ - 1 - x})
+        if (v > *cell)
+          *cell = uint8_t(v);
     }
   }
 }

@@ -1,8 +1,11 @@
 // The Game of Life of the effects' kit (components/zilloscope_fx/life.h): known patterns behave as they must, on
 // boards whose width is a multiple of four or not, with edges that touch or not; a generation equals the one counted
-// cell by cell; the colonies' births; the light of the cells.
+// cell by cell; the colonies' births; the light of the cells; the sweep that ends a scene (the disc cleared and the
+// ring of light) against the rule applied cell by cell.
+#include <cmath>
 #include <cstdio>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../components/zilloscope_fx/life.h"
@@ -179,6 +182,58 @@ void halos(int w, int h) {
   check(same, "the halo of a board " + std::to_string(w) + " wide");
 }
 
+// The end of a scene, at every radius an effect asks for and at a few others: the cells nearer than the radius die and
+// keep their kind, the others live on; the ring of light is the one worked out cell by cell.
+void sweeps(int w, int h) {
+  const std::string what = std::to_string(w) + " x " + std::to_string(h);
+  const float cx = float(w) / 2 - 0.5f, cy = float(h) / 2 - 0.5f;
+  std::vector<float> radii = {0, 0.2f, 0.5f, 0.75f, 1, 2.4f, 2.5f, 2.6f, float(w), float(w + h)};
+  for (int n = 0; n <= 80; n++)
+    radii.push_back(float(n) * float(w) * 0.56f / 38);
+  bool cleared = true, ringed = true;
+  for (float radius : radii) {
+    Life life;
+    life.reset(w, h, true, true);
+    for (int y = 0; y < h; y++)
+      for (int x = 0; x < w; x++)
+        life.put(x, y, (x + 3 * y) % 5);
+    life.clear(radius);
+    for (int y = 0; y < h; y++)
+      for (int x = 0; x < w; x++) {
+        const float dx = float(x) - cx, dy = float(y) - cy, square = radius * radius - dy * dy;
+        const bool dead = square > 0 && dx * dx < square;
+        cleared = cleared && life.alive(x, y) == !dead && life.kind(x, y) == (x + 3 * y) % 5;
+      }
+
+    Life soup;
+    LifeLight light;
+    soup.reset(w, h, true, false);
+    light.reset(w, h, 0.95f);
+    Rng rng(uint32_t(radius * 16) + 1);
+    soup.soup(rng, 0, 0, w, h, 30);
+    for (int n = 0; n < 5; n++) {
+      soup.step();
+      light.tick(soup);
+    }
+    const std::vector<uint8_t> before(light.light(), light.light() + w * h);
+    light.ring(radius);
+    const float inner = radius - 2.5f > 0 ? radius - 2.5f : 0, outer = radius + 2.5f;
+    for (int y = 0; y < h; y++)
+      for (int x = 0; x < w; x++) {
+        const float dx = float(x) - cx, dy = float(y) - cy, square = dx * dx + dy * dy;
+        int expected = before[size_t(y * w + x)];
+        if (outer * outer - dy * dy > 0 && !(square >= outer * outer || square < inner * inner)) {
+          const int v = int(250 - std::fabs(std::sqrt(square) - radius) * 50);
+          if (v > expected)
+            expected = v;
+        }
+        ringed = ringed && light.light()[y * w + x] == expected;
+      }
+  }
+  check(cleared, what + ": the disc cleared, cell by cell");
+  check(ringed, what + ": the ring of light, cell by cell");
+}
+
 }  // namespace
 
 int main() {
@@ -191,6 +246,9 @@ int main() {
   light();
   halos(48, 32);
   halos(35, 25);
+  halos(192, 64);
+  for (const auto &size : {std::pair<int, int>{48, 32}, {35, 25}, {192, 64}, {96, 64}, {36, 25}, {35, 24}})
+    sweeps(size.first, size.second);
   std::printf("life: %d failure(s)\n", failures);
   return failures ? 1 : 0;
 }
