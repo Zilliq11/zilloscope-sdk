@@ -28,7 +28,8 @@ can have its own `CLAUDE.md` (Megazillo has one).
 
 - **No `CLAUDE.local.md` at the root: `/setup` has not been run on this machine.** Say so at the start of the
   session, in the user's language, and suggest running `/setup` before any other work. If the user declines, carry on
-  and do not ask again in the session.
+  and do not ask again in the session. Not in a git worktree (its `.git` is a file): `CLAUDE.local.md` is out of git,
+  look for it in the main checkout.
 - `/setup`: a survey of the machine, a few questions, then `.env`, a managed block in `CLAUDE.local.md` and the skills
   usable here, produced from `.claude/setup/templates/` (out of git). `/setup check` when a skill fails on the
   machine; `/setup` again after a `git pull` that changes a template.
@@ -37,10 +38,12 @@ can have its own `CLAUDE.md` (Megazillo has one).
 
 - **Update `main` from the original repository before any change.** When `origin` is a fork (a remote `upstream` points
   to the original), before the first modification of the session: `git fetch upstream`, then bring `main` up to date by
-  fast-forward only (`git switch main && git merge --ff-only upstream/main`), and the working branch from it. The same
-  for `zilloscope-docs` before changing it.
-- With uncommitted changes, or if the fast-forward is refused (`main` has commits of its own): stop and say so; never
-  reset nor force `main`.
+  fast-forward only (`git switch main && git merge --ff-only upstream/main`). A new working branch starts from it; an
+  existing one is never rebased nor force-pushed without asking (a pull request may be open on it). The same for
+  `zilloscope-docs` before changing it.
+- With uncommitted changes (work in progress): leave `main` and the files as they are, say so, and ask whether to carry
+  on without the update.
+- If the fast-forward is refused (`main` has commits of its own): stop and say so; never reset nor force `main`.
 
 ## Rules of the core
 
