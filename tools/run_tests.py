@@ -58,6 +58,8 @@ its war room (every missile leaves from a land and falls on another one, in time
 cuts and white at the blast; a frame drawn alone the same as the one played, in each style);
 its ducks (every pose and every costume has room in its picture, every option is seen, a frame drawn alone the same as
 the one played, in each style);
+its llamas (every visit within its time, no llama that jumps from a step to the next, the baby's three laps around its
+mother, a frame drawn alone the same as the one played, in each style);
 the core's contracts (tests/contracts_test.cpp: the text of a value by a format,
 tests/format/vectors.txt), natively and built to WebAssembly in build/wasm/ (Emscripten, run by Node); the pixel witnesses and the late mirror of each project (--record-witness rewrites the
 witnesses after a deliberate change). Then the add-on's Rust tests (cargo test in addon/: the relay, its web channel

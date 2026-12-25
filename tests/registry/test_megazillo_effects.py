@@ -320,5 +320,23 @@ class Ducks(unittest.TestCase):
         self.assertEqual(sorted(self.ducks.sources), sorted(path.name for path in EFFECTS.glob("ducks*")))
 
 
+class Llamas(unittest.TestCase):
+    def setUp(self):
+        self.llamas = registry.get(registry.KIND_EFFECT, "llamas")
+
+    def test_options(self):
+        self.assertEqual(self.llamas.schema({}), {})
+        self.assertEqual(self.llamas.schema({"speed": 2}), {"speed": 2})
+        for style in ("pixel", "wool", "weaving"):
+            with self.subTest(style=style):
+                self.assertEqual(self.llamas.schema({"style": style}), {"style": style})
+        for wrong in ({"count": 1}, {"style": "tour"}):
+            with self.subTest(wrong=wrong), self.assertRaises(cv.Invalid):
+                self.llamas.schema(wrong)
+
+    def test_sources(self):
+        self.assertEqual(sorted(self.llamas.sources), sorted(path.name for path in EFFECTS.glob("llamas*")))
+
+
 if __name__ == "__main__":
     unittest.main()
