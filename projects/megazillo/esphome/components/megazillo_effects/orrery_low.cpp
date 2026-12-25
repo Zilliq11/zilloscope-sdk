@@ -24,7 +24,9 @@ constexpr int kInside = 9, kOutside = 7;                   // pixels that the ai
 constexpr int kEarthSouth = 10, kSouth = 40;               // the Earth is seen from the north, the others from above
 constexpr int kEarthFirst = 18, kFirst = 74;               // the first parallel of their maps, of 256
 constexpr float kFade = 12;                                // steps from black and to black
-constexpr float kPaintFrom = 40, kPaintFor = 300;          // the steps of a world that paint the next one
+// The steps of a world that paint the next one: its second half, when the Sun has left and night falls, and a frame
+// costs less than at sunrise.
+constexpr float kPaintFrom = 200, kPaintFor = 200;
 constexpr int kMostClouds = 63;
 
 int first_of(Body body) { return body == EARTH ? kEarthFirst : kFirst; }
@@ -312,13 +314,18 @@ template<bool kClouds> void LowOrbit::draw_globe_(Pen &pen, const Moment &now) c
         // Two points of the clouds wide, sliding over them; their shadow is a little further
         const uint8_t *sky = clouds_.data() + ((row + 128) >> 8) * Painter::kWide;
         const uint32_t w = sight->lon + now.wind, h = w >> 3 & 15, at = w >> 7;
-        cloud = ((sky[at & kLast] >> 2) * (16 - h) + (sky[(at + 1) & kLast] >> 2) * 16 +
-                 (sky[(at + 2) & kLast] >> 2) * h) * 256 / (32 * kMostClouds);
-        const uint32_t shade = 256 - (sky[(at + uint32_t(now.side * 3)) & kLast] >> 2) * 90 / kMostClouds;
-        const uint32_t clear = (256 - cloud) * shade >> 8, white = cloud * 255 >> 8;
-        red = (red * clear >> 8) + white;
-        green = (green * clear >> 8) + white;
-        blue = (blue * clear >> 8) + white;
+        const uint32_t first = sky[at & kLast], second = sky[(at + 1) & kLast], third = sky[(at + 2) & kLast];
+        const uint32_t shadow = sky[(at + uint32_t(now.side * 3)) & kLast];
+        // Most of the Earth is under a clear sky, without the shadow of a cloud: the ground stays as it is there (what
+        // follows would leave it so), and the sums are kept for where there are clouds
+        if (__builtin_expect(((first | second | third | shadow) >> 2) != 0, 0)) {
+          cloud = ((first >> 2) * (16 - h) + (second >> 2) * 16 + (third >> 2) * h) * 256 / (32 * kMostClouds);
+          const uint32_t shade = 256 - (shadow >> 2) * 90 / kMostClouds;
+          const uint32_t clear = (256 - cloud) * shade >> 8, white = cloud * 255 >> 8;
+          red = (red * clear >> 8) + white;
+          green = (green * clear >> 8) + white;
+          blue = (blue * clear >> 8) + white;
+        }
         // The Sun on the sea
         if (above[left] < 64 && cloud < 100) {
           const int mirror = (2 * day * sight->height >> 8) - glint - 205;  // over 0.8, in 256ths
