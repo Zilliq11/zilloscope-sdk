@@ -30,6 +30,8 @@ constexpr int kMargin = 16, kColumns = kWidth / 2, kRows = kHeight / 2;
 constexpr int kBoardWidth = kColumns + 2 * kMargin, kBoardHeight = kRows + 2 * kMargin;
 
 constexpr int kTribes = 5;
+constexpr uint32_t kHalo = 61;  // of 256: what the halo adds to the level of the colonies
+constexpr uint32_t kPair = 0x00FF00FF;  // two of four bytes, each with room for 16 bits
 constexpr Rgb kColors[kTribes] = {Rgb(255, 30, 90), Rgb(0, 190, 255), Rgb(255, 165, 0), Rgb(140, 60, 255),
                                   Rgb(30, 230, 110)};
 
@@ -63,19 +65,27 @@ void LifeEffect::start(Canvas &, Rng &rng) {
   for (int i = 0; i < 256; i++) {
     const float v = float(i) / 255;
     const bool living = i > 102;
-    bright_[i] = uint16_t((living ? 512 : 0) + 512 * std::min(1.0f, v * v * 1.9f));
-    dim_[i] = uint16_t(living ? 0 : 358 * v);
-    white_[i] = uint16_t(v > 0.66f ? (v - 0.66f) * 1741 : 0);
-    soil_[i] = uint16_t(v > 0.6f ? 51 : v > 0.3f ? 26 : 0);  // two flat tones: held for long, or lately lost
-    tint_[i] = uint16_t(v * 67);
+    ByLight &light = by_light_[i];
+    ByLand &land = by_land_[i];
+    light.bright = uint16_t((living ? 512 : 0) + 512 * std::min(1.0f, v * v * 1.9f));
+    light.dim = uint16_t(living ? 0 : 358 * v);
+    light.white = uint16_t(v > 0.66f ? (v - 0.66f) * 1741 : 0);
+    light.soil = living ? 0 : 0xFFFF;
+    land.soil = uint16_t(v > 0.6f ? 51 : v > 0.3f ? 26 : 0);  // two flat tones: held for long, or lately lost
+    land.tint = uint16_t(v * 67);
     land_wear_[i] = uint8_t(float(i) * 0.976f);
     land_fade_[i] = uint8_t(float(i) * 0.93f);
-    const int level = tint_[i] + std::max(dim_[0], soil_[i]);
-    for (int t = 0; t < kTribes; t++) {
-      ground_[t][i][0] = uint8_t(kColors[t].r * level >> 10);
-      ground_[t][i][1] = uint8_t(kColors[t].g * level >> 10);
-      ground_[t][i][2] = uint8_t(kColors[t].b * level >> 10);
-    }
+  }
+  for (int i = 0; i < 256; i++)
+    land_fade2_[i] = land_fade_[land_fade_[i]];
+  for (int i = 0; i < 256; i++)
+    land_level_[i] = uint8_t(by_land_[i].tint + std::max(by_light_[0].dim, by_land_[i].soil));
+  // A cell without light draws its land and the halo: a level under 256, hence no white and no ceiling
+  for (int t = 0; t < kTribes; t++) {
+    tone_[t][0] = kColors[t].r, tone_[t][1] = kColors[t].g, tone_[t][2] = kColors[t].b;
+    for (uint32_t level = 0; level < 256; level++)
+      dark_[t * 256 + level] = (kColors[t].r * level >> 10) | (kColors[t].g * level >> 10) << 8 |
+                               (kColors[t].b * level >> 10) << 16;
   }
 }
 
@@ -96,6 +106,7 @@ void LifeEffect::begin_colonies_() {
   life_.reset(kWidth, kHeight, true, true);
   light_.reset(kWidth, kHeight, 0.9f);
   std::fill(land_.begin(), land_.end(), 0);
+  land_fades_ = 0;
   Rng rng = rng_of(seed_, chapter_);
   const int first = int(rng.below(kTribes));
   for (int b = 0; b < 10; b++) {
@@ -201,20 +212,35 @@ void LifeEffect::visit_machines_() {
 }
 
 // The land a colony lives on takes its colour, and loses it slowly once deserted.
-void LifeEffect::tick_land_(bool fading) {
+void LifeEffect::tick_land_() {
   const uint8_t *cells = life_.cells();
   const bool wear = step_ % 4 == 0;
   uint8_t *land = land_.data();
-  const uint8_t *worn = fading ? land_fade_ : land_wear_;
   for (int i = 0; i < kWidth * kHeight; i += 4) {
-    const bool living = !fading && (load4(cells + i) & 0x01010101);
-    if (!living && (!(wear || fading) || !load4(land + i)))
+    const bool living = load4(cells + i) & 0x01010101;
+    if (!living && (!wear || !load4(land + i)))
       continue;
     for (int k = i; k < i + 4; k++) {
       if (living && (cells[k] & 1))
         land[k] = uint8_t(std::min(255, land[k] + 31));
-      else if (wear || fading)
-        land[k] = worn[land[k]];
+      else if (wear)
+        land[k] = land_wear_[land[k]];
+    }
+  }
+}
+
+// At the end of a scene the land goes out, whatever lives on it: the steps of a frame are counted, then done here at
+// once, two by two with a table of two steps.
+void LifeEffect::fade_land_() {
+  while (land_fades_ > 0) {
+    const uint8_t *faded = land_fades_ >= 2 ? land_fade2_ : land_fade_;
+    land_fades_ -= land_fades_ >= 2 ? 2 : 1;
+    uint8_t *land = land_.data();
+    for (int i = 0; i < kWidth * kHeight; i += 4) {
+      if (!load4(land + i))
+        continue;
+      for (int k = i; k < i + 4; k++)
+        land[k] = faded[land[k]];
     }
   }
 }
@@ -238,40 +264,85 @@ void LifeEffect::tick_() {
   light_.tick(life_, sweeping);
   if (sweeping)
     light_.ring(radius);
-  if (style_ == Style::COLONIES)
-    tick_land_(sweeping);
+  if (style_ == Style::COLONIES) {
+    if (sweeping)
+      land_fades_++;
+    else
+      tick_land_();
+  }
+}
+
+// The drawing of the colonies is cut into short functions that are not inlined: each then keeps what it needs in the
+// chip's registers, and what a group of cells does not need is not worked out for it. They take the cells four at a
+// time, as words (little-endian: the first cell is the lowest byte).
+
+// A cell: with light, the colour of its colony at the level that its light, its land and the halo give, and white on
+// a flash; without light, its land and the halo, from the table.
+inline __attribute__((always_inline)) void LifeEffect::draw_cell_(uint8_t *out, uint32_t tribe, uint32_t light,
+                                                                 uint32_t land, uint32_t glow) const {
+  if (!light) {
+    const uint32_t c = dark_[tribe * 256 + land_level_[land] + glow];
+    out[0] = uint8_t(c), out[1] = uint8_t(c >> 8), out[2] = uint8_t(c >> 16);
+    return;
+  }
+  const ByLight &lit = by_light_[light];
+  const ByLand &soil = by_land_[land];
+  const int level = lit.bright + soil.tint + int(glow) + std::max<int>(lit.dim, soil.soil & lit.soil);
+  const uint32_t *c = tone_[tribe];
+  const int r = int(c[0]), g = int(c[1]), b = int(c[2]), white = lit.white;
+  if (!white) {
+    out[0] = uint8_t(std::min(255, r * level >> 10));
+    out[1] = uint8_t(std::min(255, g * level >> 10));
+    out[2] = uint8_t(std::min(255, b * level >> 10));
+  } else {
+    out[0] = uint8_t(std::min(255, (r * level + (255 - r) * white) >> 10));
+    out[1] = uint8_t(std::min(255, (g * level + (255 - g) * white) >> 10));
+    out[2] = uint8_t(std::min(255, (b * level + (255 - b) * white) >> 10));
+  }
+}
+
+// Four cells of which one at least has light. What the halo adds is worked out for two cells at once.
+__attribute__((noinline)) void LifeEffect::draw_lit_(uint8_t *out, uint32_t kinds, uint32_t lights, uint32_t lands,
+                                                     uint32_t halos) const {
+  const uint32_t even = (halos & kPair) * kHalo >> 8, odd = (halos >> 8 & kPair) * kHalo >> 8;
+  draw_cell_(out, kinds >> 4 & 15, lights & 255, lands & 255, even & 255);
+  draw_cell_(out + 3, kinds >> 12 & 15, lights >> 8 & 255, lands >> 8 & 255, odd & 255);
+  draw_cell_(out + 6, kinds >> 20 & 15, lights >> 16 & 255, lands >> 16 & 255, even >> 16 & 255);
+  draw_cell_(out + 9, kinds >> 28, lights >> 24, lands >> 24, odd >> 16 & 255);
+}
+
+// Four cells without light, most of those that are drawn: four colours from the table, written as three words.
+__attribute__((noinline)) void LifeEffect::draw_dark_(uint8_t *out, uint32_t kinds, uint32_t lands,
+                                                      uint32_t halos) const {
+  const uint32_t even = (halos & kPair) * kHalo >> 8, odd = (halos >> 8 & kPair) * kHalo >> 8;
+  const uint8_t *level = land_level_;
+  const uint32_t *dark = dark_;
+  const uint32_t c0 = dark[(kinds >> 4 & 15) * 256 + level[lands & 255] + (even & 255)];
+  const uint32_t c1 = dark[(kinds >> 12 & 15) * 256 + level[lands >> 8 & 255] + (odd & 255)];
+  const uint32_t c2 = dark[(kinds >> 20 & 15) * 256 + level[lands >> 16 & 255] + (even >> 16 & 255)];
+  const uint32_t c3 = dark[(kinds >> 28) * 256 + level[lands >> 24] + (odd >> 16 & 255)];
+  fx::store4(out, c0 | c1 << 24), fx::store4(out + 4, c1 >> 8 | c2 << 16), fx::store4(out + 8, c2 >> 16 | c3 << 8);
+}
+
+// A row, four cells at a time: some light, land and halo only, or nothing.
+__attribute__((noinline)) void LifeEffect::draw_row_(uint8_t *out, const uint8_t *cells, const uint8_t *light,
+                                                     const uint8_t *land, const uint8_t *halo) const {
+  for (int x = 0; x < kWidth; x += 4, out += 12) {
+    const uint32_t lights = load4(light + x), halos = load4(halo + x), lands = load4(land + x);
+    if (lights)
+      draw_lit_(out, load4(cells + x), lights, lands, halos);
+    else if (halos | lands)
+      draw_dark_(out, load4(cells + x), lands, halos);
+    else
+      fx::store4(out, 0), fx::store4(out + 4, 0), fx::store4(out + 8, 0);
+  }
 }
 
 void LifeEffect::draw_colonies_(uint8_t *out) {
   const uint8_t *cells = life_.cells(), *light = light_.light(), *land = land_.data();
   light_.begin_halo();
-  for (int y = 0; y < kHeight; y++, cells += kWidth, light += kWidth, land += kWidth) {
-    const uint8_t *halo = light_.halo(y);
-    for (int x = 0; x < kWidth; x += 4) {
-      const uint32_t glow = load4(light + x) | load4(halo + x);
-      if (!(glow | load4(land + x))) {
-        fx::store4(out, 0), fx::store4(out + 4, 0), fx::store4(out + 8, 0);
-        out += 12;
-        continue;
-      }
-      for (int i = x; i < x + 4; i++, out += 3) {
-        const int v = light[i], ground = land[i], tribe = cells[i] >> 4;
-        if (!glow) {
-          const uint8_t *c = ground_[tribe][ground];
-          out[0] = c[0], out[1] = c[1], out[2] = c[2];
-          continue;
-        }
-        const Rgb &c = kColors[tribe];
-        int level = bright_[v] + tint_[ground] + (halo[i] * 61 >> 8);
-        if (v <= 102)
-          level += std::max(dim_[v], soil_[ground]);
-        const int white = white_[v];
-        out[0] = uint8_t(std::min(255, (c.r * level + (255 - c.r) * white) >> 10));
-        out[1] = uint8_t(std::min(255, (c.g * level + (255 - c.g) * white) >> 10));
-        out[2] = uint8_t(std::min(255, (c.b * level + (255 - c.b) * white) >> 10));
-      }
-    }
-  }
+  for (int y = 0; y < kHeight; y++, cells += kWidth, light += kWidth, land += kWidth, out += kWidth * 3)
+    draw_row_(out, cells, light, land, light_.halo(y));
 }
 
 void LifeEffect::draw_mandala_(uint8_t *out) {
@@ -324,6 +395,7 @@ void LifeEffect::render(Canvas &canvas, uint64_t elapsed_ms, uint32_t, Rng &) {
     begin_(chapter);
   while (step_ < at)  // two steps, or the chapter so far for a mirror that joins
     tick_();
+  fade_land_();
   if (style_ == Style::MACHINES)
     draw_machines_(canvas.data());
   else if (style_ == Style::MANDALA)
