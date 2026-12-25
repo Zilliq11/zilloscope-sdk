@@ -20,3 +20,6 @@ zilloscope:
 # The effects that the display does not have; one that is taken out of megazillo.yaml comes here.
 zilloscope_effects:
   - sweep: { name: sweep }  # a bar of light, the example of the developer guide
+  # The heaviest world of the low orbit, on its own: in the tour it shows 14 s out of 140, and a run of 70 s that does
+  # not start on it never sees it.
+  - orrery: { name: orrery_orbit_earth, style: orbit, planet: earth }
