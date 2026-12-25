@@ -56,33 +56,36 @@ below):
 
 The fire's max is its first frame: a stepped simulation that replays its last seconds when it starts.
 
-The 27 types added in December 2026 (and warp's `ludicrous`), **in the display's loop**, measured on 2026-12-24: the
-average over the whole run, the worst average of a 10 s window for the last ones measured, and the longest render, their
+The 28 types added in December 2026 (and warp's `ludicrous`), **in the display's loop**, measured on 2026-12-24 (the
+`ducks` on 2026-12-25): the average over the whole run, the worst average of a 10 s window for the last ones measured, and the longest render, their
 first 10 s left out (they hold the first frame, which builds the tables). No step late there.
 
 | Effect | avg | worst 10 s | max |  | Effect | avg | worst 10 s | max |
 |---|---|---|---|---|---|---|---|---|
-| orrery (low orbit, the Earth) | 12.2 ms | 12.4 ms | 14.5 ms |  | war_room | 4.7 ms | 7.3 ms | 10.8 ms |
-| koi (night, summer) | 11.4 ms | 12.1 ms | 15.4 ms |  | artillery | 4.5 ms |  | 6.8 ms |
-| getaway (night) | 11.2 ms | 11.8 ms | 14.2 ms |  | fretboard | 4.3 ms | 5.4 ms | 7.0 ms |
-| getaway (night, zoom 0.5) | 10.7 ms | 11.5 ms | 13.9 ms |  | crossing | 4.2 ms |  | 5.4 ms |
-| koi | 10.3 ms | 11.4 ms | 13.1 ms |  | shooter (shadows) | 4.1 ms |  | 6.7 ms |
-| getaway (dynamic, a day) | 10.2 ms | 12.0 ms | 14.6 ms |  | lightbikes | 3.9 ms |  | 5.4 ms |
-| speedster (pipe) | 9.2 ms |  | 13.4 ms |  | racer | 3.1 to 3.8 ms |  | 5.2 ms |
-| orrery (low orbit) | 8.8 ms | 9.6 ms | 12.5 ms |  | war_room (cinema) | 3.8 ms | 6.2 ms | 8.2 ms |
-| lightbikes (arena) | 8.2 ms |  | 11.8 ms |  | warp (ludicrous) | 3.7 ms |  | 9.1 ms |
+| orrery (low orbit, the Earth) | 12.2 ms | 12.4 ms | 14.5 ms |  | demons | 5.0 ms |  | 6.9 ms |
+| koi (night, summer) | 11.4 ms | 12.1 ms | 15.4 ms |  | muncher | 4.9 ms |  | 6.3 ms |
+| getaway (night) | 11.2 ms | 11.8 ms | 14.2 ms |  | war_room | 4.7 ms | 7.3 ms | 10.8 ms |
+| getaway (night, zoom 0.5) | 10.7 ms | 11.5 ms | 13.9 ms |  | artillery | 4.5 ms |  | 6.8 ms |
+| koi | 10.3 ms | 11.4 ms | 13.1 ms |  | fretboard | 4.3 ms | 5.4 ms | 7.0 ms |
+| getaway (dynamic, a day) | 10.2 ms | 12.0 ms | 14.6 ms |  | crossing | 4.2 ms |  | 5.4 ms |
+| speedster (pipe) | 9.2 ms |  | 13.4 ms |  | shooter (shadows) | 4.1 ms |  | 6.7 ms |
+| ducks (squadron) | 9.2 ms | 10.2 ms | 16.7 ms |  | lightbikes | 3.9 ms |  | 5.4 ms |
+| orrery (low orbit) | 8.8 ms | 9.6 ms | 12.5 ms |  | racer | 3.1 to 3.8 ms |  | 5.2 ms |
+| lightbikes (arena) | 8.2 ms |  | 11.8 ms |  | war_room (cinema) | 3.8 ms | 6.2 ms | 8.2 ms |
+| ducks (popart) | 7.6 ms | 8.9 ms | 21.7 ms |  | warp (ludicrous) | 3.7 ms |  | 9.1 ms |
 | getaway | 7.2 ms | 7.9 ms | 10.6 ms |  | blocks | 3.6 ms |  | 6.9 ms |
 | tiny_racers | 7.0 ms |  | 12.4 ms |  | speedster (course) | 3.5 ms |  | 5.5 ms |
 | storm | 6.7 ms | 7.4 ms | 9.8 ms |  | marble_run | 2.2 to 3.4 ms |  | 4.0 ms |
 | lightbikes (behind) | 6.7 ms |  | 9.3 ms |  | fireworks | 2.9 to 3.4 ms |  | 5.9 ms |
 | bombers (dark) | 6.6 ms |  | 10.2 ms |  | fretboard (horizontal) | 3.4 ms | 4.6 ms | 6.2 ms |
-| orrery | 6.3 ms | 7.7 ms | 12.6 ms |  | gold_runner | 2.7 to 3.3 ms |  | 4.6 ms |
-| war_room (archive) | 6.2 ms | 8.2 ms | 9.7 ms |  | vu_meter | 2.7 to 3.2 ms | 3.4 ms | 4.5 ms |
-| demo (PC) | 5.8 ms | 11.7 ms (the first 10 s) | 9.5 ms |  | rescue | 2.9 ms | 4.6 ms | 6.1 ms |
-| train | 4.7 to 5.7 ms |  | 6.5 ms |  | demo | 2.6 ms | 3.8 ms | 5.7 ms |
-| dungeon | 5.3 ms |  | 6.5 ms |  | shooter | 2.4 ms |  | 4.6 ms |
-| demons | 5.0 ms |  | 6.9 ms |  | screensavers | 2.2 ms |  | 3.2 ms |
-| muncher | 4.9 ms |  | 6.3 ms |  | bombers | 1.8 ms |  | 4.5 ms |
+| ducks (bath) | 6.5 ms | 7.7 ms | 19.5 ms |  | gold_runner | 2.7 to 3.3 ms |  | 4.6 ms |
+| ducks (dance) | 6.4 ms | 7.4 ms | 18.4 ms |  | vu_meter | 2.7 to 3.2 ms | 3.4 ms | 4.5 ms |
+| orrery | 6.3 ms | 7.7 ms | 12.6 ms |  | rescue | 2.9 ms | 4.6 ms | 6.1 ms |
+| war_room (archive) | 6.2 ms | 8.2 ms | 9.7 ms |  | demo | 2.6 ms | 3.8 ms | 5.7 ms |
+| ducks | 6.0 ms | 6.4 ms | 17.7 ms |  | shooter | 2.4 ms |  | 4.6 ms |
+| demo (PC) | 5.8 ms | 11.7 ms (the first 10 s) | 9.5 ms |  | screensavers | 2.2 ms |  | 3.2 ms |
+| train | 4.7 to 5.7 ms |  | 6.5 ms |  | bombers | 1.8 ms |  | 4.5 ms |
+| dungeon | 5.3 ms |  | 6.5 ms |  |  |  |  |  |
 
 `koi` and `orrery` were over the budget at first: a summer night of the pond took 14.5 ms and missed 50 steps out of
 2 683; one stop of the journey, Mercury with the Sun filling most of the display behind it, took 14.8 ms over 10 s and
@@ -296,7 +299,8 @@ In order of what to try first. Most keep the pixels identical (an optimisation o
      same, and a picture that is a function of the pose alone needs nothing from the frames before;
    - *no two poses in the same step*: dancers on the beat all change at once. Each is a step or two behind the one
      before it, which nobody sees: the 99th centile of a frame went from 438 to 235 us on the PC, the same average
-     (the portraits, 440 to 250). Not measured on the device yet;
+     (the portraits, 440 to 250). On the device, 6.0 to 9.2 ms on average according to the style, and the frames that
+     bake are the longest, 17 to 22 ms: over the budget for a frame on its own, but no step late in 90 s of each;
    - *what never changes* (clouds) is baked in `start()`.
 
 ### Worked example: Megazillo's lava lamp
