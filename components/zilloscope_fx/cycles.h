@@ -25,8 +25,12 @@ inline uint32_t hash_xy(uint32_t x, uint32_t y) {
   return h ^ (h >> 16);
 }
 
-// A draw in [0, 1) from the seed and two numbers (a particle, what is drawn for it).
-inline float unit(uint32_t seed, uint32_t a, uint32_t b) { return float(hash32(seed, a, b) >> 8) / 16777216.0f; }
+// A hash as a number in [0, 1), exact in a float.
+inline float unit_of(uint32_t hash) { return float(hash >> 8) / 16777216.0f; }
+// A draw in [0, 1) from the seed and up to three numbers (a particle, what is drawn for it).
+inline float unit(uint32_t seed, uint32_t a, uint32_t b = 0, uint32_t c = 0) { return unit_of(hash32(seed, a, b, c)); }
+// The one of a place, without a seed.
+inline float unit_xy(int x, int y) { return unit_of(hash_xy(uint32_t(x), uint32_t(y))); }
 
 // A generator for the draws of one particle in one cycle (or of one step).
 inline Rng rng_of(uint32_t seed, uint32_t a, uint32_t b = 0, uint32_t c = 0) {

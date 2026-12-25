@@ -410,6 +410,17 @@ void test_fx_helpers() {
   check(fx::wrapf(-1.0f, 10.0f) == 9.0f && fx::wrapf(10.0f, 10.0f) == 0.0f && fx::wrapf(3.5f, 10.0f) == 3.5f,
         "fx: wrapf below, at and within the loop");
   check(fx::units(0.0f) == 0 && fx::units(3.14159265f) == 128, "fx: units, half a turn");
+  check(fx::cowave(0) == 1.0f && fx::cowave(-64) == 0.0f && fx::cowave(10.25f) == fx::wave(74.25f), "fx: cowave, the cosine");
+  check(fx::clamp01(-0.5f) == 0.0f && fx::clamp01(0.25f) == 0.25f && fx::clamp01(7.0f) == 1.0f, "fx: clamp01");
+  check(fx::lerp(10, 20, 0) == 10.0f && fx::lerp(10, 20, 0.25f) == 12.5f && fx::lerp(10, 20, 2) == 30.0f, "fx: lerp, and beyond");
+  Rng rng(11);
+  bool same = fx::sqrt(0.0f) == 0.0f && fx::sqrt(144.0f) == 12.0f && fx::divide(1, 4) == 0.25f;
+  for (int i = 0; i < 20000; i++) {
+    const float a = fx::rangef(rng, 0, 5000);
+    const float b = fx::rangef(rng, -90, 90);
+    same &= fx::sqrt(a) == std::sqrt(a) && (b == 0 || fx::divide(a, b) == a / b);
+  }
+  check(same, "fx: sqrt and divide, the floats of std::sqrt and of the division");
   const fx::Pace normal(Params{}), slow(Params{{"speed", "0.25"}}), none(Params{{"speed", "0"}}),
       weather(Params{}, "speed", 2.0f), fast(Params{{"speed", "4"}});
   const uint64_t days35 = uint64_t(35) * 24 * 3600 * 1000;
@@ -688,6 +699,11 @@ void test_fx_shared() {
   check(fx::hash_xy(0, 0) == 0x0u && fx::hash_xy(1, 0) == 0x821471d6u && fx::hash_xy(0, 1) == 0xc4ada425u &&
             fx::hash_xy(191, 63) == 0x99938c3au && fx::hash_xy(uint32_t(-1), uint32_t(-1)) == 0x2b94bbf1u,
         "hash_xy: the reference values");
+  check(fx::unit_of(0) == 0.0f && fx::unit_of(0xffffffffu) == 16777215.0f / 16777216.0f && fx::unit_of(0x80000000u) == 0.5f,
+        "unit_of: from 0 to just under 1");
+  check(fx::unit(7, 3, 5) == fx::unit_of(fx::hash32(7, 3, 5)) && fx::unit(7, 3, 5, 9) == fx::unit_of(fx::hash32(7, 3, 5, 9)) &&
+            fx::unit(7, 3, 5) != fx::unit(7, 3, 5, 9) && fx::unit_xy(-1, 63) == fx::unit_of(fx::hash_xy(uint32_t(-1), 63)),
+        "unit, unit_xy: the hash of a draw, of a place");
 }
 
 // The smooth noise of the kit (fx/noise.h): a row at once and the cursor give the same floats, the noise stays between

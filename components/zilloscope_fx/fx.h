@@ -29,6 +29,48 @@ inline float floor(float v) {
   return t == v ? v : t > v ? t - 1 : t;
 }
 
+// std::sqrt (of 0 or more) and a / b without their library calls, for the inner loops: the same float for every input.
+// The FPU of the ESP32 and of the ESP32-S3 has no instruction for them, but the steps of a sequence that ends exactly
+// rounded (Xtensa ISA). The compiler leaves it behind a call (sqrtf, __divsf3), and no float register is kept across a
+// call: all that a loop holds in them goes to the stack and back.
+#if defined(__XTENSA__) && !defined(__XTENSA_SOFT_FLOAT__)
+inline float sqrt(float v) {
+  float root, a, b, c, d, e, f;
+  asm("sqrt0.s %[a], %[v]\n const.s %[b], 0\n maddn.s %[b], %[a], %[a]\n nexp01.s %[c], %[v]\n"
+      "const.s %[root], 3\n addexp.s %[c], %[root]\n maddn.s %[root], %[b], %[c]\n nexp01.s %[b], %[v]\n"
+      "neg.s %[d], %[b]\n maddn.s %[a], %[root], %[a]\n const.s %[root], 0\n const.s %[e], 0\n"
+      "const.s %[f], 0\n maddn.s %[root], %[d], %[a]\n maddn.s %[e], %[a], %[c]\n const.s %[c], 3\n"
+      "maddn.s %[f], %[c], %[a]\n maddn.s %[b], %[root], %[root]\n maddn.s %[c], %[e], %[a]\n neg.s %[a], %[f]\n"
+      "maddn.s %[root], %[b], %[a]\n maddn.s %[f], %[c], %[f]\n mksadj.s %[a], %[v]\n nexp01.s %[v], %[v]\n"
+      "maddn.s %[v], %[root], %[root]\n neg.s %[b], %[f]\n addexpm.s %[root], %[a]\n addexp.s %[b], %[a]\n"
+      "divn.s %[root], %[v], %[b]"
+      : [root] "=&f"(root), [v] "+f"(v), [a] "=&f"(a), [b] "=&f"(b), [c] "=&f"(c), [d] "=&f"(d), [e] "=&f"(e),
+        [f] "=&f"(f));
+  return root;
+}
+inline float divide(float n, float by) {
+  float ratio, a, b, c, d, e, f;
+  asm("div0.s %[a], %[by]\n nexp01.s %[b], %[by]\n const.s %[c], 1\n maddn.s %[c], %[b], %[a]\n"
+      "mov.s %[d], %[a]\n mov.s %[e], %[by]\n nexp01.s %[by], %[n]\n maddn.s %[d], %[c], %[d]\n"
+      "const.s %[c], 1\n const.s %[ratio], 0\n neg.s %[f], %[by]\n maddn.s %[c], %[b], %[d]\n"
+      "maddn.s %[ratio], %[f], %[a]\n mkdadj.s %[e], %[n]\n maddn.s %[d], %[c], %[d]\n maddn.s %[f], %[b], %[ratio]\n"
+      "const.s %[a], 1\n maddn.s %[a], %[b], %[d]\n maddn.s %[ratio], %[f], %[d]\n neg.s %[by], %[by]\n"
+      "maddn.s %[d], %[a], %[d]\n maddn.s %[by], %[b], %[ratio]\n addexpm.s %[ratio], %[e]\n addexp.s %[d], %[e]\n"
+      "divn.s %[ratio], %[by], %[d]"
+      : [ratio] "=&f"(ratio), [by] "+f"(by), [a] "=&f"(a), [b] "=&f"(b), [c] "=&f"(c), [d] "=&f"(d), [e] "=&f"(e),
+        [f] "=&f"(f)
+      : [n] "f"(n));
+  return ratio;
+}
+#else
+inline float sqrt(float v) { return std::sqrt(v); }
+inline float divide(float n, float by) { return n / by; }
+#endif
+
+inline float clamp01(float v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+// From a (t = 0) to b (t = 1), and beyond.
+inline float lerp(float a, float b, float t) { return a + (b - a) * t; }
+
 // 256 steps per turn, as isin()/icos() of the lab.
 extern const float kSineTable[256];
 inline float isin(int a) { return kSineTable[a & 255]; }
@@ -40,6 +82,7 @@ inline float wave(float a) {
   const int i = int(a0);
   return isin(i) + (isin(i + 1) - isin(i)) * (a - a0);
 }
+inline float cowave(float a) { return wave(a + 64); }  // the cosine
 // Sine and cosine of a fraction of a turn, phase / period (phase taken modulo period), interpolated linearly between
 // the 256 steps of the table (error under 1e-4). Unlike std::sin, the same float on the device and in WebAssembly;
 // and exact however long a time phase grows, where a float of milliseconds (now_ms / 1500.0f) loses its fraction.

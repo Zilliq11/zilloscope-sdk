@@ -177,7 +177,7 @@ template<int W, int H> class Pen {
       const float dy = float(y) - cy, square = r * r - dy * dy;
       if (square < 0)
         continue;
-      const float half = std::sqrt(square);
+      const float half = fx::sqrt(square);
       const int left = std::max(0, pen::ceil(cx - half)), right = std::min(kWidth - 1, pen::floor(cx + half));
       if (left <= right)
         draw(y, left, right);
@@ -200,7 +200,7 @@ template<int W, int H> class Pen {
       const int dy = y * 16 - y16, square = reach - dy * dy;
       if (square <= 0)
         continue;
-      const int half = int(std::sqrt(float(square)));
+      const int half = int(fx::sqrt(float(square)));
       const int left = std::max(0, (x16 - half + 15) >> 4), right = std::min(kWidth - 1, (x16 + half) >> 4);
       int dx = left * 16 - x16, q = dx * dx + dy * dy;
       uint8_t *p = pixels_ + (y * kWidth + left) * 3;
@@ -225,7 +225,7 @@ template<int W, int H> class Pen {
       uint8_t *q = pixels_ + (y * kWidth + left) * 3;
       for (int x = left; x <= right; x++, q += 3) {
         const float dx = float(x) - cx;
-        const int part = int((wide - std::fabs(std::sqrt(dx * dx + dy * dy) - r)) * slope);
+        const int part = int((wide - std::fabs(fx::sqrt(dx * dx + dy * dy) - r)) * slope);
         if (part > 0)
           light(q, c, part);
       }
@@ -236,7 +236,7 @@ template<int W, int H> class Pen {
         shine(y, left, right, dy);
         return;
       }
-      const float hole = std::sqrt(square);  // dark in the middle
+      const float hole = fx::sqrt(square);  // dark in the middle
       shine(y, left, std::min(right, pen::floor(cx - hole)), dy);
       shine(y, std::max(left, pen::ceil(cx + hole)), right, dy);
     });
