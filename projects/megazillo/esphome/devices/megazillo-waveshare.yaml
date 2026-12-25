@@ -30,24 +30,28 @@ esp32:
     type: esp-idf
     components:
       # ESPHome 2026.11.3 pins esp-hub75 0.3.5, whose framebuffers can only live in internal SRAM; 0.4.0 can put
-      # them in PSRAM (8-bit double buffer = 2 x 96 KB). 0.4.2 and later draw whole frames in DMA buffer order
-      # (esp-hub75 #201, from Megazillo's fork): a frame goes to the panels in 13.7 ms instead of 29 at the 16 MHz
-      # HUB75 clock (16.4 at worst; hub75: below; 11.6 ms at 20 MHz), measured on the board on 2026-12-14, which
-      # holds 30 frames a second. ESPHome logs a "version conflict" warning: expected, until ESPHome moves to 0.4.2.
+      # them in PSRAM (double buffer: 2 x 96 KB at 8 bits, 2 x 120 KB at 10). 0.4.2 and later draw whole frames in
+      # DMA buffer order (esp-hub75 #201, from Megazillo's fork): at 8 bits a frame goes to the panels in 13.7 ms
+      # instead of 29 at the 16 MHz HUB75 clock (16.4 at worst; hub75: below; 11.6 ms at 20 MHz), measured on the
+      # board on 2026-12-14, which holds 30 frames a second. ESPHome logs a "version conflict" warning: expected,
+      # until ESPHome moves to a version that has these changes.
       #
-      # TEMPORARY, until the change is merged upstream (esphome-libs/esp-hub75): the driver comes from Megazillo's
-      # fork, branch lsb-oe-weighting: upstream's main of 2026-12-21 (after 0.4.2) plus the option
-      # HUB75_LSB_OE_WEIGHTING (sdkconfig_options below). Once a release has it, take that release again: source
-      # https://github.com/esphome-libs/esp-hub75.git, ref its tag.
+      # TEMPORARY, until the changes are merged upstream (esphome-libs/esp-hub75): the driver comes from Megazillo's
+      # fork, branch trial-weighting-deep: upstream's main of 2026-12-21 (after 0.4.2) plus the option
+      # HUB75_LSB_OE_WEIGHTING (sdkconfig_options below) and the fast whole-frame drawing above 8 bits (without it a
+      # 10-bit frame takes 35 ms to reach the panels instead of 12, measured on the board on 2026-12-24). Once a
+      # release has both changes, take that release again: source https://github.com/esphome-libs/esp-hub75.git, ref
+      # its tag.
       - name: esphome/esp-hub75
         source: https://github.com/docteurzoidberg/esp-hub75.git
         path: components/hub75
-        ref: 6c7311cc96c28b9af4b9ff90c087ab8863d598c7
+        ref: f999651036e8b788893fb21ee468c7519bde1923
     sdkconfig_options:
       CONFIG_HUB75_EXTERNAL_FRAMEBUFFERS: y   # esp-hub75 >= 0.4.0, ESP32-S3 needs octal PSRAM at 80 MHz
-      # The lowest bit planes lit in proportion to their weight, not all for the same time: 174 levels a colour instead
-      # of 33 (from the output signal measured on the board, 2026-12-24), the same refresh rate and output time, white
-      # about 6 % dimmer. Without effect in a driver that does not have the option: TEMPORARY source above.
+      # The lowest bit planes lit in proportion to their weight, not all for the same time: at 8 bits, 174 levels a
+      # colour instead of 33 (from the output signal measured on the board, 2026-12-24), the same refresh rate and
+      # output time, white about 6 % dimmer (11 % at 10 bits, calculated). Without effect in a driver that does not
+      # have the option: TEMPORARY source above.
       CONFIG_HUB75_LSB_OE_WEIGHTING: y
       # Wi-Fi receive buffers for E1.31 bursts: a sender that sends a frame's 73 universes at once (pixel-cast,
       # directly) lost 6 to 12 % of them with 16 and 64 (the defaults with PSRAM), none with 25 (the most on the
@@ -121,10 +125,16 @@ display:
     # 2026-12-09; TOP_LEFT_DOWN_ZIGZAG instead if the bottom row is upright, fed from the top left to the bottom right.
     layout: TOP_RIGHT_DOWN
     double_buffer: true
-    bit_depth: 8
+    # 10 bits, not 8: 236 levels a colour instead of 174 at the display's usual 30 % brightness (210 at its 10 %;
+    # output signal measured on the board, 2026-12-24), 72 refreshes a second instead of 77; the dark trails of the
+    # fireworks are clearly better by eye, 12 bits only a little more (2026-12-25). Of the five heaviest effects only
+    # `life` misses steps at 10 bits (0.4 %; PERFORMANCE.md). Needs the driver's fast drawing above 8 bits (TEMPORARY
+    # source above).
+    bit_depth: 10
     # 16 MHz, not 20: at 20 MHz the DMA reads the PSRAM framebuffers 96 times a second, and an effect that also
     # works the PSRAM hard (plasmas, bubbles) starved it: the LCD peripheral stopped (lcd_start cleared) and the
-    # panels stayed dark until a restart. 16 MHz: 77 refreshes a second, all 26 effects held (2026-12-09).
+    # panels stayed dark until a restart. 16 MHz: 77 refreshes a second at 8 bits, all 26 effects held (2026-12-09);
+    # 72 at 10 bits.
     # 10MHZ next, if it ever comes back.
     clock_speed: 16MHZ
     # No brightness: here: the core sets it (max_brightness x the Home Assistant percentage, 0 when off).

@@ -35,8 +35,8 @@ step; the grid took four times as long on the PC while it went through the pen's
 effect: aim **under 12 ms**, for the margin. The **PSRAM's bandwidth** is the other limit: the DMA reads the
 framebuffers from PSRAM at every refresh, and at a 20 MHz HUB75 clock (96 refreshes a second) an effect that also
 works the PSRAM hard (the plasmas, bubbles) starved it: the LCD peripheral stopped and the panels stayed dark until
-a restart, while the loop ran on and measured nothing wrong. Megazillo runs at 16 MHz (77 refreshes a second, all
-26 effects held); an effect that moves a lot of PSRAM is to be watched on the panels, not only timed. Its effects' computation alone, on the bench (stage 2
+a restart, while the loop ran on and measured nothing wrong. Megazillo runs at 16 MHz (77 refreshes a second at 8 bits
+a colour, 72 at 10; all 26 effects held); an effect that moves a lot of PSRAM is to be watched on the panels, not only timed. Its effects' computation alone, on the bench (stage 2
 below):
 
 | Effect | avg | max |  | Effect | avg | max |
@@ -113,6 +113,27 @@ had not changed, 9.3 with one firmware and 8.7 with the other. What a run shows
 depends on its seed, on the hour for some, and on where the code landed. To compare two firmwares: several runs of
 each, the same effects in the same order, and the means. The PC's bench does not see these differences at all (`storm`
 the same there), and on a busy PC it does not measure 5 % either: an effect whose code had not changed moved by 18 %.
+
+**Megazillo at 10 bits a colour** (since 2026-12-25; 8 bits before, and in every figure above). The driver's write of
+a frame grows with the depth (on a bench without the core: 9.4 ms a frame at 8 bits, 12.1 at 10; not measured in the
+display's loop, nor at 12 bits), so less of the 33 ms is left for the effect, and it is the **worst** render that
+counts, not the average. The five heaviest effects in the display's loop, 70 s each, one run per firmware: the render's
+average / worst in ms, then the late steps / the steps. The driver is esp-hub75's `main` at 8 bits, then Megazillo's
+fork of it (the option of the low bit planes and the fast drawing above 8 bits) at 8, 10 and 12 bits.
+
+| Effect | 8 bits, upstream | 8 bits, fork | 10 bits, fork (the display) | 12 bits, fork |
+|---|---|---|---|---|
+| `life` | 8.9 / 16.8, 0/1823 | 8.7 / 16.7, 0/1520 | 9.3 / 17.5, **6/1514** | 8.5 / 16.8, **8/1815** |
+| `lightbikes_arena` | 8.5 / 12.5, 0/1520 | 9.0 / 13.7, 0/1824 | 8.5 / 12.6, 0/1520 | 8.3 / 11.4, 0/1520 |
+| `speedster_pipe` | 9.1 / 13.3, 0/1520 | 9.1 / 12.2, 0/1520 | 9.1 / 11.8, 0/1824 | 9.1 / 11.9, 0/1519 |
+| `orrery_orbit` | 9.0 / 12.3, 2/1822 | 8.9 / 12.0, 0/1520 | 8.9 / 11.6, 0/1520 | 9.7 / 14.5, **35/1786** |
+| `getaway_night` | 10.0 / 13.3, 0/1520 | 9.9 / 12.7, 0/1824 | 9.2 / 12.2, 0/1824 | 9.3 / 11.8, 0/1520 |
+
+The render times do not depend on the depth (the differences are one run's). At 10 bits only `life` misses steps
+(0.4 %): its worst render is 17 ms at every depth, and no longer fits. At 12 bits `orrery_orbit` misses 2 % too. The
+effects whose worst render stays under 13 ms miss none at 10 bits: watch the **worst** frame of an effect, and spread a
+heavy step (a generation, a table built) over several. The 2 late steps with the upstream driver: one run, no cause
+looked for. The other 89 effects were not measured at 10 bits.
 
 An estimate from the instructions counted is not a measurement: right within 1 ms for `koi`, `orrery` and `fretboard`,
 it said 7.3 ms for `getaway` by night, which takes 11.2.

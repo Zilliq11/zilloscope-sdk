@@ -72,42 +72,49 @@ witness).
 An effect draws in RGB888; the panels show far fewer levels, above all in the dark. Mock-ups, simulator and GIFs show
 all 256: a dark scene is judged on the device.
 
-- **The chain**: the effect's value, the driver's table (CIE 1931, 8 bits, `esp-hub75`), then 8 bit planes shown for
-  longer and longer. A value is thus a **lightness**, not a light: 128 gives 18 % of white's light, and a fade in equal
-  steps of the value looks even. No other gamma, and none to add in an effect.
-- **The brightness** changes how long the planes are lit, not the table: the same levels at the driver's 5 as at its 255.
-- **The driver's option `HUB75_LSB_OE_WEIGHTING`** decides the number of levels. The display runs with it since
-  2026-12-24, and `megazillo-waveshare.yaml` sets it. The driver that has it comes from Megazillo's fork until the
-  change is merged upstream: **a firmware built with a driver without the option goes back to the left column.**
+- **The chain**: the effect's value, the driver's table (CIE 1931, to 10 bits, `esp-hub75`), then 10 bit planes shown
+  for longer and longer. A value is thus a **lightness**, not a light: 128 gives 18 % of white's light, and a fade in
+  equal steps of the value looks even. No other gamma, and none to add in an effect.
+- **The brightness** changes how long the planes are lit, not the table. At 10 bits the shortest planes get too short
+  to tell apart at the lowest settings: 236 levels from the driver's 25 (of 255) up, 210 at 10 to 15, 174 at 5,
+  measured. Megazillo's 30 % in Home Assistant is the driver's 46; its 10 % is 17 (210 levels, calculated).
+- **The depth and the driver's option `HUB75_LSB_OE_WEIGHTING`** decide the number of levels. The display runs with
+  the option since 2026-12-24 and at 10 bits since 2026-12-25; `megazillo-waveshare.yaml` sets both. The driver that
+  has the option, and that draws fast above 8 bits, comes from Megazillo's fork until both are merged upstream: **a
+  firmware built with a driver without the option goes back to the left column.**
 
-| Per colour, 8 bits, 77 Hz | without the option | with it (the display) |
-|---|---|---|
-| levels, of 256 values | 33 | **174** |
-| of them for the values 0 to 63 | 4 | **12** |
-| values that stay black | 0 to 4 | 0 to 4 |
-| light of 16, 32, 64 (0.7, 1.5, 4.4 % expected) | 2.9, 5.9, 8.8 % | 0.8, 1.6, 4.3 % |
-| each value has a level of its own | nowhere | from 137 |
+| Per colour | 8 bits, without the option | 8 bits, with it | 10 bits, with it (the display) |
+|---|---|---|---|
+| refreshes a second | 77 | 77 | 72 |
+| levels, of 256 values | 33 | 174 | **236** |
+| of them for the values 0 to 63 | 4 | 12 | **44** |
+| values that stay black | 0 to 4 | 0 to 4 | 0 and 1 |
+| light of 16, 32, 64 (0.7, 1.5, 4.4 % expected) | 2.9, 5.9, 8.8 % | 0.8, 1.6, 4.3 % | 0.6, 1.4, 4.3 % |
+| each value has a level of its own | nowhere | from 137 | from 43 |
 
-The numbers of levels come from the output signal measured on the board; the shares of light are calculated, the light
-itself was not measured. By eye, on the display: gradients much better with the option, no great difference at 10 bits
-(236 levels, 72 Hz). Flicker, ghosting and the tint of the dark tones were not judged.
+The numbers of levels and the refresh rates come from the output signal measured on the board; the shares of light and
+the values where a level starts are calculated from the driver's table, the light itself was not measured. By eye, on
+the display: gradients much better with the option; at 10 bits the dark trails of `fireworks` clearly better than at
+8, at 12 bits (253 levels, 69 Hz) only a little more. Flicker, ghosting and the tint of the dark tones were not judged.
 
-With the option, a new level starts at each of these values, and nothing changes between two of them: **5, 14, 23, 31,
-37, 42, 47, 51, 55, 58, 62**, 65, 68, 71, 73, 76, 78, 81, 83, 85, then about one value in two up to 110, most of them
-up to 136, every one after it.
+At 10 bits with the option, a new level starts at each of these values, and nothing changes between two of them:
+**2, 4, 6, 8, 11, 13, 15, 17, 20, 22, 24, 26, 28, 30, 31, 33, 34, 36, 37, 39, 40, 41**, then every value from 43.
 
 What follows for an effect:
-- **A channel under 5 is off**: a haze of `(3, 3, 6)` is a faint pure blue. The darkest tone that is still seen has 5
+- **A channel under 2 is off**: a haze of `(1, 1, 3)` is a faint pure blue. The darkest tone that is still seen has 2
   in each channel it needs.
 - **Two dark tones to tell apart** (a silhouette on a night sky, a floor and its shadow) need values on both sides of a
-  start, better two starts apart: 16 and 21 are the same grey, 21 and 24 are not.
-- **A dark gradient makes bands**: from 5 to 63 over 64 rows, 11 tones. Fewer rows, a wider range, or a texture over it
-  (stars, noise, rain) hides them.
-- **The tint moves in the dark**, since each channel changes level on its own: `(22, 13, 5)` and `(14, 5, 13)` both come
-  out as the levels 2, 1, 1. For a tint that holds, choose the channels on the starts, far apart.
-- **The end of a fade** goes out channel by channel, the weakest first: `(60, 20, 8)` at half is `(30, 10, 4)`, without
-  its blue. End the fade of a dark colour quickly, or bring its channels together on the way.
-- Above 64, draw as on a screen.
+  start, better two starts apart: 8, 9 and 10 are the same grey, 10 and 11 are not.
+- **A dark gradient still makes bands under 30**: from 2 to 29 over 28 rows, 13 tones. Fewer rows, a wider range, or a
+  texture over it (stars, noise, rain) hides them.
+- **The tint moves in the very dark**, since each channel changes level on its own: `(9, 5, 3)` and `(10, 4, 2)` come
+  out the same. For a tint that holds under 30, choose the channels on the starts.
+- **The end of a fade** goes out channel by channel, the weakest first: `(60, 20, 8)` at an eighth is `(7, 2, 1)`,
+  without its blue. End the fade of a dark colour quickly, or bring its channels together on the way.
+- From 43 up, draw as on a screen.
+- **The existing effects were tuned at 8 bits**, where a channel under 5 was off and the levels started at 5, 14, 23,
+  31, 37, 42, 47, 51, 55, 58, 62: a dark tone chosen on those starts is still right; a value that was hidden under 5
+  (a haze, the end of a fade) now shows.
 
 ## 3. The drawing kits: use them, do not rewrite them
 
