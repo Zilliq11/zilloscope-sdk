@@ -14,6 +14,9 @@ namespace {
 
 constexpr uint32_t kAlive = 0x01010101;  // the living bit of four cells
 constexpr uint32_t kPair = 0x00FF00FF;   // two of four bytes, each with room for 16 bits
+// The halo's blurred rows, word by word of a row: 8 rows, each written twice, so that any 7 in a row follow each
+// other. A row has two words there, its even cells and its odd ones; its twin is 8 rows further.
+constexpr int kSlots = 16, kTwin = kSlots / 2 * 2;
 
 inline int wrap(int v, int n) {
   v %= n;
@@ -177,8 +180,9 @@ void LifeLight::reset(int width, int height, float trail, float softness) {
   light_.assign(size_t(width * height), 0);
   const size_t words = size_t(width + 3) / 4;
   soft_.assign(words, 0);
-  rows_.assign(words * 8, 0);
+  rows_.assign(words * kSlots * 2, 0);
   line_.assign(words + 3, 0);
+  pairs_.assign((words + 2) * 2, 0);
   begin_halo();
   next_.assign(8 * 256, 0);
   const float hard = 1 - softness;
@@ -254,18 +258,16 @@ void LifeLight::ring(float radius) {
 }
 
 // The halo is seven cells wide, one direction after the other, its weights summing to 256: a cell's sum fits in 16
-// bits, so that two cells are summed in one 32-bit word.
+// bits, so that two cells are summed in one 32-bit word. The four cells of a word are kept as two such words, the even
+// cells and the odd ones (little-endian: the first cell is the lowest byte): the neighbours of a cell, one to three
+// cells away, are then those words moved by 16 bits, and no byte has to be masked again along the way.
 namespace {
 
 constexpr uint32_t k0 = 56, k1 = 46, k2 = 31, k3 = 23;
 
-// The weighted sum of four cells: n0 themselves, n1 to n3 the pairs of their neighbours, nearest first.
-inline uint32_t blur4(uint32_t n0, uint32_t a1, uint32_t b1, uint32_t a2, uint32_t b2, uint32_t a3, uint32_t b3) {
-  const uint32_t even = (n0 & kPair) * k0 + ((a1 & kPair) + (b1 & kPair)) * k1 + ((a2 & kPair) + (b2 & kPair)) * k2 +
-                        ((a3 & kPair) + (b3 & kPair)) * k3;
-  const uint32_t odd = (n0 >> 8 & kPair) * k0 + ((a1 >> 8 & kPair) + (b1 >> 8 & kPair)) * k1 +
-                       ((a2 >> 8 & kPair) + (b2 >> 8 & kPair)) * k2 + ((a3 >> 8 & kPair) + (b3 >> 8 & kPair)) * k3;
-  return (even >> 8 & kPair) | (odd & ~kPair);
+// The weighted sum of two cells: n0 themselves, n1 to n3 the sums of their two neighbours, nearest first.
+inline uint32_t blur2(uint32_t n0, uint32_t n1, uint32_t n2, uint32_t n3) {
+  return (n0 * k0 + n1 * k1 + n2 * k2 + n3 * k3) >> 8 & kPair;
 }
 
 }  // namespace
@@ -275,55 +277,74 @@ void LifeLight::begin_halo() {
     row = -100;
 }
 
-// The row y (from -3 to height + 2, the edges touching) blurred along x; null when it is all dark.
-const uint8_t *LifeLight::blurred_row_(int y) {
+// Blurs the row y (from -3 to height + 2, the edges touching) along x, into its slot of rows_; whether it has light.
+// Two loops: the row is first cut into its even and its odd cells, a word of cells before it and one after (the cells
+// across the edge); the sums then read them at fixed places, and keep nothing from a word to the next.
+bool LifeLight::blurred_row_(int y) {
   const int slot = y & 7, words = (width_ + 3) / 4;
-  uint32_t *out = rows_.data() + slot * words;
-  if (row_at_[slot] != y) {
-    row_at_[slot] = y;
-    const uint8_t *row = light_.data() + wrap(y, height_) * width_;
+  if (row_at_[slot] == y)
+    return !row_dark_[slot];
+  row_at_[slot] = y;
+  const uint8_t *row = light_.data() + wrap(y, height_) * width_;
+  uint32_t *pair = pairs_.data();
+  const auto cut = [&pair](uint32_t cells) {
+    pair[0] = cells & kPair;
+    pair[1] = cells >> 8 & kPair;
+    pair += 2;
+  };
+  if (width_ % 4 == 0) {  // each row starts at a multiple of 4: its words are read where they are
+    cut(load4(row + width_ - 4));
+    for (int i = 0; i < words; i++)
+      cut(load4(row + i * 4));
+    cut(load4(row));
+  } else {
     uint8_t *line = reinterpret_cast<uint8_t *>(line_.data() + 1);
     std::memcpy(line, row, size_t(width_));
     for (int k = 1; k <= 3; k++) {
       line[-k] = row[width_ - k];
       line[width_ + k - 1] = row[k - 1];
     }
-    uint32_t any = 0;
-    const uint32_t *in = line_.data();
-    uint32_t before = in[0] & 0xFFFFFF00, here = in[1];
-    for (int i = 0; i < words; i++) {
-      const uint32_t after = in[i + 2];
-      if (!(before | here | after)) {
-        out[i] = 0;
-      } else {  // the four cells, moved by one to three (little-endian: the first cell is the lowest byte)
-        out[i] = blur4(here, here << 8 | before >> 24, here >> 8 | after << 24, here << 16 | before >> 16,
-                       here >> 16 | after << 16, here << 24 | before >> 8, here >> 24 | after << 8);
-        any |= out[i];
-      }
-      before = here;
-      here = after;
-    }
-    row_dark_[slot] = !any;
+    for (int i = 0; i < words + 2; i++)
+      cut(line_[size_t(i)]);
   }
-  return row_dark_[slot] ? nullptr : reinterpret_cast<const uint8_t *>(out);
+  uint32_t any = 0;
+  pair = pairs_.data();
+  uint32_t *out = rows_.data() + slot * 2;
+  for (int i = 0; i < words; i++, pair += 2, out += kSlots * 2) {
+    // The even and the odd cells of the word before, of this one and of the next
+    const uint32_t e0 = pair[0], o0 = pair[1], e1 = pair[2], o1 = pair[3], e2 = pair[4], o2 = pair[5];
+    const uint32_t all = e0 | o0 | e1 | o1 | e2 | o2;
+    uint32_t even = 0, odd = 0;
+    if (__builtin_expect(all != 0, 0)) {
+      // The cells two to the left and two to the right of these, of the same kind
+      const uint32_t el = e1 << 16 | e0 >> 16, er = e1 >> 16 | e2 << 16;
+      const uint32_t ol = o1 << 16 | o0 >> 16, orr = o1 >> 16 | o2 << 16;
+      even = blur2(e1, ol + o1, el + er, o0 + orr);
+      odd = blur2(o1, e1 + er, ol + orr, el + e2);
+      any = all;
+    }
+    out[0] = out[kTwin] = even;
+    out[1] = out[kTwin + 1] = odd;
+  }
+  row_dark_[slot] = !any;
+  return any != 0;
 }
 
 const uint8_t *LifeLight::halo(int y) {
   const int words = (width_ + 3) / 4;
-  const uint32_t *rows[7];
-  bool dark = true;
-  for (int d = 0; d < 7; d++) {
-    const uint8_t *row = blurred_row_(y + d - 3);
-    rows[d] = rows_.data() + ((y + d - 3) & 7) * words;  // a dark row holds zeros
-    dark = dark && !row;
-  }
-  if (dark) {
+  bool lit = false;
+  for (int d = -3; d <= 3; d++)
+    lit = blurred_row_(y + d) || lit;  // a dark row holds zeros
+  if (!lit) {
     std::fill(soft_.begin(), soft_.end(), 0);
   } else {
-    for (int i = 0; i < words; i++) {
-      const uint32_t a3 = rows[0][i], a2 = rows[1][i], a1 = rows[2][i], n0 = rows[3][i], b1 = rows[4][i],
-                     b2 = rows[5][i], b3 = rows[6][i];
-      soft_[size_t(i)] = (a3 | a2 | a1 | n0 | b1 | b2 | b3) ? blur4(n0, a1, b1, a2, b2, a3, b3) : 0;
+    // The seven rows follow each other in every word of rows_: even cells, odd cells, from the row y - 3
+    const uint32_t *rows = rows_.data() + ((y - 3) & 7) * 2;
+    uint32_t *soft = soft_.data();
+    for (int i = 0; i < words; i++, rows += kSlots * 2) {
+      const uint32_t even = blur2(rows[6], rows[4] + rows[8], rows[2] + rows[10], rows[0] + rows[12]);
+      const uint32_t odd = blur2(rows[7], rows[5] + rows[9], rows[3] + rows[11], rows[1] + rows[13]);
+      soft[i] = even | odd << 8;
     }
   }
   return reinterpret_cast<const uint8_t *>(soft_.data());

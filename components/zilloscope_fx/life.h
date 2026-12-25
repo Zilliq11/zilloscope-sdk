@@ -72,10 +72,12 @@ class LifeLight {
 
  private:
   int width_{0}, height_{0};
-  const uint8_t *blurred_row_(int y);
+  bool blurred_row_(int y);
 
   std::vector<uint8_t> light_;
-  std::vector<uint32_t> soft_, rows_, line_;  // a row of the halo; the last 8 rows blurred along x; a padded row
+  // a row of the halo; the last 8 rows blurred along x (word by word of a row: the rows, their even cells then
+  // their odd ones); a padded row; its even and its odd cells
+  std::vector<uint32_t> soft_, rows_, line_, pairs_;
   int row_at_[8]{};                           // the row in each of them, and whether it is all dark
   bool row_dark_[8]{};
   std::vector<uint8_t> next_;  // the light after a step, by the cell's life and age (its bits 0 to 2), then its light
