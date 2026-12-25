@@ -288,6 +288,16 @@ In order of what to try first. Most keep the pixels identical (an optimisation o
    pixel. A frame colours 48 cells a row, 12 instructions each (39 when a light runs along the board), then copies them,
    one read of the table a pixel. And what always hides the same pixels says so once, by row, from which column to which:
    the wall, the beams and the crowd are not drawn there, a quarter of the display that nobody would see.
+16. **Cartoon figures with an outline** (Megazillo's `ducks`, in `toon.h`): shapes described once a pose, baked into a
+   picture of a byte a pixel, which is all that the frame draws. The mock-up asked each of the 9 points of a pixel how
+   far it was from each shape; here a row of points is made of the spans of the shapes, two or three square roots a
+   shape and a row, and the 9 points then vote. Three things keep the bakes few:
+   - *poses in whole numbers* (a tilt by steps, eight beats of a wing): the picture serves as long as the pose is the
+     same, and a picture that is a function of the pose alone needs nothing from the frames before;
+   - *no two poses in the same step*: dancers on the beat all change at once. Each is a step or two behind the one
+     before it, which nobody sees: the 99th centile of a frame went from 438 to 235 us on the PC, the same average
+     (the portraits, 440 to 250). Not measured on the device yet;
+   - *what never changes* (clouds) is baked in `start()`.
 
 ### Worked example: Megazillo's lava lamp
 

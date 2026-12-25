@@ -145,7 +145,7 @@ const PEN_DIGITS = [0o75557, 0o26227, 0o71747, 0o71317, 0o55711, 0o74717, 0o7475
 const PEN_LETTERS = [0o25755, 0o65656, 0o34443, 0o65556, 0o74647, 0o74644, 0o34553, 0o55755, 0o72227, 0o11152, 0o55655,
   0o44447, 0o57755, 0o65555, 0o25552, 0o65644, 0o25563, 0o65655, 0o34216, 0o72222, 0o55557, 0o55552, 0o55775, 0o55255,
   0o55222, 0o71247];
-const PEN_SIGNS = { '!': 0o22202, '+': 0o2720, '-': 0o700, ':': 0o2020, '.': 0o2, ',': 0o24, '/': 0o11244, '%': 0o51245,
+const PEN_SIGNS = { '!': 0o22202, '?': 0o61202, '+': 0o2720, '-': 0o700, ':': 0o2020, '.': 0o2, ',': 0o24, '/': 0o11244, '%': 0o51245,
   '$': 0o36236 };
 const pen_letter = (c) => (c >= '0' && c <= '9' ? PEN_DIGITS[+c] : c >= 'A' && c <= 'Z' ? PEN_LETTERS[c.charCodeAt(0) - 65]
   : PEN_SIGNS[c] || 0);
@@ -207,7 +207,7 @@ class Pen {
     }
   }
   draw(rows, x, y, inks, mirrored = false) { this.letters(rows, x, y, false, (q, key) => this.write(q, inks[key]), mirrored); }
-  text(str, x, y, c, scale = 1) {  // 3 x 5, 4 apart: capitals, digits and ! + - : . , / % $
+  text(str, x, y, c, scale = 1) {  // 3 x 5, 4 apart: capitals, digits and ! ? + - : . , / % $
     for (const ch of str) {
       const cells = pen_letter(ch);
       for (let i = 0; i < 15; i++) if (cells >> (14 - i) & 1) this.rect(x + i % 3 * scale, y + Math.floor(i / 3) * scale, scale, scale, c);

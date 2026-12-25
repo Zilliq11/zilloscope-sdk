@@ -65,6 +65,8 @@ constexpr int letter(char c) {
   switch (c) {
     case '!':
       return 022202;
+    case '?':
+      return 061202;
     case '+':
       return 002720;
     case '-':
@@ -264,7 +266,7 @@ template<int W, int H> class Pen {
         drawing, x, y, false, [&inks](uint8_t *q, uint8_t key, int, int) { write(q, inks.of[key]); }, mirrored);
   }
 
-  // Digits, capitals and ! + - : . , / % of 3 x 5 pixels, 4 apart, each pixel a square of `scale`; anything else is a
+  // Digits, capitals and ! ? + - : . , / % $ of 3 x 5 pixels, 4 apart, each pixel a square of `scale`; anything else is a
   // blank.
   void text(const char *str, int x, int y, Rgb c, int scale = 1) {
     for (; *str; str++, x += 4 * scale) {

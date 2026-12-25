@@ -137,6 +137,11 @@ EFFECT_ICONS = {
     "war_room": "mdi:nuke",
     "war_room_cinema": "mdi:rocket-launch",
     "war_room_archive": "mdi:filmstrip",
+    "ducks": "mdi:feather",
+    "ducks_bath": "mdi:bathtub",
+    "ducks_dance": "mdi:dance-ballroom",
+    "ducks_squadron": "mdi:bird",
+    "ducks_popart": "mdi:palette",
 }
 
 

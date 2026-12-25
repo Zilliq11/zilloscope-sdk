@@ -276,3 +276,8 @@ zilloscope_effects:
   - war_room: { name: war_room }         # DEFCON 5 to 1, missiles over the world, a mushroom cloud, every 42 s
   - war_room: { name: war_room_cinema, style: cinema }       # a red alert, a missile leaves by night, falls on a city
   - war_room: { name: war_room_archive, style: archive }     # the same launch and city, on an old brown reel
+  - ducks: { name: ducks }               # a mother duck and her ducklings on a pond, from day to night
+  - ducks: { name: ducks_bath, style: bath }                 # rubber ducks in fancy dress on the waves of a bathtub
+  - ducks: { name: ducks_dance, style: dance }               # a troupe of ducks on the beat, under a mirror ball
+  - ducks: { name: ducks_squadron, style: squadron }         # ducks in formation over the fields: loops, balloons, a cloud
+  - ducks: { name: ducks_popart, style: popart }             # large portraits like screen prints, that talk in turn
