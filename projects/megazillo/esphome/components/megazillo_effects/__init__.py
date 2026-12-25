@@ -559,6 +559,15 @@ _effect("ducks", cv.Schema({
                                        "ducks_scenes.h", "ducks_pond.cpp", "ducks_bath.cpp", "ducks_dance.cpp",
                                        "ducks_squadron.cpp", "ducks_popart.cpp"])
 
+# llamas: llamas graze under the Andes, a baby runs around its mother; every 32 s one gallops across the front, and may fall
+# on its nose, or comes right up to the glass and spits a jet of water, or blows a bubble of gum. Plain coats, and rare
+# ones (an Inca hat and blanket, a pinata, a shorn one, a fringe). style: pixel (outlines and three tones, the default),
+# wool (soft volumes) or weaving (the whole scene as an Andean blanket). speed: pace of the whole scene, 1 = as designed.
+_effect("llamas", cv.Schema({
+    cv.Optional("style"): cv.one_of("pixel", "wool", "weaving", lower=True),
+    cv.Optional("speed"): registry.SPEED,
+}), sources=["llamas_model.cpp", "llamas_model.h", "llamas_scenery.cpp", "llamas_scenery.h"])
+
 # sweep: a bar of light sweeping across the display and back.
 # speed: pace of the sweep, 1 = one way and back in 4 s.
 _effect("sweep", cv.Schema({cv.Optional("speed"): registry.SPEED}))

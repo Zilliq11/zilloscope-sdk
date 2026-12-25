@@ -142,6 +142,9 @@ EFFECT_ICONS = {
     "ducks_dance": "mdi:dance-ballroom",
     "ducks_squadron": "mdi:bird",
     "ducks_popart": "mdi:palette",
+    "llamas": "mdi:image-filter-hdr",
+    "llamas_wool": "mdi:sheep",
+    "llamas_weaving": "mdi:rug",
 }
 
 

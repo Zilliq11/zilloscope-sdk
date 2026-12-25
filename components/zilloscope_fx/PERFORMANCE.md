@@ -303,6 +303,13 @@ In order of what to try first. Most keep the pixels identical (an optimisation o
      bake are the longest, 17 to 22 ms: over the budget for a frame on its own, but no step late in 90 s of each;
    - *what never changes* (clouds) is baked in `start()`.
 
+### Heavy shapes: redrawn one step in two, in turn
+
+Megazillo's llamas are volumes with a depth buffer, drawn into sprites. The shapes are drawn again one step in two
+only, the herd on the odd steps and the head of the close-up on the even ones; what moves (the place where a sprite
+is stamped) still moves at every step. The step to draw is computed from the time, not kept from the previous frame,
+so that a frame drawn alone stays the same as the one played. Timed on a PC only, not on an ESP32-S3.
+
 ### Worked example: Megazillo's lava lamp
 
 Thirteen blobs of wax, a metaball field (each blob adds `r^2 / (d^2 + 0.5)`), the wax's colour by the field's value.
