@@ -129,11 +129,38 @@ fork of it (the option of the low bit planes and the fast drawing above 8 bits) 
 | `orrery_orbit` | 9.0 / 12.3, 2/1822 | 8.9 / 12.0, 0/1520 | 8.9 / 11.6, 0/1520 | 9.7 / 14.5, **35/1786** |
 | `getaway_night` | 10.0 / 13.3, 0/1520 | 9.9 / 12.7, 0/1824 | 9.2 / 12.2, 0/1824 | 9.3 / 11.8, 0/1520 |
 
-The render times do not depend on the depth (the differences are one run's). At 10 bits only `life` misses steps
-(0.4 %): its worst render is 17 ms at every depth, and no longer fits. At 12 bits `orrery_orbit` misses 2 % too. The
-effects whose worst render stays under 13 ms miss none at 10 bits: watch the **worst** frame of an effect, and spread a
-heavy step (a generation, a table built) over several. The 2 late steps with the upstream driver: one run, no cause
-looked for. The other 89 effects were not measured at 10 bits.
+The render times do not depend on the depth (the differences are one run's). At 10 bits `life` missed steps (0.4 %):
+its worst render was 17 ms at every depth, and no longer fitted. At 12 bits `orrery_orbit` missed 2 % too. The 2 late
+steps with the upstream driver: one run, no cause looked for. The other 89 effects were not measured at 10 bits.
+
+Both were then made lighter at identical pixels, and measured at 10 bits in the same loop, the firmware before and the
+one after, in runs of 70 s (three of `life`, two of the Earth) and a tour of 150 s:
+
+| At 10 bits, before → after | avg | worst | late steps |
+|---|---|---|---|
+| `life` | 8.6 to 9.1 → 5.3 to 5.6 ms | 17.0 to 17.7 → 8.3 to 8.9 ms | 5 or 6 a run → 0 |
+| the Earth of the low orbit, on its own | 12.5 → 11.9 ms | 14.7 to 15.3 → 13.8 to 14.4 ms | 19 of 1 498, 24 of 1 797 → 0 |
+| `orrery_orbit`, a tour | 9.5 → 9.5 ms | 14.9 → 13.8 ms | 11 of 3 940, all on the Earth → 0 |
+
+- **`life`'s peaks were the sweep that ends a scene**, 18 steps every 22.5 s: the disc that clears the board and its
+  ring of light went through the 12 288 cells in floats, twice a display step. In a row both are runs of cells, whose
+  ends come from a root set right by the very test of each cell (`Life::clear`, `LifeLight::ring`, and their test
+  against the rule cell by cell); the ring is worked out for a quarter of the board. The average fell too: the halo
+  keeps the even and the odd cells of a word apart (a neighbour is a word moved by 16 bits, no mask along the way: 108
+  instructions a word down to 51 along y), and the colonies are drawn by short functions that are not inlined, each
+  with what it needs in the registers (69 instructions a lit pixel down to 44, 23 for a pixel without light, from a
+  table). It costs memory: the blurred rows 6 KB instead of 1.5, the tables 3.4 KB more.
+- **The Earth is the heaviest frame of the display**, and still is at 11.9 ms: where the clouds and their shadow are
+  empty, most of its ground, their sums are skipped, and the next world's map is painted while night falls. It missed
+  1.3 % of its steps at 10 bits and misses none in these runs, with little margin; 12 bits was not measured again.
+- **A run does not see everything.** `orrery_orbit` shows the Earth 14 s out of 140, and starts on one of four
+  worlds: the runs of 70 s above saw at most its last 4 s, and found nothing late at 10 bits. Measure the worst place
+  of an effect on its own: an entry of the measurement firmware (`orrery_orbit_earth` in `megazillo-timing.yaml`,
+  named to `measure_effects.py` like any effect), or a run as long as the effect's whole cycle.
+- **Watch the worst frame, not the average**: 9 ms on average missed steps with a worst frame of 17, and 11.9 does not
+  with one of 14. A heavy step (a sweep, a generation, a table built) is cut down or spread over several.
+- The estimate from the instructions counted was right for `life` (5.3 to 5.6 ms said, 5.3 to 5.6 measured; its worst
+  frame said 9.5 to 10.5, measured 8.3 to 8.9) and twice too kind for the Earth (1.4 to 1.9 ms said, 0.6 measured).
 
 An estimate from the instructions counted is not a measurement: right within 1 ms for `koi`, `orrery` and `fretboard`,
 it said 7.3 ms for `getaway` by night, which takes 11.2.

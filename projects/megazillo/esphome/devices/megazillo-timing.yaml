@@ -9,6 +9,7 @@
 #   python3 tools/toolchain.py run esphome upload projects/megazillo/esphome/devices/megazillo-timing.yaml \
 #     --device megazillo.local
 #   python3 tools/measure_effects.py projects/megazillo/esphome/devices/megazillo-waveshare.yaml [effect ...]
+#   (an effect of the list below is named like the display's own)
 #
 # The times measured go in components/zilloscope_fx/PERFORMANCE.md.
 packages:

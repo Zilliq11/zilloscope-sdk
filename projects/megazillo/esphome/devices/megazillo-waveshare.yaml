@@ -127,9 +127,9 @@ display:
     double_buffer: true
     # 10 bits, not 8: 236 levels a colour instead of 174 at the display's usual 30 % brightness (210 at its 10 %;
     # output signal measured on the board, 2026-12-24), 72 refreshes a second instead of 77; the dark trails of the
-    # fireworks are clearly better by eye, 12 bits only a little more (2026-12-25). Of the five heaviest effects only
-    # `life` misses steps at 10 bits (0.4 %; PERFORMANCE.md). Needs the driver's fast drawing above 8 bits (TEMPORARY
-    # source above).
+    # fireworks are clearly better by eye, 12 bits only a little more (2026-12-25). The driver's write of a frame is
+    # longer at 10 bits: `life` and the Earth of `orrery_orbit` missed steps, and were made lighter (PERFORMANCE.md).
+    # Needs the driver's fast drawing above 8 bits (TEMPORARY source above).
     bit_depth: 10
     # 16 MHz, not 20: at 20 MHz the DMA reads the PSRAM framebuffers 96 times a second, and an effect that also
     # works the PSRAM hard (plasmas, bubbles) starved it: the LCD peripheral stopped (lcd_start cleared) and the

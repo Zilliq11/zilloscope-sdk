@@ -70,6 +70,18 @@ class EffectBenchTest(unittest.TestCase):
         line = "[I][zilloscope:530]: effect timing: mode:flights renders 300 avg 2100 us max 3400 us steps late 0/300"
         self.assertEqual(measure_effects.TIMING.search(line).group(1), "mode:flights")
 
+    def test_the_effects_to_measure(self):
+        import measure_effects
+        # None named: those of the project's YAML, without the measurement firmware's own
+        every = measure_effects.effects_named("megazillo", [])
+        self.assertIn("life", every)
+        self.assertNotIn("orrery_orbit_earth", every)
+        # Named: in their order, an entry of the measurement firmware alone among them
+        self.assertEqual(measure_effects.effects_named("megazillo", ["orrery_orbit_earth", "life"]),
+                         ["orrery_orbit_earth", "life"])
+        with self.assertRaises(SystemExit):
+            measure_effects.effects_named("megazillo", ["no_such_effect"])
+
 
 if __name__ == "__main__":
     unittest.main()
