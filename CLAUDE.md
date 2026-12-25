@@ -26,9 +26,21 @@ can have its own `CLAUDE.md` (Megazillo has one).
 
 ## First time
 
+- **No `CLAUDE.local.md` at the root: `/setup` has not been run on this machine.** Say so at the start of the
+  session, in the user's language, and suggest running `/setup` before any other work. If the user declines, carry on
+  and do not ask again in the session.
 - `/setup`: a survey of the machine, a few questions, then `.env`, a managed block in `CLAUDE.local.md` and the skills
   usable here, produced from `.claude/setup/templates/` (out of git). `/setup check` when a skill fails on the
   machine; `/setup` again after a `git pull` that changes a template.
+
+## Working on a fork
+
+- **Update `main` from the original repository before any change.** When `origin` is a fork (a remote `upstream` points
+  to the original), before the first modification of the session: `git fetch upstream`, then bring `main` up to date by
+  fast-forward only (`git switch main && git merge --ff-only upstream/main`), and the working branch from it. The same
+  for `zilloscope-docs` before changing it.
+- With uncommitted changes, or if the fast-forward is refused (`main` has commits of its own): stop and say so; never
+  reset nor force `main`.
 
 ## Rules of the core
 
