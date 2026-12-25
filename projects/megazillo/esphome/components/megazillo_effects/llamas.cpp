@@ -36,7 +36,7 @@ void shadow(Pen &pen, float x, float y, float wide, float k) {
 }
 
 const Coat *coat_of(uint32_t seed, uint32_t who, float rare) {
-  if (draw(seed, who, 901) < rare)
+  if (unit(seed, who, 901) < rare)
     return &kCoatList[kPlainCoats + int(hash32(seed, who, 902) % kRareCoats)];
   return &kCoatList[hash32(seed, who, 902) % kPlainCoats];
 }
@@ -73,13 +73,13 @@ Runner runner_at(bool falls, float t) {
 // The smoke of the slide: puffs born under the nose, which grow, rise and fade; one in three is in front of the llama.
 void smoke(Pen &pen, uint32_t seed, bool right, float since, bool front) {
   for (uint32_t i = front ? 0 : 1; i < 30; i += front ? 3 : (i % 3 == 1 ? 1 : 2)) {
-    const float born = float(130 + i * 42), age = since - born, life = 800 + draw(seed, i, 121) * 700;
+    const float born = float(130 + i * 42), age = since - born, life = 800 + unit(seed, i, 121) * 700;
     if (age < 0 || age > life)
       continue;
     const float q = age / life, fast = 1 - born / 1500;
-    const float x = side_of(right, runner_at(true, kFallAt + born).x + 4 + draw(seed, i, 122) * 12 - q * 5);
-    const float y = kFront - 1 - (2 + draw(seed, i, 123) * 9) * q - q * 3;
-    const float r = 1.6f + (2.6f + draw(seed, i, 124) * 3.2f) * std::sqrt(q) * (0.6f + fast * 0.6f);
+    const float x = side_of(right, runner_at(true, kFallAt + born).x + 4 + unit(seed, i, 122) * 12 - q * 5);
+    const float y = kFront - 1 - (2 + unit(seed, i, 123) * 9) * q - q * 3;
+    const float r = 1.6f + (2.6f + unit(seed, i, 124) * 3.2f) * fx::sqrt(q) * (0.6f + fast * 0.6f);
     const float k = 0.72f * (1 - q) * (0.55f + fast * 0.45f), inverse = 1 / (r * r);
     const int reach = pen::floor(r);
     for (int b = -reach; b <= reach; b++)
@@ -139,14 +139,14 @@ int32_t LlamasEffect::length_of(Visit visit) {
 
 LlamasEffect::Event LlamasEffect::event_of(uint32_t seed, uint64_t now) {
   const CycleAt slot = cycle_at(now, kSlot, 0);
-  const float kind = draw(seed, slot.index, 62);
+  const float kind = unit(seed, slot.index, 62);
   Event e;
   e.visit = kind < 0.32f ? Visit::RUN : kind < 0.62f ? Visit::FALL : kind < 0.88f ? Visit::SPIT : Visit::BUBBLE;
   e.slot = slot.index;
   e.start = 2000 + int32_t(hash32(seed, slot.index, 61) % 14000);
   e.t = int32_t(slot.at) - e.start;
   e.coat = coat_of(seed, slot.index + 100, 0.4f);
-  e.right = draw(seed, slot.index, 63) < 0.5f;
+  e.right = unit(seed, slot.index, 63) < 0.5f;
   return e;
 }
 
@@ -157,11 +157,18 @@ void LlamasEffect::start(Canvas &, Rng &rng) {
   coats_[kBaby] = coats_[kMother];
   scenery_.start(seed_, style_);
   painter_.start();
-  for (Sprite &sprite : herd_)
-    sprite.start(56, 48);
-  runner_.start(72, 60);
-  head_.start(kHeadWide, kHeadHigh);
+  constexpr int kGrazer = Sprite::room(56, 48), kRunner = Sprite::room(72, 60);
+  pixels_.assign(size_t(kHerd * kGrazer + kRunner + Sprite::room(kHeadWide, kHeadHigh)), 0);
+  uint8_t *pixels = pixels_.data();
+  for (Sprite &sprite : herd_) {
+    sprite.start(56, 48, pixels);
+    pixels += kGrazer;
+  }
+  runner_.start(72, 60, pixels);
+  head_.start(kHeadWide, kHeadHigh, pixels + kRunner);
   herd_at_ = head_at_ = kNever;
+  for (Drawn &drawn : drawn_)
+    drawn = {};
   for (int i = 0; i < 256; i++)
     fall_off_[i] = 256 / ((float(i) + 0.3f) * (float(i) + 0.3f));
   water_.assign(size_t(kWidth + 2) * (kHeight + 2), 0);
@@ -181,8 +188,8 @@ LlamasEffect::Grazer LlamasEffect::grazer_at(uint32_t seed, int who, uint64_t no
   const uint64_t t = now + hash32(seed, key, 112) % period + period;
   const uint32_t k = uint32_t(t / period);
   const float at = float(uint32_t(t % period)), length = float(period);
-  const float home = lane.home + draw(seed, key, 101) * 16;
-  const auto place = [&](uint32_t n) { return home + (draw(seed, key, n, 113) - 0.5f) * 26; };
+  const float home = lane.home + unit(seed, key, 101) * 16;
+  const auto place = [&](uint32_t n) { return home + (unit(seed, key, n, 113) - 0.5f) * 26; };
   const float a = place(k), b = place(k + 1), walk = std::max(1.0f, std::fabs(b - a) * 170);
   const bool was = a < place(k - 1), is = b < a;
   const auto x_at = [&](float ms) { return lerp(a, b, clamp01((ms - kTurnMs) / walk)); };
@@ -193,7 +200,7 @@ LlamasEffect::Grazer LlamasEffect::grazer_at(uint32_t seed, int who, uint64_t no
   g.was = was, g.is = is, g.at = at;
   g.heading = lerp(was ? kPi : 0, is ? kPi : 0, fx::ease(at / kTurnMs));
   g.graze = go < walk ? 0.2f * fx::ease(at / 400) : 0.2f + 0.8f * fx::ease((go - walk) / 700);
-  if (draw(seed, uint32_t(who), k, 114) < 0.6f)
+  if (unit(seed, uint32_t(who), k, 114) < 0.6f)
     g.graze *= 1 - fx::ease((at - length * 0.62f) / 500);
   g.graze *= 1 - fx::ease((at - length + 500) / 500);
   g.stride = go > 0 && go < walk ? 0.7f : 0;
@@ -258,13 +265,18 @@ void LlamasEffect::shape_(int who, uint64_t now) {
     pose.look = std::clamp(turn, -2.2f, 2.2f) * watch.amount * (g.run < 0 ? 1 : 0.3f);
   }
   pose.stride = g.stride;
-  pose.gait = g.gait;
+  pose.gait = g.stride > 0 ? g.gait : 0;  // the phase of legs that do not move changes nothing
   pose.run = g.run;
   pose.pitch = g.run < 0 ? 0 : sine(g.run * 2 * kPi) * 0.14f;
   pose.chew = pose.graze > 0.8f && now / 260 % 2 ? 1 : 0;
   pose.ear = (now / 200 + uint64_t(who) * 7) % 23 == 0 ? 0.6f : 0;
+  const float s = g.s * (style_ == Style::WEAVING ? 1.1f : 1);
+  Drawn &drawn = drawn_[who];
+  if (drawn.s == s && drawn.heading == g.heading && drawn.pose == pose)
+    return;
+  drawn = {pose, s, g.heading};
   body(model_, *coats_[who], pose);
-  painter_.draw(herd_[who], model_, *coats_[who], style_, g.s * (style_ == Style::WEAVING ? 1.1f : 1), g.heading);
+  painter_.draw(herd_[who], model_, *coats_[who], style_, s, g.heading);
 }
 
 // ---- the visitors ----
@@ -288,8 +300,8 @@ void LlamasEffect::run_(Pen &pen, const Event &e) {
       continue;
     const bool thrown = paper || o.fallen;
     for (uint32_t j = 0; j < (thrown ? 3u : 2u); j++) {
-      const float up = draw(seed, uint32_t(i), j, 72), aside = draw(seed, uint32_t(i), j, 73) - 0.5f;
-      const float drift = draw(seed, uint32_t(i), j, 71) - (o.fallen ? 0.2f : 0.5f);
+      const float up = unit(seed, uint32_t(i), j, 72), aside = unit(seed, uint32_t(i), j, 73) - 0.5f;
+      const float drift = unit(seed, uint32_t(i), j, 71) - (o.fallen ? 0.2f : 0.5f);
       const float x = side_of(e.right, o.x + (o.fallen ? 12 : 0) + aside * 11 + drift * 0.03f * age);
       const float y = thrown ? std::min(kFront, kFront - ((o.fallen ? 1 : 11) + (0.02f + up * 0.03f) * age - 0.00009f * age * age))
                              : kFront - up * age * 0.008f;
@@ -330,7 +342,7 @@ void LlamasEffect::run_(Pen &pen, const Event &e) {
 LlamasEffect::Face LlamasEffect::face_(uint32_t seed, const Event &e) {
   const float t = float(e.t), way = e.right ? 1 : -1;
   // It walks in from the side, turns its head, turns it back and goes on.
-  const float rest = 1 - clamp01(t / 1700), gone = clamp01((t - kLeave - 500) / 1600), leaves = gone * std::sqrt(gone);
+  const float rest = 1 - clamp01(t / 1700), gone = clamp01((t - kLeave - 500) / 1600), leaves = gone * fx::sqrt(gone);
   const float turned = fx::ease((t - kTurn) / 1100) * (1 - fx::ease((t - kLeave) / 700));
   Face face;
   face.heading = lerp(e.right ? 0 : -kPi, -kPi / 2, turned * 0.93f);
@@ -394,7 +406,7 @@ void LlamasEffect::close_up_(Pen &pen, const Event &e, const Event &wet) {
         mix(pen, face.mouth_x - gum * 0.4f + float(i & 1), face.mouth_y - gum * 0.45f + float(i >> 1), Rgb(255, 235, 245), 0.9f);
     if (!spits && t > kPop && t < kPop + 400)
       for (uint32_t i = 0; i < 22; i++) {
-        const float turn = float(i) * 0.72f, age = t - kPop, r = 14 + age * 0.05f * (0.6f + draw(seed_, i, 83));
+        const float turn = float(i) * 0.72f, age = t - kPop, r = 14 + age * 0.05f * (0.6f + unit(seed_, i, 83));
         mix(pen, face.mouth_x + cosine(turn) * r, face.mouth_y + sine(turn) * r, kGumDrop, 1 - age / 400);
       }
   }
@@ -427,20 +439,20 @@ void LlamasEffect::jet_(Pen &pen, const Event &e, float mouth_x, float mouth_y, 
           continue;
         const int px = middle_x + a, py = middle_y + b;
         // Near the glass it breaks up: torn edges, foam, no outline.
-        if (burst > 0 && grain(px + flicker * 7, py) < d * burst * 1.25f)
+        if (burst > 0 && unit_xy(px + flicker * 7, py) < d * burst * 1.25f)
           continue;
         Rgb c = kBlue;
-        if (burst > 0.2f && grain(px, py + flicker * 5) < burst * 0.6f)
+        if (burst > 0.2f && unit_xy(px, py + flicker * 5) < burst * 0.6f)
           c = kFoam;
         else if (d > 0.68f && burst < 0.3f)
           c = kDeep;
-        else if (float(a + b) < -r * 0.5f || grain(wave, (a - b + 64) * 5 / 8) > 0.66f)
+        else if (float(a + b) < -r * 0.5f || unit_xy(wave, (a - b + 64) * 5 / 8) > 0.66f)
           c = kPale;
         pen.mix(px, py, c, 230);
       }
     if (i % 5 == 0) {  // a drop that leaves it
       const uint32_t drop = uint32_t(left / 14);
-      const float aside = (draw(seed_, drop, 84) - 0.5f) * 2, over = draw(seed_, drop, 85) - 0.5f;
+      const float aside = (unit(seed_, drop, 84) - 0.5f) * 2, over = unit(seed_, drop, 85) - 0.5f;
       mix(pen, x + aside * r * 2.4f, y + over * r * 4, kPale, 0.9f);
     }
   }
@@ -450,7 +462,7 @@ void LlamasEffect::jet_(Pen &pen, const Event &e, float mouth_x, float mouth_y, 
   const Point to = aim(way, q);
   for (uint32_t i = 0; i < 60; i++) {  // the crown, where it meets the glass
     const float at = u / 170 + float(i) / 60, born = fx::floor(at), age = at - born;
-    const float turn = draw(seed_, i, uint32_t(born), 86) * 2 * kPi, away = 3 + age * (12 + draw(seed_, i, uint32_t(born), 87) * 14);
+    const float turn = unit(seed_, i, uint32_t(born), 86) * 2 * kPi, away = 3 + age * (12 + unit(seed_, i, uint32_t(born), 87) * 14);
     const float x = to.x + cosine(turn) * away * 1.2f, y = to.y + sine(turn) * away * 0.9f + age * age * 5;
     mix(pen, x, y, age < 0.5f ? kFoam : kPale, 1 - age * 0.6f);
     if (i % 3 == 0)
@@ -488,19 +500,19 @@ void LlamasEffect::shape_water_(const Event &e) {
     if (since < 0)
       continue;
     const Point to = aim(way, q);
-    const float turn = draw(seed, i, 91) * 2 * kPi, grown = fx::ease(since / 140), size = draw(seed, i, 93);
-    const float away = ring == 0 ? 2 : 7 + draw(seed, i, 92) * (ring == 1 ? 6 : 17);
+    const float turn = unit(seed, i, 91) * 2 * kPi, grown = fx::ease(since / 140), size = unit(seed, i, 93);
+    const float away = ring == 0 ? 2 : 7 + unit(seed, i, 92) * (ring == 1 ? 6 : 17);
     const float r = ring == 0 ? 5.2f : ring == 1 ? 2.2f + size * 1.6f : 1 + size * 1.1f;
     const float x = to.x + cosine(turn) * away * 1.25f * grown, y = to.y + sine(turn) * away * 0.85f * grown;
     wet(x, y, y, r * (0.5f + 0.5f * grown));
   }
   for (uint32_t i = 0; i < 9; i++) {
-    const float q = (float(i) + 0.5f) / 9, since = age - q * kJet - 150 - draw(seed, i, 95) * 1300;
+    const float q = (float(i) + 0.5f) / 9, since = age - q * kJet - 150 - unit(seed, i, 95) * 1300;
     if (since <= 0)
       continue;
     const Point to = aim(way, q);
-    const float x = to.x + (draw(seed, i, 94) - 0.5f) * 5, y = to.y + 3, r = 0.9f + draw(seed, i, 97) * 0.7f;
-    const float low = y + std::min(9 + draw(seed, i, 98) * 24, since * (0.007f + draw(seed, i, 96) * 0.012f));
+    const float x = to.x + (unit(seed, i, 94) - 0.5f) * 5, y = to.y + 3, r = 0.9f + unit(seed, i, 97) * 0.7f;
+    const float low = y + std::min(9 + unit(seed, i, 98) * 24, since * (0.007f + unit(seed, i, 96) * 0.012f));
     wet(x, y, std::max(y, low - 2), r * 0.75f);
     wet(x, std::max(y, low - 2), low, r + 0.9f);  // the drop at its end
   }

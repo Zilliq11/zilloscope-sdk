@@ -72,6 +72,15 @@ Rgb colour_of(Role role, const Coat &coat, float x, float y, bool near) {
   }
 }
 
+// Whether its colour depends on the place.
+bool patterned(Role role, const Coat &coat, bool near) {
+  if (role == Role::WOVEN || role == Role::HAT)
+    return true;
+  if (coat.kind == Kind::PAPER)
+    return role == Role::WOOL || role == Role::LEG || role == Role::PUFF;
+  return role == Role::WOOL && (coat.spotted || (coat.fronted && !near));
+}
+
 // k in 256ths.
 inline Rgb lit(Rgb c, int k) {
   const auto channel = [k](int v) { return uint8_t(std::min(255, (v * k + 128) >> 8)); };
@@ -249,10 +258,10 @@ void head(Model &m, const Coat &coat, float heading, const Mood &mood) {
   }
 }
 
-void Sprite::start(int most_wide, int most_high) {
+void Sprite::start(int most_wide, int most_high, uint8_t *pixels) {
   most_wide_ = most_wide, most_high_ = most_high;
   wide_ = high_ = 0;
-  pixels_.assign(size_t(most_wide * most_high * 4), 0);
+  pixels_ = pixels;
 }
 
 void Sprite::stamp(Pen &pen, float cx, float cy) const {
@@ -260,7 +269,7 @@ void Sprite::stamp(Pen &pen, float cx, float cy) const {
   const int y = top_ + (step_ == 2 ? fx::round_js(cy / 2) * 2 : fx::round_js(cy));
   const int from = std::max(0, -x), to = std::min(wide_, Pen::kWidth - x);
   for (int j = std::max(0, -y), end = std::min(high_, Pen::kHeight - y); j < end; j++) {
-    const uint8_t *p = &pixels_[size_t((j * wide_ + from) * 4)];
+    const uint8_t *p = pixels_ + (j * wide_ + from) * 4;
     uint8_t *q = pen.row(y + j) + (x + from) * 3;
     for (int i = from; i < to; i++, p += 4, q += 3) {
       if (p[3] == 255)
@@ -271,7 +280,10 @@ void Sprite::stamp(Pen &pen, float cx, float cy) const {
   }
 }
 
-void Painter::start() { cells_.resize(size_t(kMostCells)); }
+void Painter::start() {
+  cells_.resize(size_t(3 * kHeadWide));
+  seen_.resize(size_t(Model::kMost));
+}
 
 void Painter::draw(Sprite &sprite, const Model &model, const Coat &coat, Style style, float s, float heading, bool near,
                    int lowest) {
@@ -292,9 +304,9 @@ void Painter::draw(Sprite &sprite, const Model &model, const Coat &coat, Style s
   for (int i = 0; i < model.count; i++) {
     const Shape &q = model.shapes[i];
     const float u0 = across(q.a), u1 = q.ellipsoid ? u0 : across(q.b), v1 = q.ellipsoid ? q.a.y : q.b.y;
-    wide[i] = q.ellipsoid ? std::sqrt(q.b.x * ch * q.b.x * ch + q.b.z * sh * q.b.z * sh) : std::max(q.r, q.r1);
+    wide[i] = q.ellipsoid ? fx::sqrt(q.b.x * ch * q.b.x * ch + q.b.z * sh * q.b.z * sh) : std::max(q.r, q.r1);
     const float high = q.ellipsoid ? q.b.y : wide[i];
-    front[i] = q.ellipsoid ? depth(q.a) + std::sqrt(q.b.x * sh * q.b.x * sh + q.b.z * ch * q.b.z * ch)
+    front[i] = q.ellipsoid ? depth(q.a) + fx::sqrt(q.b.x * sh * q.b.x * sh + q.b.z * ch * q.b.z * ch)
                            : std::max(depth(q.a) + q.r, depth(q.b) + q.r1);
     int j = i;
     for (; j > 0 && front[order[j - 1]] < front[i]; j--)
@@ -315,23 +327,14 @@ void Painter::draw(Sprite &sprite, const Model &model, const Coat &coat, Style s
   sprite.wide_ = columns * step, sprite.high_ = rows * step;
   const auto u_of = [&](int x) { return (float((first_x + x) * step) + middle) * inverse; };
   const auto v_of = [&](int y) { return (float((first_y + y) * step) + middle) * inverse; };
-  Cell *const cells = cells_.data();
-  std::fill(cells, cells + columns * rows, Cell{-1e9f, 0, 0, kNothing, 255});
-
-  // Each shape in its own box: the nearest surface wins; outside, how far the nearest edge is.
   const float du = float(step) * inverse, reach = 1.7f * inverse, to_edge = 64 * s;
-  const auto beside = [to_edge](Cell &cell, float away) {
-    const int edge = int(away * to_edge);
-    if (edge < cell.edge)
-      cell.edge = uint8_t(edge);
-  };
   const auto cell_of = [&](float at, int first) {  // the cell where a place of the model is
     return (at * s - middle) / float(step) - float(first);
   };
+  int count = 0;
   for (int n = 0; n < model.count; n++) {
     const int i = order[n];
     const Shape &q = model.shapes[i];
-    const float nearest = front[i];
     const float ua = across(q.a), va = q.a.y, za = depth(q.a);
     const float ub = q.ellipsoid ? ua : across(q.b), vb = q.ellipsoid ? va : q.b.y, zb = q.ellipsoid ? za : depth(q.b);
     const float w = wide[i], h = q.ellipsoid ? q.b.y : w;
@@ -339,99 +342,133 @@ void Painter::draw(Sprite &sprite, const Model &model, const Coat &coat, Style s
     const int x1 = std::min(columns - 1, pen::floor(cell_of(std::max(ua, ub) + w + reach, first_x)));
     const int y0 = std::max(0, pen::ceil(cell_of(std::min(va, vb) - h - reach, first_y)));
     const int y1 = std::min(rows - 1, pen::floor(cell_of(std::max(va, vb) + h + reach, first_y)));
-    if (x0 > x1)
+    if (x0 > x1 || y0 > y1)
       continue;
-    const float u0 = u_of(x0);
+    Seen &p = seen_[size_t(count++)];
+    p.u = ua, p.v = va, p.z = za, p.first = u_of(x0) - ua, p.front = front[i];
+    p.x0 = uint8_t(x0), p.x1 = uint8_t(x1), p.y0 = uint8_t(y0), p.y1 = uint8_t(y1);
+    p.shape = uint8_t(i), p.ellipsoid = q.ellipsoid, p.deep = false;
     if (q.ellipsoid) {
-      // Along a row, the depth of its surface is za + sqrt(row + bend u^2) - lean u: u from its middle.
-      const float ix = 1 / q.b.x, iy = 1 / q.b.y, iz = 1 / q.b.z, iw = 1 / w, least = std::min(w, h);
+      // Along a row, the depth of its surface is z + sqrt(row + bend u^2) - lean u: u from its middle.
+      const float ix = 1 / q.b.x, iz = 1 / q.b.z, iw = 1 / w, least = std::min(w, h);
       const float kx = -sh * ix, kz = ch * iz, ia = 1 / (kx * kx + kz * kz);
-      const float lean = (ch * ix * kx + sh * iz * kz) * ia, bend = -(iw * iw) * ia;
-      const float far = (1 + reach / least) * (1 + reach / least);
-      for (int y = y0; y <= y1; y++) {
-        Cell *const line = cells + y * columns;
-        const float oy = (v_of(y) - va) * iy, high = 1 - oy * oy, row = high * ia;
-        int in0 = x1 + 1, in1 = x1;  // the cells inside
-        if (high > 0) {
-          const float half = std::sqrt(high) * w;
-          in0 = std::max(x0, pen::ceil(cell_of(ua - half, first_x)));
-          in1 = std::min(x1, pen::floor(cell_of(ua + half, first_x)));
-          if (in0 > in1)
-            in0 = x1 + 1, in1 = x1;
-        }
-        const auto outside = [&](int from, int to) {
-          for (int x = from; x <= to; x++) {
-            if (line[x].shape != kNothing)
-              continue;
-            const float across_ = (u0 - ua + float(x - x0) * du) * iw, m2 = across_ * across_ + oy * oy;
-            if (m2 < far)
-              beside(line[x], (std::sqrt(std::max(1.0f, m2)) - 1) * least);
-          }
-        };
-        outside(x0, in0 - 1);
-        outside(in1 + 1, x1);
-        float u = u0 - ua + float(in0 - x0) * du;
-        for (Cell *cell = line + in0, *end = line + in1; cell <= end; cell++, u += du) {
-          if (cell->z >= nearest)
-            continue;
-          const float inside = row + bend * u * u, z = za + (inside > 0 ? std::sqrt(inside) : 0) - lean * u;
-          if (z > cell->z)
-            cell->z = z, cell->shape = uint8_t(i);
-        }
-      }
-      continue;
-    }
-    const float dx = ub - ua, dy = vb - va, dz = zb - za, dr = q.r1 - q.r, square = dx * dx + dy * dy;
-    const float along = square > 0 ? 1 / square : 0;
-    const bool deep = std::fabs(dz) > 0.5f;  // then one of its ends may hide its middle
-    for (int y = y0; y <= y1; y++) {
-      Cell *cell = cells + y * columns + x0;
-      const float v = v_of(y) - va;
-      float u = u0 - ua;
-      for (int x = x0; x <= x1; x++, cell++, u += du) {
-        if (cell->z >= nearest)
-          continue;
-        const float t = clamp01((u * dx + v * dy) * along);
-        const auto look = [&](float where, bool edges) {
-          const float r = q.r + dr * where, px = u - dx * where, py = v - dy * where, d2 = px * px + py * py;
-          if (d2 >= r * r) {
-            if (edges && cell->shape == kNothing && d2 < (r + reach) * (r + reach))
-              beside(*cell, std::sqrt(d2) - r);
-            return;
-          }
-          const float z = za + dz * where + std::sqrt(r * r - d2);
-          if (z <= cell->z)
-            return;
-          const float k = 127 / r;
-          *cell = {z, int8_t(px * k), int8_t(py * k), uint8_t(i), 0};
-        };
-        look(t, true);
-        if (deep) {
-          look(0, false);
-          look(1, false);
-        }
-      }
+      p.ball = {w, iw, 1 / q.b.y, least, ia, (ch * ix * kx + sh * iz * kz) * ia, -(iw * iw) * ia,
+                (1 + reach / least) * (1 + reach / least)};
+    } else {
+      const float dx = ub - ua, dy = vb - va, square = dx * dx + dy * dy;
+      p.sweep = {dx, dy, zb - za, q.r, q.r1 - q.r, square > 0 ? 1 / square : 0, 127 / q.r};
+      p.deep = std::fabs(zb - za) > 0.5f;
     }
   }
 
+  // The surfaces of a row, each shape in its own box: the nearest wins; outside, how far the nearest edge is.
+  const auto beside = [to_edge](Cell &cell, float away) {
+    const int edge = int(away * to_edge);
+    if (edge < cell.edge)
+      cell.edge = uint8_t(edge);
+  };
+  const auto ball = [&](const Seen &p, Cell *line, float v) {
+    const auto &q = p.ball;
+    const int x0 = p.x0, x1 = p.x1;
+    const float oy = v * q.iv, high = 1 - oy * oy, row = high * q.ia, front = p.front;
+    int in0 = x1 + 1, in1 = x1;  // the cells inside
+    if (high > 0) {
+      const float half = fx::sqrt(high) * q.w;
+      in0 = std::max(x0, pen::ceil(cell_of(p.u - half, first_x)));
+      in1 = std::min(x1, pen::floor(cell_of(p.u + half, first_x)));
+      if (in0 > in1)
+        in0 = x1 + 1, in1 = x1;
+    }
+    const auto outside = [&](int from, int to) {
+      for (int x = from; x <= to; x++) {
+        if (line[x].shape != kNothing)
+          continue;
+        const float ox = (p.first + float(x - x0) * du) * q.iw, m2 = ox * ox + oy * oy;
+        if (m2 < q.far)
+          beside(line[x], (fx::sqrt(std::max(1.0f, m2)) - 1) * q.least);
+      }
+    };
+    outside(x0, in0 - 1);
+    outside(in1 + 1, x1);
+    const float bend = q.bend, lean = q.lean, middle_z = p.z;
+    const uint8_t shape = p.shape;
+    float u = p.first + float(in0 - x0) * du;
+    for (Cell *cell = line + in0, *end = line + in1; cell <= end; cell++, u += du) {
+      if (cell->z >= front)
+        continue;
+      const float inside = row + bend * u * u, z = middle_z + (inside > 0 ? fx::sqrt(inside) : 0) - lean * u;
+      if (z > cell->z)
+        cell->z = z, cell->shape = shape;
+    }
+  };
+  const auto sweep = [&](const Seen &p, Cell *line, float v) {
+    const auto q = p.sweep;
+    const float front = p.front, first_z = p.z;
+    const uint8_t shape = p.shape;
+    float u = p.first;
+    for (Cell *cell = line + p.x0, *end = line + p.x1; cell <= end; cell++, u += du) {
+      if (cell->z >= front)
+        continue;
+      const auto look = [&](float where, bool edges) {
+        const float r = q.r + q.dr * where, px = u - q.du * where, py = v - q.dv * where, d2 = px * px + py * py;
+        if (d2 >= r * r) {
+          if (edges && cell->shape == kNothing && d2 < (r + reach) * (r + reach))
+            beside(*cell, fx::sqrt(d2) - r);
+          return;
+        }
+        const float z = first_z + q.dz * where + fx::sqrt(r * r - d2);
+        if (z <= cell->z)
+          return;
+        const float k = q.dr == 0 ? q.even : fx::divide(127, r);
+        *cell = {z, int8_t(px * k), int8_t(py * k), shape, 0};
+      };
+      look(clamp01((u * q.du + v * q.dv) * q.along), true);
+      if (p.deep) {
+        look(0, false);
+        look(1, false);
+      }
+    }
+  };
+  const auto row_of = [&](int y) { return cells_.data() + y % 3 * columns; };
+  const auto surfaces = [&](int y) {
+    Cell *const line = row_of(y);
+    std::fill(line, line + columns, Cell{-1e9f, 0, 0, kNothing, 255});
+    const float v = v_of(y);
+    for (const Seen *p = seen_.data(), *end = p + count; p < end; p++) {
+      if (y < p->y0 || y > p->y1)
+        continue;
+      if (p->ellipsoid)
+        ball(*p, line, v - p->v);
+      else
+        sweep(*p, line, v - p->v);
+    }
+  };
+
   // The colours.
   Point inverse_square[Model::kMost];  // of the radii of an ellipsoid
-  for (int i = 0; i < model.count; i++)
-    if (const Point &q = model.shapes[i].b; model.shapes[i].ellipsoid)
-      inverse_square[i] = {1 / (q.x * q.x), 1 / (q.y * q.y), 1 / (q.z * q.z)};
+  Rgb plain[Model::kMost];             // the colour of a shape, when it is the same all over
+  bool varied[Model::kMost];
+  for (int i = 0; i < model.count; i++) {
+    const Shape &q = model.shapes[i];
+    if (q.ellipsoid)
+      inverse_square[i] = {1 / (q.b.x * q.b.x), 1 / (q.b.y * q.b.y), 1 / (q.b.z * q.b.z)};
+    varied[i] = patterned(q.role, coat, near);
+    if (!varied[i])
+      plain[i] = colour_of(q.role, coat, 0, 0, near);
+  }
   const float w = near ? 1.05f : 1.9f, curls = near ? 0.5f : 1;
   float bent = 0, curled = 0;  // the curls of the wool along a row
   const auto shade = [&](const Cell &cell, float u, float v) {
     const float mx = u * ch - cell.z * sh, mz = u * sh + cell.z * ch;
     const Shape &q = model.shapes[cell.shape];
-    const Rgb c = colour_of(q.role, coat, mx + mz, v, near);
+    const Rgb c = varied[cell.shape] ? colour_of(q.role, coat, mx + mz, v, near) : plain[cell.shape];
     if (q.role == Role::DARK || q.role == Role::SHINE)
       return c;
     float light;
     if (q.ellipsoid) {
       const Point &by = inverse_square[cell.shape];
       const float nx = (mx - q.a.x) * by.x, ny = (v - q.a.y) * by.y, nz = (mz - q.a.z) * by.z;
-      light = (-0.42f * (nx * ch + nz * sh) - 0.72f * ny) / std::sqrt(nx * nx + ny * ny + nz * nz);
+      light = fx::divide(-0.42f * (nx * ch + nz * sh) - 0.72f * ny, fx::sqrt(nx * nx + ny * ny + nz * nz));
     } else {
       light = (-0.42f / 127) * float(cell.nx) - (0.72f / 127) * float(cell.ny);
     }
@@ -439,7 +476,7 @@ void Painter::draw(Sprite &sprite, const Model &model, const Coat &coat, Style s
     const bool fuzzy = q.role == Role::WOOL || q.role == Role::PUFF;
     int k;
     if (style == Style::PIXEL) {
-      const float curl = fuzzy ? (grain(whole((a * curls)), whole((v * curls))) - 0.5f) * 0.5f : 0;
+      const float curl = fuzzy ? (unit_xy(whole((a * curls)), whole((v * curls))) - 0.5f) * 0.5f : 0;
       const float q = light + curl;  // three tones
       k = q > 0.38f ? 287 : q > -0.28f ? 236 : 169;
     } else if (style == Style::WOOL) {
@@ -457,15 +494,18 @@ void Painter::draw(Sprite &sprite, const Model &model, const Coat &coat, Style s
   const int outline = style == Style::WOOL ? 64 : style == Style::WEAVING ? (step == 2 ? 102 : 51) : s < 0.62f ? 32 : 61;
   const Rgb line = style == Style::WEAVING ? kSeam : kOutline;
   const int line_k = style == Style::WEAVING ? 218 : s < 0.62f ? 140 : 230;
-  uint8_t *const pixels = sprite.pixels_.data();
+  uint8_t *const pixels = sprite.pixels_;
   const auto write = [&](int x, int y, Rgb c, int cover) {  // a cell: a pixel, or a stitch of four
     uint8_t *q = pixels + (y * sprite.wide_ + x) * step * 4;
     for (int j = 0; j < step; j++, q += sprite.wide_ * 4)
       for (int i = 0; i < step; i++)
         q[i * 4] = c.r, q[i * 4 + 1] = c.g, q[i * 4 + 2] = c.b, q[i * 4 + 3] = uint8_t(cover);
   };
+  surfaces(0);
   for (int y = 0; y < rows; y++) {
-    const Cell *cell = cells + y * columns;
+    if (y + 1 < rows)
+      surfaces(y + 1);
+    const Cell *cell = row_of(y);
     const float v = v_of(y);
     if (style == Style::WOOL) {
       bent = sine(v * w * 1.1f) * 1.6f;
@@ -486,10 +526,10 @@ void Painter::draw(Sprite &sprite, const Model &model, const Coat &coat, Style s
           from = cell - 1, u -= du;
         else if (x < columns - 1 && cell[1].shape != kNothing)
           from = cell + 1, u += du;
-        else if (y > 0 && cell[-columns].shape != kNothing)
-          from = cell - columns, v_from -= du;
-        else if (y < rows - 1 && cell[columns].shape != kNothing)
-          from = cell + columns, v_from += du;
+        else if (y > 0 && row_of(y - 1)[x].shape != kNothing)
+          from = row_of(y - 1) + x, v_from -= du;
+        else if (y < rows - 1 && row_of(y + 1)[x].shape != kNothing)
+          from = row_of(y + 1) + x, v_from += du;
         if (!from) {
           write(x, y, Rgb(0, 0, 0), 0);
           continue;

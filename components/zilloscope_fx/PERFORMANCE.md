@@ -56,36 +56,38 @@ below):
 
 The fire's max is its first frame: a stepped simulation that replays its last seconds when it starts.
 
-The 28 types added in December 2026 (and warp's `ludicrous`), **in the display's loop**, measured on 2026-12-24 (the
-`ducks` on 2026-12-25): the average over the whole run, the worst average of a 10 s window for the last ones measured, and the longest render, their
-first 10 s left out (they hold the first frame, which builds the tables). No step late there.
+The 29 types added in December 2026 (and warp's `ludicrous`), **in the display's loop**, measured on 2026-12-24 (the
+`ducks` and the `llamas` on 2026-12-25): the average over the whole run, the worst average of a 10 s window for the last ones measured, and the longest render, their
+first 10 s left out (they hold the first frame, which builds the tables). No step late there, but for the `llamas`
+when one spits on the glass: up to 38 of 304 in those 10 s ("Heavy shapes" below).
 
 | Effect | avg | worst 10 s | max |  | Effect | avg | worst 10 s | max |
 |---|---|---|---|---|---|---|---|---|
-| orrery (low orbit, the Earth) | 12.2 ms | 12.4 ms | 14.5 ms |  | demons | 5.0 ms |  | 6.9 ms |
-| koi (night, summer) | 11.4 ms | 12.1 ms | 15.4 ms |  | muncher | 4.9 ms |  | 6.3 ms |
-| getaway (night) | 11.2 ms | 11.8 ms | 14.2 ms |  | war_room | 4.7 ms | 7.3 ms | 10.8 ms |
-| getaway (night, zoom 0.5) | 10.7 ms | 11.5 ms | 13.9 ms |  | artillery | 4.5 ms |  | 6.8 ms |
-| koi | 10.3 ms | 11.4 ms | 13.1 ms |  | fretboard | 4.3 ms | 5.4 ms | 7.0 ms |
-| getaway (dynamic, a day) | 10.2 ms | 12.0 ms | 14.6 ms |  | crossing | 4.2 ms |  | 5.4 ms |
-| speedster (pipe) | 9.2 ms |  | 13.4 ms |  | shooter (shadows) | 4.1 ms |  | 6.7 ms |
-| ducks (squadron) | 9.2 ms | 10.2 ms | 16.7 ms |  | lightbikes | 3.9 ms |  | 5.4 ms |
-| orrery (low orbit) | 8.8 ms | 9.6 ms | 12.5 ms |  | racer | 3.1 to 3.8 ms |  | 5.2 ms |
+| orrery (low orbit, the Earth) | 12.2 ms | 12.4 ms | 14.5 ms |  | train | 4.7 to 5.7 ms |  | 6.5 ms |
+| koi (night, summer) | 11.4 ms | 12.1 ms | 15.4 ms |  | dungeon | 5.3 ms |  | 6.5 ms |
+| getaway (night) | 11.2 ms | 11.8 ms | 14.2 ms |  | demons | 5.0 ms |  | 6.9 ms |
+| getaway (night, zoom 0.5) | 10.7 ms | 11.5 ms | 13.9 ms |  | muncher | 4.9 ms |  | 6.3 ms |
+| koi | 10.3 ms | 11.4 ms | 13.1 ms |  | war_room | 4.7 ms | 7.3 ms | 10.8 ms |
+| getaway (dynamic, a day) | 10.2 ms | 12.0 ms | 14.6 ms |  | artillery | 4.5 ms |  | 6.8 ms |
+| llamas (weaving) | 9.5 ms | 12.7 ms | 20.2 ms |  | fretboard | 4.3 ms | 5.4 ms | 7.0 ms |
+| speedster (pipe) | 9.2 ms |  | 13.4 ms |  | crossing | 4.2 ms |  | 5.4 ms |
+| ducks (squadron) | 9.2 ms | 10.2 ms | 16.7 ms |  | shooter (shadows) | 4.1 ms |  | 6.7 ms |
+| orrery (low orbit) | 8.8 ms | 9.6 ms | 12.5 ms |  | lightbikes | 3.9 ms |  | 5.4 ms |
+| llamas | 8.6 ms | 13.2 ms | 20.5 ms |  | racer | 3.1 to 3.8 ms |  | 5.2 ms |
 | lightbikes (arena) | 8.2 ms |  | 11.8 ms |  | war_room (cinema) | 3.8 ms | 6.2 ms | 8.2 ms |
-| ducks (popart) | 7.6 ms | 8.9 ms | 21.7 ms |  | warp (ludicrous) | 3.7 ms |  | 9.1 ms |
-| getaway | 7.2 ms | 7.9 ms | 10.6 ms |  | blocks | 3.6 ms |  | 6.9 ms |
-| tiny_racers | 7.0 ms |  | 12.4 ms |  | speedster (course) | 3.5 ms |  | 5.5 ms |
-| storm | 6.7 ms | 7.4 ms | 9.8 ms |  | marble_run | 2.2 to 3.4 ms |  | 4.0 ms |
-| lightbikes (behind) | 6.7 ms |  | 9.3 ms |  | fireworks | 2.9 to 3.4 ms |  | 5.9 ms |
-| bombers (dark) | 6.6 ms |  | 10.2 ms |  | fretboard (horizontal) | 3.4 ms | 4.6 ms | 6.2 ms |
-| ducks (bath) | 6.5 ms | 7.7 ms | 19.5 ms |  | gold_runner | 2.7 to 3.3 ms |  | 4.6 ms |
-| ducks (dance) | 6.4 ms | 7.4 ms | 18.4 ms |  | vu_meter | 2.7 to 3.2 ms | 3.4 ms | 4.5 ms |
-| orrery | 6.3 ms | 7.7 ms | 12.6 ms |  | rescue | 2.9 ms | 4.6 ms | 6.1 ms |
-| war_room (archive) | 6.2 ms | 8.2 ms | 9.7 ms |  | demo | 2.6 ms | 3.8 ms | 5.7 ms |
-| ducks | 6.0 ms | 6.4 ms | 17.7 ms |  | shooter | 2.4 ms |  | 4.6 ms |
-| demo (PC) | 5.8 ms | 11.7 ms (the first 10 s) | 9.5 ms |  | screensavers | 2.2 ms |  | 3.2 ms |
-| train | 4.7 to 5.7 ms |  | 6.5 ms |  | bombers | 1.8 ms |  | 4.5 ms |
-| dungeon | 5.3 ms |  | 6.5 ms |  |  |  |  |  |
+| llamas (wool) | 7.7 ms | 13.3 ms | 19.8 ms |  | warp (ludicrous) | 3.7 ms |  | 9.1 ms |
+| ducks (popart) | 7.6 ms | 8.9 ms | 21.7 ms |  | blocks | 3.6 ms |  | 6.9 ms |
+| getaway | 7.2 ms | 7.9 ms | 10.6 ms |  | speedster (course) | 3.5 ms |  | 5.5 ms |
+| tiny_racers | 7.0 ms |  | 12.4 ms |  | marble_run | 2.2 to 3.4 ms |  | 4.0 ms |
+| storm | 6.7 ms | 7.4 ms | 9.8 ms |  | fireworks | 2.9 to 3.4 ms |  | 5.9 ms |
+| lightbikes (behind) | 6.7 ms |  | 9.3 ms |  | fretboard (horizontal) | 3.4 ms | 4.6 ms | 6.2 ms |
+| bombers (dark) | 6.6 ms |  | 10.2 ms |  | gold_runner | 2.7 to 3.3 ms |  | 4.6 ms |
+| ducks (bath) | 6.5 ms | 7.7 ms | 19.5 ms |  | vu_meter | 2.7 to 3.2 ms | 3.4 ms | 4.5 ms |
+| ducks (dance) | 6.4 ms | 7.4 ms | 18.4 ms |  | rescue | 2.9 ms | 4.6 ms | 6.1 ms |
+| orrery | 6.3 ms | 7.7 ms | 12.6 ms |  | demo | 2.6 ms | 3.8 ms | 5.7 ms |
+| war_room (archive) | 6.2 ms | 8.2 ms | 9.7 ms |  | shooter | 2.4 ms |  | 4.6 ms |
+| ducks | 6.0 ms | 6.4 ms | 17.7 ms |  | screensavers | 2.2 ms |  | 3.2 ms |
+| demo (PC) | 5.8 ms | 11.7 ms (the first 10 s) | 9.5 ms |  | bombers | 1.8 ms |  | 4.5 ms |
 
 `koi` and `orrery` were over the budget at first: a summer night of the pond took 14.5 ms and missed 50 steps out of
 2 683; one stop of the journey, Mercury with the Sun filling most of the display behind it, took 14.8 ms over 10 s and
@@ -178,7 +180,7 @@ supersampled, would take 12 to 50 ms each at 192 x 64.
 | integer add, multiply, shift, compare; a table read | about a cycle | the inner loop's material |
 | float add, multiply | a few cycles (single-precision FPU) | fine, in moderation |
 | float / int conversion | a few cycles | once per row or per object, not per pixel and per object |
-| float division, `std::sqrt` | several to tens of cycles (no hardware divider) | a table of inverses or of distances; compare squared distances |
+| float division, `std::sqrt` | 75 and 89 cycles in a loop on the ESP32-S3: a library call each, around which no float stays in a register | `fx::divide`, `fx::sqrt` (42 and 46 cycles, the same float: 800 000 values compared on the chip); better, a table of inverses or of distances, or squared distances compared |
 | `double`, a literal without `f` (`0.5`) | computed in software | `0.5f`; never `double` in an effect |
 | `std::floor`, `std::fmod` | a call into newlib | `fx::floor` (the same float, no call) |
 | `std::sin`, `cos`, `exp`, `pow`, `atan2`, `log` | hundreds of cycles, and **not the same float** on the ESP32, the PC and WebAssembly | forbidden: the sine table, `fx::turn_of` and `fx::angle_of` (the quick and the fine arctangent), `fx::decay` (e^-x), a table written out |
@@ -305,10 +307,24 @@ In order of what to try first. Most keep the pixels identical (an optimisation o
 
 ### Heavy shapes: redrawn one step in two, in turn
 
-Megazillo's llamas are volumes with a depth buffer, drawn into sprites. The shapes are drawn again one step in two
-only, the herd on the odd steps and the head of the close-up on the even ones; what moves (the place where a sprite
-is stamped) still moves at every step. The step to draw is computed from the time, not kept from the previous frame,
-so that a frame drawn alone stays the same as the one played. Timed on a PC only, not on an ESP32-S3.
+Megazillo's llamas are volumes with a depth, drawn into sprites. The shapes are drawn again one step in two only, the
+herd on the odd steps and the head of the close-up on the even ones; what moves (the place where a sprite is stamped)
+still moves at every step. The step to draw is computed from the time, not kept from the previous frame, so that a frame
+drawn alone stays the same as the one played.
+
+On the display, the steps that draw the head took 16.6 ms on average (17.5 for the wool), then 13.6 (15.2) at identical
+pixels:
+- *three rows of depth, not the whole picture*: the head's depth buffer took 33 KB, more than the data cache (32 KB). The
+  picture is made row by row, each row by the shapes that reach it, and only its neighbours are kept, for the edges;
+- *the colour of a shape worked out once*, unless a pattern makes it depend on the place;
+- *`fx::sqrt` and `fx::divide`*: their library calls also sent to the stack all that the loop held in registers;
+- *a sprite kept as long as its pose is the same*: a llama that grazes does not move for seconds.
+
+Its memory: a block of less than 16 KB goes to the internal memory, and each llama of the herd took 10.5 KB of it. The
+sprites are now one block, which goes to the PSRAM: 15 KB of internal memory in place of 71.
+
+The heaviest left is the close-up of a llama that spits: its head, the jet and the water on the glass take 11 to 18 ms a
+step, and 25 to 38 steps of 304 were late in the 10 s around it (`llamas`, `llamas_wool`).
 
 ### Worked example: Megazillo's lava lamp
 

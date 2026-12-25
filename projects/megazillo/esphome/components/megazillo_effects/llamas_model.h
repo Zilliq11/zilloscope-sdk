@@ -14,20 +14,15 @@ namespace megazillo {
 namespace llamas {
 
 using zilloscope::Rgb;
+using zilloscope::fx::clamp01;
 using zilloscope::fx::Colorf;
+using zilloscope::fx::lerp;
+using zilloscope::fx::unit_xy;
 
 constexpr float kPi = 3.14159265f;
 // The sine and the cosine of an angle in radians, on the core's table.
 inline float sine(float a) { return zilloscope::fx::wave(a * zilloscope::fx::kUnits); }
-inline float cosine(float a) { return zilloscope::fx::wave(a * zilloscope::fx::kUnits + 64); }
-inline float clamp01(float v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
-inline float lerp(float a, float b, float t) { return a + (b - a) * t; }
-// A draw in [0, 1) from the seed and up to three numbers.
-inline float draw(uint32_t seed, uint32_t a, uint32_t b = 0, uint32_t c = 0) {
-  return float(hash32(seed, a, b, c) >> 8) / 16777216.0f;
-}
-// The grain of a place, in [0, 1).
-inline float grain(int x, int y) { return float(hash_xy(uint32_t(x), uint32_t(y)) >> 8) / 16777216.0f; }
+inline float cosine(float a) { return zilloscope::fx::cowave(a * zilloscope::fx::kUnits); }
 
 enum class Style : uint8_t { PIXEL, WOOL, WEAVING };
 
@@ -81,6 +76,10 @@ struct Pose {
   float chew = 0;
   float dive = 0;      // the fall: nose to the ground, rump in the air
   float kick = 0;      // its hind legs, in the fall (radians)
+  bool operator==(const Pose &o) const {
+    return graze == o.graze && gait == o.gait && stride == o.stride && run == o.run && look == o.look && pitch == o.pitch &&
+           ear == o.ear && chew == o.chew && dive == o.dive && kick == o.kick;
+  }
 };
 void body(Model &model, const Coat &coat, const Pose &pose);
 
@@ -101,21 +100,24 @@ constexpr int kHeadWide = 128, kHeadHigh = 80;  // the largest sprite
 // A model drawn: its pixels around its origin, each with its colour and how much it covers.
 class Sprite {
  public:
-  void start(int most_wide, int most_high);  // the room it takes, once
+  static constexpr int room(int most_wide, int most_high) { return most_wide * most_high * 4; }  // bytes
+  // Once, before anything is drawn in it: its largest size, and its pixels, `room` bytes that whoever has it keeps.
+  void start(int most_wide, int most_high, uint8_t *pixels);
   // Puts it on the display, its origin at (cx, cy), rounded to a pixel (to a stitch for the llamas of the weaving that
   // are drawn from near).
   void stamp(Pen &pen, float cx, float cy) const;
 
  private:
   friend class Painter;
-  std::vector<uint8_t> pixels_;  // red, green, blue, cover in 255ths
+  uint8_t *pixels_{nullptr};  // red, green, blue, cover in 255ths
   int most_wide_{0}, most_high_{0};
   int left_{0}, top_{0}, wide_{0}, high_{0};
   int step_{1};
 };
 
-// Draws a model into a sprite: the nearest surface of each pixel, found shape by shape within its own box, from the
-// nearest shape to the farthest (what is behind is left at once), then the colour of the surfaces that are seen.
+// Draws a model into a sprite, row by row: the nearest surface of each pixel, found shape by shape within its own box,
+// from the nearest shape to the farthest (what is behind is left at once), then the colour of the surfaces that are seen.
+// Three rows are kept at a time, in the internal memory: the depth of a whole head would fill the cache of the PSRAM.
 class Painter {
  public:
   void start();
@@ -131,8 +133,24 @@ class Painter {
     uint8_t edge;   // outside: how far the nearest shape is, in 64ths of a pixel
   };
   static constexpr uint8_t kNothing = 255;
-  static constexpr int kMostCells = kHeadWide * kHeadHigh;
-  std::vector<Cell> cells_;
+  // A shape on the display, worked out once for all its rows.
+  struct Seen {
+    float u, v, z;       // its middle, or the first end of its segment
+    float first, front;  // its first column, from u; its nearest depth
+    union {
+      struct {
+        float du, dv, dz, r, dr, along, even;
+      } sweep;
+      struct {
+        float w, iw, iv, least, ia, lean, bend, far;
+      } ball;
+    };
+    uint8_t x0, x1, y0, y1;  // its box, in cells
+    uint8_t shape;
+    bool ellipsoid, deep;  // deep: one of the ends of the segment may hide its middle
+  };
+  std::vector<Cell> cells_;  // three rows
+  std::vector<Seen> seen_;
 };
 
 }  // namespace llamas

@@ -29,7 +29,7 @@ void Scenery::start(uint32_t seed, Style style) {
   // A smooth noise along x, a draw every `cell` pixels.
   const auto noise = [seed](float x, float cell, uint32_t key) {
     const float at = x / cell, whole = fx::floor(at);
-    return lerp(draw(seed, uint32_t(int(whole)), key), draw(seed, uint32_t(int(whole) + 1), key), fx::smoothstep(at - whole));
+    return lerp(unit(seed, uint32_t(int(whole)), key), unit(seed, uint32_t(int(whole) + 1), key), fx::smoothstep(at - whole));
   };
   float far[kWidth], near[kWidth], hill[kWidth];
   for (int x = 0; x < kWidth; x++) {
@@ -60,14 +60,14 @@ void Scenery::start(uint32_t seed, Style style) {
           const float away = std::fabs(fx::wrapf(float(x + band * 6), 12) - 6) + std::fabs(fx::wrapf(row - 28, 6) - 3) * 1.5f;
           c = as_float(away < 2.2f ? Rgb(104, 156, 62) : band & 1 ? Rgb(30, 84, 52) : Rgb(54, 116, 58));
         } else {
-          c = blend(Rgb(126, 176, 74), Rgb(42, 118, 40), std::sqrt((row - hill[x]) / (float(kHeight) - hill[x])));
-          const float h = grain(x, y * 3 + 7);
+          c = blend(Rgb(126, 176, 74), Rgb(42, 118, 40), fx::sqrt((row - hill[x]) / (float(kHeight) - hill[x])));
+          const float h = unit_xy(x, y * 3 + 7);
           c = times(c, style == Style::PIXEL ? (h > 0.86f ? 1.2f : h < 0.14f ? 0.82f : 1)
                                              : 0.94f + noise(float(x + y * 5), 11, 20) * 0.16f + (h - 0.5f) * 0.08f);
         }
       } else if (row >= near[x]) {
         c = woven ? as_float(Rgb(122, 40, 72)) : blend(Rgb(92, 128, 104), Rgb(70, 118, 84), (row - near[x]) / 8);
-        if (style == Style::PIXEL && grain(x, y) > 0.82f)
+        if (style == Style::PIXEL && unit_xy(x, y) > 0.82f)
           c = times(c, 0.86f);
       } else if (row >= far[x]) {
         const bool snow = row - far[x] < 4 + (woven ? 0 : noise(float(x), 4, 16) * 4) && far[x] < 15;
@@ -99,7 +99,7 @@ void Scenery::start(uint32_t seed, Style style) {
 
   cloud_.assign(size_t(kCloudWide * kCloudHigh * kCloudHigh / 2), 0);  // one box for each height of a cloud (0 to 6)
   const auto oval = [](float u, float v, float wide, float high) {
-    return std::sqrt(u / wide * u / wide + v / high * v / high);
+    return fx::sqrt(u / wide * u / wide + v / high * v / high);
   };
   for (int high = 0; high < kCloudHigh / 2; high++)
     for (int y = 0; y < kCloudHigh; y++)
@@ -118,7 +118,7 @@ void Scenery::behind(Pen &pen, uint64_t now) const {
   std::memcpy(pen.row(0), base_.data(), base_.size());
   for (int i = 0; i < kClouds; i++) {
     const uint32_t pace = 900 + uint32_t(i) * 240, road = kCloudRoad * pace;  // ms a pixel, ms a passage
-    const uint32_t from = uint32_t(draw(seed_, uint32_t(i), 41) * float(road));
+    const uint32_t from = uint32_t(unit(seed_, uint32_t(i), 41) * float(road));
     const int left = int(uint32_t((now + from) % road) / pace) - 34 - kCloudMiddle, high = int(hash32(seed_, uint32_t(i), 42) % 7);
     const uint8_t *k = &cloud_[size_t(high * kCloudHigh * kCloudWide)];
     for (int y = 0; y < kCloudHigh; y++)

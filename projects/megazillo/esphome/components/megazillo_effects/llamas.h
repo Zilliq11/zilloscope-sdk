@@ -84,8 +84,18 @@ class LlamasEffect : public zilloscope::Effect {
   // baby's) and the water are worked out at the odd steps only, that of the head at the even ones: never all together.
   // Each is kept with the time it was made for; a frame drawn alone makes them again, the same.
   llamas::Sprite herd_[kHerd], head_, runner_;
+  // The pixels of all the sprites, in one block: it goes to the PSRAM. A llama of the herd takes 10.5 KB, and blocks of
+  // less than 16 KB stay in the internal memory, which the Wi-Fi and the panels' driver need.
+  std::vector<uint8_t> pixels_;
   static constexpr uint64_t kNever = ~uint64_t(0);
   uint64_t herd_at_{kNever}, head_at_{kNever};
+  // What each llama of the herd was last drawn from. One that grazes keeps the same for seconds: its sprite, which
+  // depends on nothing else, serves again.
+  struct Drawn {
+    llamas::Pose pose;
+    float s, heading;  // s: its scale, 0 when nothing is drawn yet
+  };
+  Drawn drawn_[kHerd]{};
   float fall_off_[256];           // 256 / (d^2 + 0.3)^2, by the square d^2 of a distance: the water around a drop
   int wet_from_{0}, wet_to_{-1};  // the columns where there is water
   std::vector<uint16_t> water_;  // on the glass, a pixel wider than the display on each side: 256 and more is wet
