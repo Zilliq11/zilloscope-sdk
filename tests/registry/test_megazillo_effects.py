@@ -338,5 +338,23 @@ class Llamas(unittest.TestCase):
         self.assertEqual(sorted(self.llamas.sources), sorted(path.name for path in EFFECTS.glob("llamas*")))
 
 
+class Beach(unittest.TestCase):
+    def setUp(self):
+        self.beach = registry.get(registry.KIND_EFFECT, "beach")
+
+    def test_options(self):
+        self.assertEqual(self.beach.schema({}), {})
+        self.assertEqual(self.beach.schema({"speed": 2}), {"speed": 2})
+        for scene in ("cove", "sky", "waterline"):
+            with self.subTest(scene=scene):
+                self.assertEqual(self.beach.schema({"scene": scene}), {"scene": scene})
+        for wrong in ({"count": 1}, {"scene": "lake"}):
+            with self.subTest(wrong=wrong), self.assertRaises(cv.Invalid):
+                self.beach.schema(wrong)
+
+    def test_sources(self):
+        self.assertEqual(sorted(self.beach.sources), sorted(path.name for path in EFFECTS.glob("beach*")))
+
+
 if __name__ == "__main__":
     unittest.main()

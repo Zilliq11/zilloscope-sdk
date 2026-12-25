@@ -284,3 +284,6 @@ zilloscope_effects:
   - llamas: { name: llamas }             # a herd under the Andes; one gallops, falls on its nose, or spits on the glass
   - llamas: { name: llamas_wool, style: wool }               # the same scene in soft volumes, curls in the wool
   - llamas: { name: llamas_weaving, style: weaving }         # the same scene woven in an Andean blanket, at sunset
+  - beach: { name: beach }               # a cove, a day in 3 minutes, a llama in a hammock; Nessie goes by every minute
+  - beach: { name: beach_sky, scene: sky }                   # a lagoon from above: the swell, parasols, her long shadow
+  - beach: { name: beach_waterline, scene: waterline }       # half in the water: a llama on a flamingo, corals below

@@ -567,6 +567,15 @@ _effect("llamas", cv.Schema({
     cv.Optional("style"): cv.one_of("pixel", "wool", "weaving", lower=True),
     cv.Optional("speed"): registry.SPEED,
 }), sources=["llamas_model.cpp", "llamas_model.h", "llamas_scenery.cpp", "llamas_scenery.h"])
+# beach: rest by the sea. Nessie goes by once a minute, dressed otherwise every time (a tartan beret, her baby, sunglasses
+# and a rubber ring, or nothing). scene: cove (a day in three minutes, from noon to a night by the fire, a llama in a
+# hammock, the default), sky (a lagoon from above, the swell, parasols) or waterline (half in the water, corals below).
+# speed: pace of the whole scene, 1 = as designed.
+_effect("beach", cv.Schema({
+    cv.Optional("scene"): cv.one_of("cove", "sky", "waterline", lower=True),
+    cv.Optional("speed"): registry.SPEED,
+}), sources=["beach_kit.cpp", "beach_kit.h", "beach_art.h", "beach_scenes.h", "beach_cove.cpp", "beach_sky.cpp",
+             "beach_waterline.cpp"])
 
 # sweep: a bar of light sweeping across the display and back.
 # speed: pace of the sweep, 1 = one way and back in 4 s.

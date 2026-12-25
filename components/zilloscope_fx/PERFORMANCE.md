@@ -305,6 +305,12 @@ In order of what to try first. Most keep the pixels identical (an optimisation o
      bake are the longest, 17 to 22 ms: over the budget for a frame on its own, but no step late in 90 s of each;
    - *what never changes* (clouds) is baked in `start()`.
 
+   Figures that sway all the time have no pose twice. Megazillo's `beach` holds each pose for 4 steps instead, the figures
+   in turn, and stamps the picture at its place of the moment, so that what moves across the display stays smooth
+   (`pose_of()`, `Figure::due()` in `beach_kit.h`). The time of a pose is a function of the step alone, so a mirror that
+   joins late bakes the same one. With Nessie on the display, her three scenes take 112, 155 and 122 us on average on the
+   PC, against 146 for the ducks' squadron in the same run; not measured on the device.
+
 ### Heavy shapes: redrawn one step in two, in turn
 
 Megazillo's llamas are volumes with a depth, drawn into sprites. The shapes are drawn again one step in two only, the

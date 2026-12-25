@@ -56,6 +56,8 @@ the songs of its fretboard (the notes in order, none on a string still held, the
 chorus, the neck hides what is behind it, a frame drawn alone the same as the one played);
 its war room (every missile leaves from a land and falls on another one, in time and on the display; its film dark at the
 cuts and white at the blast; a frame drawn alone the same as the one played, in each style);
+its beach (Nessie once a minute, in each of her outfits, never still nor back, every figure with room in its picture, a frame
+drawn alone the same as the one played, in each scene);
 its ducks (every pose and every costume has room in its picture, every option is seen, a frame drawn alone the same as
 the one played, in each style);
 its llamas (every visit within its time, no llama that jumps from a step to the next, the baby's three laps around its

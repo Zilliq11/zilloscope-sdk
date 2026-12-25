@@ -145,6 +145,9 @@ EFFECT_ICONS = {
     "llamas": "mdi:image-filter-hdr",
     "llamas_wool": "mdi:sheep",
     "llamas_weaving": "mdi:rug",
+    "beach": "mdi:beach",
+    "beach_sky": "mdi:umbrella-beach",
+    "beach_waterline": "mdi:waves",
 }
 
 
