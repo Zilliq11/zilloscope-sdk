@@ -77,6 +77,7 @@ One repository for the whole family: the shared **core**, and the display **proj
 |---|---|---|---|
 | <img src="https://docteurzoidberg.github.io/zilloscope-docs/media/megazillo/effects/sunset.webp" width="240" alt="Megazillo"> | **[Megazillo](projects/megazillo/)** | 192 × 64 | HUB75 panels, ESP32-S3 ([hardware and enclosure](https://github.com/docteurzoidberg/megazillo), [3D mockup](https://docteurzoidberg.github.io/megazillo/?lang=en)) |
 | <img src="https://docteurzoidberg.github.io/zilloscope-docs/media/zillominee/cover.webp" width="140" alt="Zillominee"> | **[Zillominee](projects/zillominee/)** | 35 × 25 | WS2812 LEDs, ESP32 |
+| | **[Zilloscope](projects/zillo/)** | 32 × 8 | The original display, being ported: placeholder screens, simulator only |
 
 **Zilloscope** is the name of the family and of the shared core, not of a display: each display is a project in
 `projects/<name>/`, with its own screens, animations, YAML and hardware.

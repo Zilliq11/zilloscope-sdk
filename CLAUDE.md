@@ -26,6 +26,9 @@ can have its own `CLAUDE.md` (Megazillo has one).
 
 ## First time
 
+- **No `CLAUDE.local.md` at the root: `/setup` has not been run on this machine.** Say so at the start of the
+  session, in the user's language, and suggest running `/setup` before any other work. If the user declines, carry on
+  and do not ask again in the session.
 - `/setup`: a survey of the machine, a few questions, then `.env`, a managed block in `CLAUDE.local.md` and the skills
   usable here, produced from `.claude/setup/templates/` (out of git). `/setup check` when a skill fails on the
   machine; `/setup` again after a `git pull` that changes a template.
